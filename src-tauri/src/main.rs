@@ -66,12 +66,27 @@ fn clamp_goal(g: f64) -> Option<u32> {
     if g.is_finite() && g >= 1.0 { Some(g.round().min(500.0) as u32) } else { None }
 }
 
+/// True only for real calendar dates in `YYYY-MM-DD` form (rejects `2026-13-45`, `2026-02-30`).
 fn is_day_key(k: &str) -> bool {
     let b = k.as_bytes();
-    b.len() == 10
+    let shape_ok = b.len() == 10
         && b[4] == b'-'
         && b[7] == b'-'
-        && b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+        && b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit());
+    if !shape_ok {
+        return false;
+    }
+    let num = |r: std::ops::Range<usize>| k[r].parse::<u32>().unwrap_or(0);
+    let (y, m, d) = (num(0..4), num(5..7), num(8..10));
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let days_in_month = match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=days_in_month).contains(&d)
 }
 
 fn normalize(raw: RawData) -> Data {
@@ -336,6 +351,16 @@ fn win_close(window: WebviewWindow) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
+        // Must be the first plugin. A second launch (e.g. double-clicking the
+        // shortcut again) focuses the running window instead of starting a copy
+        // that would save its own state over this one's.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let dir = app.path().document_dir()?.join(DATA_FOLDER);
@@ -356,4 +381,39 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tickblock");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn day_keys_must_be_real_dates() {
+        assert!(is_day_key("2026-11-22"));
+        assert!(is_day_key("2024-02-29")); // leap year
+        assert!(!is_day_key("2026-02-29"));
+        assert!(!is_day_key("2026-13-01"));
+        assert!(!is_day_key("2026-04-31"));
+        assert!(!is_day_key("2026-11-00"));
+        assert!(!is_day_key("2026-1-22"));
+        assert!(!is_day_key("22-11-2026"));
+    }
+
+    #[test]
+    fn csv_import_reads_rows_and_skips_junk() {
+        let d = parse_csv("date,count,goal\n2026-11-20,7,10\n\"2026/11/21\";3\n2026-13-01,5\nnot a row\n2026-11-22,0\n");
+        assert_eq!(d.days.len(), 2);
+        assert_eq!(d.days["2026-11-20"].count, 7);
+        assert_eq!(d.days["2026-11-20"].goal, Some(10));
+        assert_eq!(d.days["2026-11-21"].count, 3);
+    }
+
+    #[test]
+    fn json_import_is_lenient_but_safe() {
+        let d = parse_json(r#"{"goal": 12.4, "days": {"2026-11-20": 4, "2026-11-21": {"count": 2, "times": []}, "bad": 3, "2026-11-22": {"count": -1}}}"#).unwrap();
+        assert_eq!(d.goal, 12);
+        assert_eq!(d.days.len(), 2);
+        assert_eq!(d.days["2026-11-20"].count, 4);
+        assert!(parse_json("not json").is_err());
+    }
 }

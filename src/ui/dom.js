@@ -1,0 +1,23 @@
+// DOM lookups shared by the UI modules.
+
+/** @param {string} id */
+export const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
+
+export const el = {
+  card: $('todayCard'), date: $('dateLabel'), bandRight: $('bandRight'),
+  count: $('count'), chip: $('goalChip'), message: $('message'), blocks: $('blocks'),
+  add: $('addBtn'), undo: /** @type {HTMLButtonElement} */ ($('undoBtn')),
+  streak: $('streak'), streakStat: $('streakStat'), streakSub: $('streakSub'),
+  best: $('best'), week: $('week'), total: $('total'),
+  heat: $('heatmap'), avg: $('avg'),
+  goalVal: $('goalVal'), soundBtn: $('soundBtn'), soundLbl: $('soundLbl'), pin: $('pinBtn'),
+  pop: $('popover'), popDate: $('popDate'), popCount: $('popCount'),
+  flash: $('flash'),
+};
+
+/** Restart a CSS animation class on an element. @param {Element} node @param {string} cls */
+export function retrigger(node, cls) {
+  node.classList.remove(cls);
+  void (/** @type {HTMLElement} */ (node)).offsetWidth;
+  node.classList.add(cls);
+}

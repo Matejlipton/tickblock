@@ -50,7 +50,8 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
   padding: 0 6px 0 14px;
 }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--muted); }
-.logo { width: 18px; height: 18px; border: 1.5px solid var(--text); position: relative; }
+/* pointer-events: none lets a drag that starts on the logo reach the drag region behind it */
+.logo { width: 18px; height: 18px; border: 1.5px solid var(--text); position: relative; pointer-events: none; }
 .logo i { position: absolute; width: 5px; height: 5px; background: var(--green); }
 .logo i:first-child { left: 2px; bottom: 2px; }
 .logo i:last-child { right: 2px; top: 2px; background: var(--magenta); }
@@ -138,6 +139,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 4px 1
 .stat .v { font-size: 28px; font-weight: 500; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .stat .sub { font-family: var(--mono); font-size: 9px; letter-spacing: .08em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat .v.tick { animation: bump .42s var(--pop); }
+.stat .v.long { font-size: 21px; } /* 5+ digits must fit a quarter of the window */
 #streakStat.alive { border-color: var(--orange); box-shadow: 0 0 24px -10px rgba(255, 106, 26, .8); }
 #streakStat.alive .v { color: var(--orange); }
 #streakStat.at-risk .sub { color: var(--orange); }
@@ -191,6 +193,8 @@ footer {
 .pop-row button { width: 28px; height: 28px; border: 1px solid var(--line-2); font-size: 16px; }
 .pop-row button:hover { border-color: var(--green); color: var(--green); }
 #popCount { min-width: 32px; text-align: center; font-family: var(--sans); font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+#popCount.bump { animation: bump .42s var(--pop); }
+#popCount.drop { animation: drop .3s ease-out; }
 
 /* ---------- juice ---------- */
 #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
