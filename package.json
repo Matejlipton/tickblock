@@ -1,0 +1,15 @@
+{
+  "name": "tickblock",
+  "version": "1.0.0",
+  "description": "A tiny, juicy desktop counter for tasks completed each day.",
+  "private": true,
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build --no-bundle",
+    "icon": "tauri icon app-icon.png"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6"
+  }
+}

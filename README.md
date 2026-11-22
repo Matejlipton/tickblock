@@ -1,0 +1,70 @@
+# Tickblock
+
+A tiny Windows app that counts the tasks you finish each day (studies, tickets, reps, pages, anything) — black, bold, neon, with confetti when you hit your goal.
+
+- **+1 button** (or `Space` / `Enter`) for each finished task, **Undo** (or `Backspace`) for mistakes
+- **Daily goal** with a block progress bar; the card lights up green when you hit it
+- **Streak** of days you hit your goal, **best day**, **this week**, **all-time total**
+- **18-week heatmap** of your history — click any day to fix its count
+- Celebrations: goal confetti, personal-best and all-time milestone toasts, rising chiptune pops (mute with **SOUND**)
+- **Pin** (title bar) keeps the window on top while you work in the browser
+
+Built with [Tauri 2](https://tauri.app): a ~3 MB `.exe` that uses the WebView2 runtime already on Windows 11 instead of bundling a browser.
+
+## Run it
+
+The built app is a single file:
+
+```
+src-tauri\target\release\tickblock.exe
+```
+
+Right-click it → **Pin to Start** / **Pin to taskbar**, or copy it anywhere (it doesn't need the rest of the folder).
+
+## Your data
+
+Everything lives in **`Documents\Tickblock Data\`**:
+
+| File | What it is |
+|---|---|
+| `history.json` | Your full history. Saved instantly on every click. |
+| `backups\history-YYYY-MM-DD.json` | Automatic snapshot, once per day when the app starts. Last 30 are kept. |
+| `backups\pre-import-*.json` | Snapshot taken right before every import. |
+
+The **DATA** button opens this folder.
+
+**Back up / move to a new PC:** copy `history.json` (or use **EXPORT**). On the new PC, use **IMPORT** — it *merges*: new days are added, and for days in both files the higher count wins, so an import never lowers a number.
+
+**EXPORT** can save JSON (full backup) or CSV (opens in Excel / Google Sheets). **IMPORT** accepts either — a CSV just needs `date,count` rows like `2026-11-22,14`.
+
+If `history.json` ever gets damaged, the app keeps the damaged copy, restores the newest daily backup, and tells you.
+
+### Format
+
+```json
+{
+  "version": 1,
+  "goal": 10,
+  "sound": true,
+  "pinned": false,
+  "days": {
+    "2026-11-22": { "count": 14, "times": ["2026-11-22T09:12:03.000Z", "..."], "goal": 10 }
+  }
+}
+```
+
+`times` records when each task was logged (for future stats); `goal` is the goal that applied on that day, so changing your goal doesn't rewrite your streak history.
+
+## Develop
+
+Needs Node.js, Rust (MSVC toolchain) and WebView2 (built into Windows 11).
+
+```powershell
+npm install
+npm run dev      # live app window
+npm run build    # -> src-tauri\target\release\tickblock.exe
+```
+
+- `src/` — the UI (`index.html`, `style.css`, `app.js`). Opening it in a normal browser works too (it falls back to `localStorage`), which is handy for design tweaks.
+- `src-tauri/src/main.rs` — saving, backups, import/export.
+- `scripts/make_icon.py` → `app-icon.png`, then `npm run icon` regenerates `src-tauri/icons/`.

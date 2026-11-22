@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tickblock</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region>
+      <span class="logo" aria-hidden="true"><i></i><i></i></span>
+      <span data-tauri-drag-region>TICKBLOCK</span>
+    </div>
+    <div class="win">
+      <button id="pinBtn" title="Keep on top" aria-label="Keep on top">
+        <svg viewBox="0 0 16 16"><path d="M6 2h4l-.5 4 2.5 2v1H4V8l2.5-2zM8 9v5"/></svg>
+      </button>
+      <button id="minBtn" title="Minimize" aria-label="Minimize">
+        <svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg>
+      </button>
+      <button id="closeBtn" title="Close" aria-label="Close">
+        <svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card today" id="todayCard">
+      <div class="band"><span class="sq"></span><span id="dateLabel">TODAY</span><span class="band-right" id="bandRight"></span></div>
+      <div class="today-body">
+        <div class="count-row">
+          <div class="count" id="count">0</div>
+          <div class="count-meta">
+            <span class="chip" id="goalChip">/ 10</span>
+            <span class="unit">DONE</span>
+          </div>
+        </div>
+        <p class="message" id="message">&nbsp;</p>
+        <div class="blocks" id="blocks"></div>
+        <div class="actions">
+          <button class="btn-add" id="addBtn">
+            <span>+1 TASK DONE</span>
+            <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>
+          </button>
+          <button class="btn-ghost" id="undoBtn" title="Undo last (Backspace)">UNDO</button>
+        </div>
+        <div class="hint">SPACE = +1 &nbsp;·&nbsp; BACKSPACE = UNDO</div>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat" id="streakStat"><div class="lbl"><span class="sq orange"></span>STREAK</div><div class="v" id="streak">0</div><div class="sub" id="streakSub">DAYS</div></div>
+      <div class="stat"><div class="lbl"><span class="sq magenta"></span>BEST</div><div class="v" id="best">0</div><div class="sub">ONE DAY</div></div>
+      <div class="stat"><div class="lbl"><span class="sq cyan"></span>WEEK</div><div class="v" id="week">0</div><div class="sub">MON–SUN</div></div>
+      <div class="stat"><div class="lbl"><span class="sq green"></span>TOTAL</div><div class="v" id="total">0</div><div class="sub">ALL TIME</div></div>
+    </section>
+
+    <section class="card history">
+      <div class="band"><span class="sq cyan"></span>LAST 18 WEEKS<span class="band-right" id="avg"></span></div>
+      <div class="heat-wrap">
+        <div class="heatmap" id="heatmap"></div>
+        <div class="legend">
+          <span>LESS</span><i class="cell l0"></i><i class="cell l1"></i><i class="cell l2"></i><i class="cell l3"></i><i class="cell l4"></i><span>MORE</span>
+          <span class="legend-tip">CLICK A DAY TO EDIT</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="goal-edit">
+      <span>GOAL</span>
+      <button id="goalMinus" aria-label="Lower daily goal">−</button>
+      <span id="goalVal">10</span>
+      <button id="goalPlus" aria-label="Raise daily goal">+</button>
+    </div>
+    <div class="tools">
+      <button id="soundBtn" title="Sound on/off"><span class="sq amber"></span><span id="soundLbl">SOUND</span></button>
+      <button id="exportBtn" title="Save a copy as JSON or CSV"><span class="sq magenta"></span>EXPORT</button>
+      <button id="importBtn" title="Merge a JSON or CSV file into your history"><span class="sq cyan"></span>IMPORT</button>
+      <button id="folderBtn" title="Open the data folder"><span class="sq white"></span>DATA</button>
+    </div>
+  </footer>
+
+  <div class="popover" id="popover" role="dialog" aria-label="Edit day">
+    <div class="pop-date" id="popDate"></div>
+    <div class="pop-row">
+      <button id="popMinus" aria-label="Remove one">−</button>
+      <span id="popCount">0</span>
+      <button id="popPlus" aria-label="Add one">+</button>
+    </div>
+  </div>
+
+  <div id="flash"></div>
+  <canvas id="fx"></canvas>
+  <div id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
