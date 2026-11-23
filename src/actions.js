@@ -13,7 +13,7 @@ import { $, el, retrigger } from './ui/dom.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
 import { closePopover, popoverKey } from './ui/popover.js';
 import { render } from './ui/render.js';
-import { beginRename, tabIndex } from './ui/tabs.js';
+import { beginRename, flashTab, tabIndex } from './ui/tabs.js';
 
 const nowIso = () => new Date().toISOString();
 
@@ -51,6 +51,7 @@ export function addOne() {
       if (hitGoal) {
         fx.confetti(innerWidth / 2, c.top + c.height / 2, 180);
         retrigger(el.flash, 'go');
+        flashTab(t.id);
         sfx.goal();
         const { streak } = streakInfo(t, today);
         toast(streak > 1 ? `Goal hit · ${streak}-day streak` : 'Daily goal hit');

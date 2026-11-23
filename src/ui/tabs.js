@@ -4,7 +4,7 @@
 import { activeTracker, tabProgress } from '../model.js';
 import { store } from '../store.js';
 import { NAME_MAX, visibleTrackers } from '../trackers.js';
-import { $ } from './dom.js';
+import { $, retrigger } from './dom.js';
 import { hexOf } from './theme.js';
 
 const strip = $('tabs');
@@ -57,6 +57,12 @@ export function renderTabs() {
     lastActive = active.id;
     tabs.get(active.id)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }
+}
+
+/** Goal just hit: flash the tab white and pop it (CSS `.tab.hit`). @param {string} id */
+export function flashTab(id) {
+  const b = tabs.get(id);
+  if (b) retrigger(b, 'hit');
 }
 
 /** Position of a tracker among the tabs (for slide direction / shortcuts). @param {string} id */

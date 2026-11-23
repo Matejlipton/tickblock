@@ -93,14 +93,27 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
   position: absolute; left: -1px; bottom: -1px; height: 2px; width: 0;
   background: var(--c); transition: width .45s var(--pop);
 }
-.tab.done .tab-line { box-shadow: 0 0 8px var(--c); }
-.tab.done .sq { width: auto; height: auto; background: none; color: var(--c); font-size: 11px; line-height: 1; }
-.tab.done .sq::before { content: '✔'; }
 .tab.active { background: var(--c); border-color: var(--c); color: #000; box-shadow: 0 0 22px -8px var(--c); }
 .tab.active .sq { background: #000; }
-.tab.active.done .sq { background: none; color: #000; }
 .tab.active .tab-val { color: #000; opacity: .65; }
 .tab.active .tab-line { display: none; }
+
+/* Finished (goal hit) tabs step back so unfinished ones stand out: text dims,
+   the colour square stays, and the resting look below replaces the progress line. */
+.tab.done:not(.active) .tab-name,
+.tab.done:not(.active) .tab-val { opacity: .5; }
+.tab.done:not(.active) .tab-line { display: none; }
+.tab.done:not(.active):hover .tab-name,
+.tab.done:not(.active):hover .tab-val { opacity: .85; }
+/* -- done look: variant -- */
+/* -- end done look -- */
+
+/* The moment a goal is hit: white flash over the tab + a pop. */
+.tab::after { content: ''; position: absolute; inset: -1px; background: #fff; opacity: 0; pointer-events: none; }
+.tab.hit { animation: tabPop .5s var(--pop); }
+.tab.hit::after { animation: tabFlash .6s ease-out; }
+@keyframes tabPop { 0% { transform: scale(1); } 35% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes tabFlash { 0% { opacity: .95; } 100% { opacity: 0; } }
 .tab-input {
   font: inherit; letter-spacing: inherit; text-transform: uppercase; color: inherit;
   background: transparent; border: 0; border-bottom: 1px solid currentColor; outline: none; padding: 0; min-width: 6ch;
