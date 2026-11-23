@@ -4,25 +4,25 @@
 // tests/sand.test.js.
 //
 // Grains moved = floor(N × fraction), so the sand is exact: one grain per
-// duration / N (a 25-minute session moves a grain about every 65 s).
-// The top drains as a crater (centre first, like real sand funnelling into the
-// neck) and the bottom builds a mound (centre first, then outward and up).
+// duration / N (a 25-minute session moves a grain about every 45 s).
+// The top drains level by level from the top (centre of each level first, so
+// the surface dips), and the bottom builds a mound (centre first, outward and up).
 
 /** `#` frame, `t` top sand, `b` bottom sand, `|` the neck the grain falls through, `.` nothing. */
 export const GRID = [
-  '###########',
-  '.#ttttttt#.',
-  '.#ttttttt#.',
-  '..#ttttt#..',
-  '...#ttt#...',
-  '....#t#....',
-  '....#|#....',
-  '....#b#....',
-  '...#bbb#...',
-  '..#bbbbb#..',
-  '.#bbbbbbb#.',
-  '.#bbbbbbb#.',
-  '###########',
+  '#############',
+  '.#ttttttttt#.',
+  '.#ttttttttt#.',
+  '..#ttttttt#..',
+  '...#ttttt#...',
+  '....#ttt#....',
+  '.....#|#.....',
+  '....#bbb#....',
+  '...#bbbbb#...',
+  '..#bbbbbbb#..',
+  '.#bbbbbbbbb#.',
+  '.#bbbbbbbbb#.',
+  '#############',
 ];
 
 export const ROWS = GRID.length;
@@ -40,19 +40,23 @@ export function cellsOf(ch) {
   return out;
 }
 
-/** "Further from the centre, then a row deeper" ordering, left before right on ties. @param {(c: Cell) => number} depth */
-const craterSort = (depth) => (/** @type {Cell} */ a, /** @type {Cell} */ b) =>
-  (depth(a) * 2 + Math.abs(a[1] - CENTER)) - (depth(b) * 2 + Math.abs(b[1] - CENTER)) || depth(a) - depth(b) || a[1] - b[1];
+/**
+ * Sort cells by `slope × depth + distance from the centre`, then depth, then left
+ * before right. slope 2 = a 1:2 cone (each grain rests on one below it); a big
+ * slope = strictly level by level. @param {(c: Cell) => number} depth @param {number} slope
+ */
+const coneSort = (depth, slope) => (/** @type {Cell} */ a, /** @type {Cell} */ b) =>
+  (depth(a) * slope + Math.abs(a[1] - CENTER)) - (depth(b) * slope + Math.abs(b[1] - CENTER)) || depth(a) - depth(b) || a[1] - b[1];
 
 const TOP = cellsOf('t');
 const BOTTOM = cellsOf('b');
 const topRow = Math.min(...TOP.map((c) => c[0]));
 const bottomRow = Math.max(...BOTTOM.map((c) => c[0]));
 
-/** Order the top grains leave in: centre of the surface first, so a crater forms. */
-export const DRAIN = [...TOP].sort(craterSort((c) => c[0] - topRow));
+/** Order the top grains leave in: the surface sinks level by level, centre first. */
+export const DRAIN = [...TOP].sort(coneSort((c) => c[0] - topRow, 100));
 /** Order the bottom fills in: a mound growing from the centre of the floor. */
-export const PILE = [...BOTTOM].sort(craterSort((c) => bottomRow - c[0]));
+export const PILE = [...BOTTOM].sort(coneSort((c) => bottomRow - c[0], 2));
 /** Grains in a full chamber. */
 export const GRAINS = TOP.length;
 

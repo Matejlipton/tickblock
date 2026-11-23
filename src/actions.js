@@ -15,7 +15,7 @@ import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount
 import { $, el, retrigger } from './ui/dom.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
 import { cancelEnd, focusedLabel, isEndOpen, openEnd } from './ui/endsession.js';
-import { flipHourglass, hourglassCenter, kickHourglass, renderFocus, shakeLcd } from './ui/focus.js';
+import { flipHourglass, hourglassCenter, hourglassRect, kickHourglass, renderFocus, shakeTime } from './ui/focus.js';
 import { closePopover, popoverKey } from './ui/popover.js';
 import { render } from './ui/render.js';
 import { beginRename, flashTab, renderTabTimer, tabIndex } from './ui/tabs.js';
@@ -148,7 +148,7 @@ export function focusPrimary() {
 export function adjustFocus(dir) {
   const tm = store.state.timer;
   if (!tm || tm.trackerId !== activeTracker(store.state).id || !isPaused(tm) || isEndOpen()) return false;
-  if (!adjustTimer(tm, dir * ADJUST_SEC)) { shakeLcd(); return false; }
+  if (!adjustTimer(tm, dir * ADJUST_SEC)) { shakeTime(); return false; }
   persist();
   renderFocus();
   renderTabTimer();
@@ -175,7 +175,7 @@ export function askStopFocus() {
       persist();
       render();
     },
-  }, { sec: elapsedSec(tm, nowMs()) });
+  }, { sec: elapsedSec(tm, nowMs()), anchor: hourglassRect() });
 }
 
 /** @param {'save' | 'time' | 'discard'} mode */

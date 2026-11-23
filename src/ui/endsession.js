@@ -1,16 +1,16 @@
-// END SESSION panel: stopping a focus session asks what to do with the time so
-// far — SAVE · +1, DISCARD, or (small link) save the time without +1. Esc or a
-// click elsewhere goes back to the timer. UI only: choices go out through the
-// handlers from actions.js.
-import { $, el } from './dom.js';
+// END SESSION popover: stopping a focus session asks what to do with the time
+// so far — SAVE +1, DISCARD, or (small link) save the time only. It opens under
+// the hourglass, small like the heatmap day popover. Esc or a click elsewhere
+// goes back to the timer. UI only: choices go out through handlers from actions.js.
+import { $ } from './dom.js';
 
 /** @typedef {{ onSave: () => void, onTimeOnly: () => void, onDiscard: () => void, onCancel: () => void }} EndHandlers */
 
 const panel = $('endPanel');
 panel.innerHTML =
   '<div class="end-label"><span class="sq"></span><span class="end-title"></span></div>' +
-  '<div class="end-row"><button class="end-save"></button><button class="end-discard">DISCARD</button></div>' +
-  '<button class="end-time">save the time without +1</button>';
+  '<div class="end-row"><button class="end-save">SAVE +1</button><button class="end-discard">DISCARD</button></div>' +
+  '<button class="end-time">SAVE TIME ONLY</button>';
 const title = /** @type {HTMLElement} */ (panel.querySelector('.end-title'));
 const save = /** @type {HTMLButtonElement} */ (panel.querySelector('.end-save'));
 
@@ -23,18 +23,16 @@ export const isEndOpen = () => open;
 /** Time focused, short: "12 MIN", "40 SEC". @param {number} sec */
 export const focusedLabel = (sec) => (sec < 60 ? `${Math.round(sec)} SEC` : `${Math.round(sec / 60)} MIN`);
 
-/** @param {EndHandlers} hs @param {{ sec: number }} info */
+/**
+ * Open under `anchor` (the hourglass), right edges lined up.
+ * @param {EndHandlers} hs @param {{ sec: number, anchor: DOMRect }} info
+ */
 export function openEnd(hs, info) {
   handlers = hs;
   open = true;
-  const t = focusedLabel(info.sec);
-  title.textContent = `END SESSION · ${t}`;
-  save.textContent = `SAVE · +1 · ${t}`;
-  const card = el.card.getBoundingClientRect();
-  const add = el.add.getBoundingClientRect();
-  panel.style.left = `${card.left + 12}px`;
-  panel.style.width = `${card.width - 24}px`;
-  panel.style.bottom = `${innerHeight - add.top + 8}px`;
+  title.textContent = `${focusedLabel(info.sec)} FOCUSED`;
+  panel.style.right = `${innerWidth - info.anchor.right}px`;
+  panel.style.top = `${info.anchor.bottom + 8}px`;
   panel.classList.add('open');
   requestAnimationFrame(() => save.focus());
 }

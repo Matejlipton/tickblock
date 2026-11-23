@@ -26,10 +26,10 @@ export function startTimer(trackerId, minutes, nowMs, nowIso) {
 /** @param {Timer} t */
 export const isPaused = (t) => t.endsAt === null;
 
-/** Seconds left (fractional), never below 0. @param {Timer} t @param {number} nowMs */
+/** Seconds left (fractional), 0…durationSec (even if the PC clock jumps back). @param {Timer} t @param {number} nowMs */
 export function remainingSec(t, nowMs) {
-  if (t.endsAt === null) return Math.max(0, t.pausedRemainingSec ?? 0);
-  return Math.max(0, (t.endsAt - nowMs) / 1000);
+  const left = t.endsAt === null ? t.pausedRemainingSec ?? 0 : (t.endsAt - nowMs) / 1000;
+  return Math.max(0, Math.min(t.durationSec, left));
 }
 
 /** Whole seconds focused so far (pauses don't count). @param {Timer} t @param {number} nowMs */

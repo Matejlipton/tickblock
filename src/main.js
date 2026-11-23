@@ -50,7 +50,7 @@ focusRoot.addEventListener('click', (e) => {
 let holdTimer = 0;
 const stopHold = () => { clearTimeout(holdTimer); holdTimer = 0; };
 focusRoot.addEventListener('pointerdown', (e) => {
-  const b = e.target instanceof Element ? e.target.closest('.lcd-arrow') : null;
+  const b = e.target instanceof Element ? e.target.closest('.ft-arrow') : null;
   if (!(b instanceof HTMLElement)) return;
   const dir = b.dataset.act === 'more' ? 1 : -1;
   if (!act.adjustFocus(dir)) return;

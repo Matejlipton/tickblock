@@ -24,6 +24,12 @@ describe('focus timer', () => {
     assert.equal(fraction(t, T0 + 99 * MIN), 1);
   });
 
+  it('never shows more time left than the session length (clock set back)', () => {
+    const t = startTimer('a', 25, T0, NOW);
+    assert.equal(remainingSec(t, T0 - 10 * MIN), 1500);
+    assert.equal(elapsedSec(t, T0 - 10 * MIN), 0);
+  });
+
   it('clamps the length to 1…180 minutes', () => {
     assert.equal(startTimer('a', 0, T0, NOW).durationSec, MIN_SEC);
     assert.equal(startTimer('a', 999, T0, NOW).durationSec, MAX_SEC);

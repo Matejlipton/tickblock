@@ -45,6 +45,18 @@ describe('hourglass sand', () => {
     assert.equal(PILE.at(-1)?.[0], NECK_ROW + 1, 'the dot under the neck fills last');
   });
 
+  it('never leaves a grain floating: each mound grain sits on one, and the top sinks level by level', () => {
+    const floor = GRID.length - 2;
+    for (let moved = 1; moved <= GRAINS; moved++) {
+      const pile = new Set(PILE.slice(0, moved).map((c) => `${c[0]},${c[1]}`));
+      for (const key of pile) {
+        const [r, c] = key.split(',').map(Number);
+        if (r < floor) assert.ok(pile.has(`${r + 1},${c}`), `grain ${key} floats at ${moved} moved`);
+      }
+    }
+    for (let i = 1; i < DRAIN.length; i++) assert.ok(DRAIN[i][0] >= DRAIN[i - 1][0], 'top drains row by row');
+  });
+
   it('a falling grain drops to the top of the mound', () => {
     const floor = GRID.length - 2;
     assert.equal(fallRows(0), floor - NECK_ROW);
