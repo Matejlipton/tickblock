@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { BIG, SMALL, fitPixel, layout } from '../src/pixelfont.js';
+import { ROWS } from '../src/sand.js';
+
+const DIGITS = '0123456789'.split('');
+
+describe('pixel fonts', () => {
+  for (const [name, font, w, h] of /** @type {const} */ ([['BIG', BIG, 7, 13], ['SMALL', SMALL, 3, 5]])) {
+    it(`${name} has every digit at ${w}×${h}, only 0/1, all different`, () => {
+      const seen = new Set();
+      for (const d of DIGITS) {
+        const g = font[d];
+        assert.ok(g, `missing ${d}`);
+        assert.equal(g.length, h, `${name} ${d} rows`);
+        for (const row of g) assert.match(row, new RegExp(`^[01]{${w}}$`), `${name} ${d} row "${row}"`);
+        assert.ok(g.join('').includes('1'), `${name} ${d} is blank`);
+        seen.add(g.join('|'));
+      }
+      assert.equal(seen.size, DIGITS.length);
+    });
+  }
+
+  it('BIG is exactly as tall as the hourglass, so they share top and bottom', () => {
+    assert.equal(BIG[0].length, ROWS);
+  });
+
+  it('lays glyphs out with one blank column between them', () => {
+    const one = layout('8', BIG);
+    assert.equal(one.cols, 7);
+    assert.equal(one.rows, 13);
+    assert.equal(one.cells.length, 7 * 13); // every pixel: lit or faint
+    assert.equal(layout('12', BIG).cols, 15);
+    assert.equal(layout('1234', BIG).cols, 31);
+    const clock = layout('25:00', SMALL);
+    assert.equal(clock.cols, 3 + 1 + 3 + 1 + 1 + 1 + 3 + 1 + 3);
+    // a colon has lit pixels only
+    assert.ok(clock.cells.filter((c) => c.c === 8).every((c) => c.on));
+    assert.deepEqual(layout('', BIG), { cells: [], cols: 0, rows: 0 });
+    assert.equal(layout('x1', BIG).cols, 7); // unknown characters are skipped
+  });
+
+  it('marks lit and unlit pixels from the glyph', () => {
+    const { cells } = layout('1', BIG);
+    const lit = cells.filter((c) => c.on).length;
+    assert.equal(lit, BIG[1].join('').split('').filter((b) => b === '1').length);
+    assert.ok(cells.some((c) => !c.on));
+  });
+
+  it('picks the biggest pixel size that fits, never below the minimum', () => {
+    assert.equal(fitPixel(15, 100), 6);
+    assert.equal(fitPixel(15, 90), 6);
+    assert.equal(fitPixel(15, 89), 5);
+    assert.equal(fitPixel(31, 130), 4);
+    assert.equal(fitPixel(31, 10), 3);
+    assert.equal(fitPixel(0, 0), 6);
+  });
+});

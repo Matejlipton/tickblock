@@ -4,25 +4,26 @@
 // tests/sand.test.js.
 //
 // Grains moved = floor(N × fraction), so the sand is exact: one grain per
-// duration / N (a 25-minute session moves a grain about every 45 s).
+// duration / N (27 grains: a 25-minute session moves one about every 56 s).
+// 11 wide × 13 tall, walls stepping in every 2 rows, so it reads taller than wide.
 // The top drains level by level from the top (centre of each level first, so
 // the surface dips), and the bottom builds a mound (centre first, outward and up).
 
 /** `#` frame, `t` top sand, `b` bottom sand, `|` the neck the grain falls through, `.` nothing. */
 export const GRID = [
-  '#############',
-  '.#ttttttttt#.',
-  '.#ttttttttt#.',
-  '..#ttttttt#..',
-  '...#ttttt#...',
-  '....#ttt#....',
-  '.....#|#.....',
-  '....#bbb#....',
-  '...#bbbbb#...',
-  '..#bbbbbbb#..',
-  '.#bbbbbbbbb#.',
-  '.#bbbbbbbbb#.',
-  '#############',
+  '###########',
+  '.#ttttttt#.',
+  '.#ttttttt#.',
+  '..#ttttt#..',
+  '..#ttttt#..',
+  '...#ttt#...',
+  '....#|#....',
+  '...#bbb#...',
+  '..#bbbbb#..',
+  '..#bbbbb#..',
+  '.#bbbbbbb#.',
+  '.#bbbbbbb#.',
+  '###########',
 ];
 
 export const ROWS = GRID.length;

@@ -1,12 +1,24 @@
 // The "today" card: date band, big number, focus hourglass, progress blocks, undo state.
 import { activeTracker, dayLabel, parseDayKey, progress } from '../model.js';
 import { store } from '../store.js';
+import { BIG, fitPixel, layout } from '../pixelfont.js';
 import { el, retrigger } from './dom.js';
-import { renderFocus } from './focus.js';
+import { focusRoot, renderFocus } from './focus.js';
+import { drawPixels, pixelSvg } from './pixels.js';
 
 const MAX_COLS = 15;
 const MAX_BLOCKS = 60; // 4 rows of 15
 let lastOn = -1;
+
+// The big count is drawn in BIG pixel digits on the hourglass's 6 px grid, so a
+// 13-pixel digit is exactly as tall as the glass.
+const COUNT_PX = 6;
+const UNIT_ROOM = 66; // "SESSIONS"
+const countSvg = pixelSvg('count-digits');
+el.count.append(countSvg);
+const row = /** @type {HTMLElement} */ (el.count.closest('.count-row'));
+const group = /** @type {HTMLElement} */ (el.count.parentElement);
+const meta = /** @type {HTMLElement} */ (el.chip.parentElement);
 
 /** @param {{ bump?: boolean }} opts */
 export function renderCard(opts) {
@@ -18,21 +30,34 @@ export function renderCard(opts) {
   el.bandRight.textContent = done ? 'GOAL HIT' : pct === null ? '' : `${pct}%`;
   el.card.classList.toggle('done', done);
 
-  el.count.textContent = String(count);
-  el.count.style.fontSize = count >= 1000 ? '64px' : count >= 100 ? '80px' : '';
   el.chip.textContent = goal === null ? 'NO GOAL' : `/ ${goal}`;
   el.unitLabel.textContent = t.unit.toUpperCase();
+  renderFocus();
+  renderCount(String(count));
   el.addLabel.textContent = `+${t.step} ${t.unit}`.toUpperCase();
   el.undo.disabled = count === 0;
   el.hint.textContent = t.focus.enabled
     ? 'SPACE = ADD · F = FOCUS · CTRL+E = EDIT'
     : 'SPACE = ADD · BACKSPACE = UNDO · CTRL+E = EDIT';
-  renderFocus();
 
   // One block per step of the goal (e.g. goal 2000 ml in 250 ml steps = 8 blocks).
   const blocks = goal === null ? 0 : Math.min(Math.ceil(goal / t.step), MAX_BLOCKS);
   renderBlocks(Math.floor(count / t.step), blocks, !!opts.bump);
   renderBonus(goal === null ? 0 : count - goal);
+}
+
+/**
+ * The count in pixel digits, shrunk only when it can't fit beside the timer. A unit
+ * longer than UNIT_ROOM px gets cut (…) first, so two digits keep the full height.
+ * @param {string} text
+ */
+function renderCount(text) {
+  const gap = (/** @type {HTMLElement} */ n) => parseFloat(getComputedStyle(n).columnGap) || 0;
+  const metaW = Math.max(el.chip.offsetWidth, Math.min(el.unitLabel.scrollWidth, UNIT_ROOM));
+  const focusW = focusRoot.hidden ? 0 : focusRoot.offsetWidth + gap(row);
+  const avail = row.clientWidth - focusW - gap(group) - metaW;
+  drawPixels(countSvg, text, BIG, fitPixel(layout(text, BIG).cols, avail, COUNT_PX));
+  el.count.setAttribute('aria-label', text);
 }
 
 /** @param {number} filled @param {number} shown @param {boolean} bump */

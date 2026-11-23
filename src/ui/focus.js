@@ -8,20 +8,13 @@ import { activeTracker } from '../model.js';
 import { CENTER, COLS, GRID, NECK_ROW, ROWS, fallRows, sandCells } from '../sand.js';
 import { store } from '../store.js';
 import { formatClock, fraction, isDone, isPaused, remainingSec } from '../timer.js';
+import { SMALL } from '../pixelfont.js';
 import { $, retrigger } from './dom.js';
+import { drawPixels, pixelSvg } from './pixels.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** 3×5 pixel digits for the time, drawn with the same square pixels as the glass. */
-const FONT = {
-  0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'],
-  2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '111', '001', '111'],
-  4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'],
-  6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '001', '001', '001'],
-  8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'],
-  ':': ['0', '1', '0', '1', '0'],
-};
-const CLOCK_PX = 4; // one pixel of a digit, in screen px
+const CLOCK_PX = 4; // one pixel of a timer digit, in screen px
 
 /** 5×5 pixel icons for the hover buttons. */
 const ICONS = {
@@ -92,32 +85,15 @@ sandLayer.append(grain);
 glass.append(base, sandLayer);
 wrap.prepend(glass);
 
-const clockSvg = svgEl('svg', { class: 'ft-digits', 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' });
+const clockSvg = pixelSvg('ft-digits');
 clock.append(clockSvg);
 
 /* ---------- drawing ---------- */
 let lastMoved = -1;
-let lastText = '';
 
 /** "24:37" in pixel digits; the unlit pixels of each digit show faintly, like the empty glass. @param {string} text */
 function drawClock(text) {
-  if (text === lastText) return;
-  lastText = text;
-  clockSvg.replaceChildren();
-  let x = 0;
-  for (const ch of text) {
-    const g = FONT[ch];
-    if (!g) continue;
-    g.forEach((row, r) => [...row].forEach((bit, c) => {
-      if (bit === '1') clockSvg.append(px(r, x + c, 'on'));
-      else if (ch !== ':') clockSvg.append(px(r, x + c, 'off'));
-    }));
-    x += g[0].length + 1;
-  }
-  const w = Math.max(1, x - 1);
-  clockSvg.setAttribute('viewBox', `0 0 ${w} 5`);
-  clockSvg.style.width = `${w * CLOCK_PX}px`;
-  clockSvg.style.height = `${5 * CLOCK_PX}px`;
+  drawPixels(clockSvg, text, SMALL, CLOCK_PX);
   clock.setAttribute('aria-label', text);
 }
 let lastIcon = '';
