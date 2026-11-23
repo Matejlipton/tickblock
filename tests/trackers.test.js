@@ -158,7 +158,7 @@ describe('normalizing loaded data', () => {
   it('keeps a valid timer and drops one whose tracker is gone; deleting its tracker stops it', () => {
     const s = newState(NOW);
     const b = addTracker(s, NOW);
-    s.timer = { trackerId: b.id, phase: 'work', startedAt: NOW, durationSec: 1500, endsAt: null, pausedRemainingSec: 700 };
+    s.timer = { trackerId: b.id, phase: 'work', startedAt: NOW, durationSec: 1500, plannedSec: 1500, endsAt: null, pausedRemainingSec: 700 };
     assert.deepEqual(normalizeState(JSON.parse(JSON.stringify(s)), NOW)?.timer, s.timer);
     const orphan = { ...s, timer: { ...s.timer, trackerId: 'gone' } };
     assert.equal(normalizeState(JSON.parse(JSON.stringify(orphan)), NOW)?.timer, null);

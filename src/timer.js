@@ -7,7 +7,8 @@
 /**
  * @typedef {{
  *   trackerId: string, phase: 'work', startedAt: string,
- *   durationSec: number,              // planned length; ◀ ▶ while paused change it
+ *   durationSec: number,              // length so far; ◀ ▶ while paused change it
+ *   plannedSec?: number,              // the length it started with: the sand's full scale
  *   endsAt: number | null,            // ms timestamp while running, null while paused
  *   pausedRemainingSec: number | null // seconds left while paused, null while running
  * }} Timer
@@ -20,7 +21,7 @@ export const ADJUST_SEC = 60;         // one ◀ / ▶ press
 /** A running timer of `minutes`. @param {string} trackerId @param {number} minutes @param {number} nowMs @param {string} nowIso @returns {Timer} */
 export function startTimer(trackerId, minutes, nowMs, nowIso) {
   const durationSec = Math.max(MIN_SEC, Math.min(MAX_SEC, Math.round(minutes * 60)));
-  return { trackerId, phase: 'work', startedAt: nowIso, durationSec, endsAt: nowMs + durationSec * 1000, pausedRemainingSec: null };
+  return { trackerId, phase: 'work', startedAt: nowIso, durationSec, plannedSec: durationSec, endsAt: nowMs + durationSec * 1000, pausedRemainingSec: null };
 }
 
 /** @param {Timer} t */
@@ -35,10 +36,17 @@ export function remainingSec(t, nowMs) {
 /** Whole seconds focused so far (pauses don't count). @param {Timer} t @param {number} nowMs */
 export const elapsedSec = (t, nowMs) => Math.max(0, Math.round(t.durationSec - remainingSec(t, nowMs)));
 
-/** How far through the session we are, 0…1 (drives the sand). @param {Timer} t @param {number} nowMs */
+/**
+ * How much sand has run out, 0…1. The top always shows the time left against the
+ * length the session started with, so taking time away (‹ while paused) visibly
+ * removes sand: 25 min cut to 5 at the start = a fifth of the sand on top. Time
+ * added beyond that length stretches the scale instead (the top can't overfill).
+ * @param {Timer} t @param {number} nowMs
+ */
 export function fraction(t, nowMs) {
-  if (t.durationSec <= 0) return 1;
-  return Math.max(0, Math.min(1, 1 - remainingSec(t, nowMs) / t.durationSec));
+  const scale = Math.max(t.plannedSec ?? t.durationSec, t.durationSec);
+  if (scale <= 0) return 1;
+  return Math.max(0, Math.min(1, 1 - remainingSec(t, nowMs) / scale));
 }
 
 /** A running timer whose time is up. @param {Timer} t @param {number} nowMs */
@@ -101,6 +109,7 @@ export function cleanTimer(raw, trackerIds) {
     phase: 'work',
     startedAt: typeof r.startedAt === 'string' ? r.startedAt : '',
     durationSec: /** @type {number} */ (r.durationSec),
+    plannedSec: isNum(r.plannedSec) && r.plannedSec > 0 ? /** @type {number} */ (r.plannedSec) : /** @type {number} */ (r.durationSec),
     endsAt: running ? /** @type {number} */ (r.endsAt) : null,
     pausedRemainingSec: paused ? Math.min(/** @type {number} */ (r.pausedRemainingSec), /** @type {number} */ (r.durationSec)) : null,
   };

@@ -457,14 +457,17 @@ footer {
 
 /* The time sits left of the glass in a fixed-width column, so nothing moves
    when ‹ › appear on pause (they only turn visible; their space is always kept). */
-.ft { width: 86px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.ft { width: 86px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
 .ft.shake { animation: shake .32s; }
-.ft-clock {
-  font-family: var(--sans); font-size: 26px; font-weight: 500; line-height: 1; letter-spacing: -.02em;
-  font-variant-numeric: tabular-nums; color: var(--text); transition: color .2s;
-}
-.ft-row { display: flex; align-items: center; gap: 3px; height: 16px; }
-.ft-label { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--accent); white-space: nowrap; }
+/* Pixel digits (ui/focus.js draws them as 4 px squares, like the glass's 5 px). */
+.ft-clock { display: flex; justify-content: center; }
+.ft-digits { display: block; overflow: visible; }
+.ft-digits .on { fill: var(--text); transition: fill .2s; }
+.ft-digits .off { fill: #1a1a1a; }
+.focus.running .ft-digits { filter: drop-shadow(0 0 3px rgba(255, 255, 255, .25)); }
+.ft-row { display: flex; align-items: center; justify-content: center; gap: 3px; height: 16px; }
+/* letter-spacing leaves a gap after the last letter; pull it back so the word is truly centred */
+.ft-label { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; margin-right: -.1em; color: var(--accent); white-space: nowrap; }
 .ft-arrow {
   visibility: hidden; width: 16px; height: 16px; display: grid; place-items: center;
   font-family: var(--mono); font-size: 14px; line-height: 1; color: var(--accent); border: 1px solid transparent;
@@ -475,14 +478,14 @@ footer {
 .ft-arrow:active { transform: scale(.85); }
 .focus.paused .ft-clock { animation: ftBlink 1.2s steps(1) infinite; }
 @keyframes ftBlink { 50% { opacity: .3; } }
-.focus.idle .ft-clock, .focus.busy .ft-clock { color: var(--muted); }
+.focus.idle .ft-digits .on, .focus.busy .ft-digits .on { fill: var(--muted); }
 .focus.idle .ft-label, .focus.busy .ft-label { color: var(--dim); }
 
 /* The glass: solid square pixels like the blocks and heatmap. White frame,
    dark empty chambers (the colour of an empty block), sand in the tracker's colour. */
 .hg-wrap { position: relative; width: 65px; height: 65px; flex: none; }
 .hg { width: 65px; height: 65px; display: block; overflow: visible; transition: opacity .2s; }
-.hg .fr { fill: var(--text); }
+.hg .fr { fill: var(--glass, var(--text)); }
 .hg .em { fill: #1a1a1a; }
 .hg-sand { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 65%, transparent)); transition: opacity .2s; }
 .hg .s { fill: var(--accent); display: none; }

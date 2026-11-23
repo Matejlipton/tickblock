@@ -62,6 +62,24 @@ describe('focus timer', () => {
     assert.equal(elapsedSec(t, 0), 300);
   });
 
+  it('sand follows the time left: taking time away empties the top, adding stretches the scale', () => {
+    const t = startTimer('a', 25, T0, NOW);
+    pauseTimer(t, T0); // nothing focused yet
+    assert.equal(fraction(t, 0), 0);
+    for (let i = 0; i < 20; i++) adjustTimer(t, -60); // 25 → 5 min
+    assert.equal(remainingSec(t, 0), 300);
+    assert.equal(fraction(t, 0), 0.8, 'a fifth of the sand left on top');
+    assert.equal(elapsedSec(t, 0), 0, 'focused time unchanged');
+    resumeTimer(t, T0);
+    assert.equal(fraction(t, T0 + 150_000), 0.9, 'runs on at the same rate');
+    assert.equal(fraction(t, T0 + 300_000), 1);
+
+    const long = startTimer('a', 25, T0, NOW);
+    pauseTimer(long, T0 + 5 * MIN);
+    for (let i = 0; i < 15; i++) adjustTimer(long, 60); // 20 → 35 min left
+    assert.equal(fraction(long, 0), 5 / 40, 'scale = 40 min');
+  });
+
   it('◀ stops at one minute, ▶ at three hours, and never pushes the wrong way', () => {
     const t = startTimer('a', 2, T0, NOW);
     pauseTimer(t, T0 + 30_000); // 1:30 left
@@ -94,5 +112,7 @@ describe('focus timer', () => {
     assert.equal(cleanTimer('x', ['a']), null);
     const paused = cleanTimer({ ...ok, endsAt: null, pausedRemainingSec: 9999 }, ['a']);
     assert.equal(paused?.pausedRemainingSec, 1500, 'never more left than planned');
+    const { plannedSec, ...older } = ok; // saved before plannedSec existed
+    assert.equal(cleanTimer(older, ['a'])?.plannedSec, 1500);
   });
 });
