@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  activeTracker, addDays, addEntry, averageLastDays, bestExcept, centsPerHour, countOf, dayKey, dayLabel, earnedOn, earnedTotal, earnedWeek,
+  activeTracker, addDays, addEntry, barLit, averageLastDays, bestExcept, centsPerHour, countOf, dayKey, dayLabel, earnedOn, earnedTotal, earnedWeek,
   entriesOf, focusSecOn, focusSecWeek, lastAmount, sessionsTotal,
   checkerOrder, dayFill, goalMet, goalOf, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
   progress, removeLastEntry, setGoal, streakInfo, tabProgress, total, weekTotal,
@@ -328,5 +328,23 @@ describe('undo and older time-only saves', () => {
     addLegacyTimeOnly(t, T, 600);
     assert.equal(removeLastEntry(t, T), null);
     assert.equal(t.days[T].events.length, 1, 'the saved time stays');
+  });
+});
+
+describe('loading bar', () => {
+  it('lights stripes by share of the goal, full only at the goal', () => {
+    assert.equal(barLit(0, 4, 58), 0);
+    assert.equal(barLit(1, 4, 58), 14);
+    assert.equal(barLit(2, 4, 58), 29);
+    assert.equal(barLit(3, 4, 58), 43);
+    assert.equal(barLit(4, 4, 58), 58);
+    assert.equal(barLit(9, 4, 58), 58, 'past the goal stays full');
+    assert.equal(barLit(99, 100, 58), 57, 'one short is not full');
+  });
+
+  it('shows the first +1 even on a big goal, nothing without a goal', () => {
+    assert.equal(barLit(1, 1000, 58), 1);
+    assert.equal(barLit(5, null, 58), 0);
+    assert.equal(barLit(5, 10, 0), 0);
   });
 });

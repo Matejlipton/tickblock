@@ -151,6 +151,17 @@ export function progress(t, today) {
   return { count, goal, done: count >= goal, pct: Math.round((count / goal) * 100) };
 }
 
+/**
+ * How many stripes of the card's loading bar are lit. Rounds down, so the bar is only
+ * full at the goal, but one +1 always lights at least one stripe. 0 with no goal.
+ * @param {number} count @param {number | null} goal @param {number} stripes
+ */
+export function barLit(count, goal, stripes) {
+  if (goal === null || goal <= 0 || count <= 0 || stripes <= 0) return 0;
+  if (count >= goal) return stripes;
+  return Math.max(1, Math.floor((stripes * count) / goal));
+}
+
 /** What a tab shows: pct is capped at 100 (null with no goal); done = goal reached. @param {Tracker} t @param {string} today */
 export function tabProgress(t, today) {
   const { count, goal, done, pct } = progress(t, today);

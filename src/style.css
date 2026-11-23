@@ -222,17 +222,32 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 .unit { height: 16px; line-height: 16px; font-family: var(--mono); font-size: 12px; letter-spacing: .1em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 
-/* progress blocks */
-.blocks { display: grid; gap: 4px; }
-.block { height: 12px; background: #1a1a1a; transition: background .25s; }
-.block.on { background: var(--accent); box-shadow: 0 0 10px -2px color-mix(in srgb, var(--accent) 60%, transparent); }
-.block.new { animation: blockIn .5s var(--pop); }
-@keyframes blockIn { 0% { background: #fff; transform: scaleY(2.2); } 100% { transform: scaleY(1); } }
+/* Loading bar (ui/card.js): thin stripes (4 px wide, 2 px apart) inside a 2 px pixel
+   frame with notched corners, like a retro LOADING… bar. Lit by share of the goal;
+   as many stripes as fit, centred. The frame stays white at the goal (no outline change). */
+.blocks {
+  position: relative; height: 16px; padding: 4px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: 4px; gap: 2px; justify-content: center;
+}
+.blocks:empty { display: none; }
+/* top + bottom edges stop 2 px short of the ends, the sides 2 px short of top/bottom: notched corners */
+.blocks::before, .blocks::after { content: ''; position: absolute; pointer-events: none; border: 0 solid var(--text); }
+.blocks::before { inset: 0 2px; border-top-width: 2px; border-bottom-width: 2px; }
+.blocks::after { inset: 2px 0; border-left-width: 2px; border-right-width: 2px; }
+.block { height: 8px; background: #1a1a1a; transition: background .25s; }
+.block.on { background: var(--accent); box-shadow: 0 0 6px -1px color-mix(in srgb, var(--accent) 60%, transparent); }
+/* newly lit stripes stay dark until their turn (--d), flash white and settle */
+.block.new { animation: stripeIn .35s var(--pop) var(--d, 0ms) backwards; }
+@keyframes stripeIn {
+  0% { background: #1a1a1a; box-shadow: none; transform: none; }
+  1% { background: #fff; transform: scaleY(1.75); }
+  100% { background: var(--accent); transform: scaleY(1); }
+}
 .bonus { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--amber); margin-top: -6px; }
 
 .actions { display: flex; gap: 8px; }
 .btn-add {
-  flex: 1; height: 54px; border-radius: 6px; background: var(--accent); color: #000;
+  flex: 1; height: 54px; background: var(--accent); color: #000;
   font-family: var(--mono); font-size: 16px; font-weight: 700; letter-spacing: .08em;
   display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
   transition: transform .12s var(--pop), filter .15s, box-shadow .2s;
@@ -243,7 +258,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 .btn-add:hover svg { transform: translateX(3px); }
 .btn-add:active, .btn-add.press { transform: scale(.96); }
 .btn-ghost {
-  height: 54px; padding: 0 16px; border-radius: 6px; background: var(--text); color: #000;
+  height: 54px; padding: 0 16px; background: var(--text); color: #000;
   font-family: var(--mono); font-size: 13px; letter-spacing: .08em; transition: transform .12s var(--pop), opacity .15s;
 }
 .btn-ghost:hover { opacity: .88; }
@@ -362,7 +377,7 @@ footer {
 .sheet-band .sq { background: var(--accent); }
 .sheet-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet-done {
-  margin-left: auto; height: 28px; padding: 0 14px; border-radius: 4px;
+  margin-left: auto; height: 28px; padding: 0 14px;
   background: var(--accent); color: #000; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em;
   transition: transform .12s var(--pop), filter .15s;
 }
@@ -457,7 +472,7 @@ footer {
 }
 .amount-input:focus { border-color: var(--accent); }
 .amount-add {
-  margin-left: 8px; padding: 0 16px; border-radius: 4px; background: var(--accent); color: #000;
+  margin-left: 8px; padding: 0 16px; background: var(--accent); color: #000;
   font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em;
   transition: transform .12s var(--pop), filter .15s;
 }

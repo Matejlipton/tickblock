@@ -1,13 +1,17 @@
-// The "today" card: date band, big number, focus hourglass, progress blocks, undo state.
-import { activeTracker, dayLabel, parseDayKey, progress } from '../model.js';
+// The "today" card: date band, big number, focus hourglass, loading bar, undo state.
+import { activeTracker, barLit, dayLabel, parseDayKey, progress } from '../model.js';
 import { store } from '../store.js';
 import { BIG, fitPixel, layout } from '../pixelfont.js';
 import { el, retrigger } from './dom.js';
 import { focusRoot, renderFocus } from './focus.js';
 import { drawPixels, pixelSvg } from './pixels.js';
 
-const MAX_COLS = 15;
-const MAX_BLOCKS = 60; // 4 rows of 15
+// The loading bar: thin stripes (4 px + 2 px gap) inside a pixel frame; as many as
+// fit the width, lit by share of the goal. Must match .blocks / .block in style.css.
+const STRIPE_PITCH = 6;
+const STRIPE_GAP = 2;
+const BAR_INSET = 4; // 2 px frame + 2 px padding on each side
+const STAGGER_MS = 8; // newly lit stripes light up left to right
 let lastOn = -1;
 
 // The big count is drawn in BIG pixel digits on the hourglass's 6 px grid, so a
@@ -18,7 +22,6 @@ const countSvg = pixelSvg('count-digits');
 el.count.append(countSvg);
 const row = /** @type {HTMLElement} */ (el.count.closest('.count-row'));
 const group = /** @type {HTMLElement} */ (el.count.parentElement);
-const meta = /** @type {HTMLElement} */ (el.chip.parentElement);
 
 /** @param {{ bump?: boolean }} opts */
 export function renderCard(opts) {
@@ -40,9 +43,7 @@ export function renderCard(opts) {
     ? 'SPACE = ADD · F = FOCUS · CTRL+E = EDIT'
     : 'SPACE = ADD · BACKSPACE = UNDO · CTRL+E = EDIT';
 
-  // One block per step of the goal (e.g. goal 2000 ml in 250 ml steps = 8 blocks).
-  const blocks = goal === null ? 0 : Math.min(Math.ceil(goal / t.step), MAX_BLOCKS);
-  renderBlocks(Math.floor(count / t.step), blocks, !!opts.bump);
+  renderBar(count, goal, !!opts.bump);
   renderBonus(goal === null ? 0 : count - goal);
 }
 
@@ -60,10 +61,13 @@ function renderCount(text) {
   el.count.setAttribute('aria-label', text);
 }
 
-/** @param {number} filled @param {number} shown @param {boolean} bump */
-function renderBlocks(filled, shown, bump) {
-  const on = Math.min(filled, shown);
-  el.blocks.style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(shown, MAX_COLS))}, 1fr)`;
+/**
+ * The retro loading bar under the count (hidden with no goal). Newly lit stripes
+ * flash in one after another, like a bar loading.
+ * @param {number} count @param {number | null} goal @param {boolean} bump
+ */
+function renderBar(count, goal, bump) {
+  const shown = goal === null ? 0 : Math.max(1, Math.floor((row.clientWidth - 2 * BAR_INSET + STRIPE_GAP) / STRIPE_PITCH));
   if (el.blocks.children.length !== shown) {
     el.blocks.replaceChildren(...Array.from({ length: shown }, () => {
       const b = document.createElement('div');
@@ -72,11 +76,18 @@ function renderBlocks(filled, shown, bump) {
     }));
     lastOn = -1;
   }
-  [...el.blocks.children].forEach((b, i) => {
+  const on = barLit(count, goal, shown);
+  const kids = /** @type {HTMLElement[]} */ ([...el.blocks.children]);
+  kids.forEach((b, i) => {
     b.classList.toggle('on', i < on);
     b.classList.remove('new');
   });
-  if (bump && on > 0 && on > lastOn && lastOn >= 0) retrigger(el.blocks.children[on - 1], 'new');
+  if (bump && on > lastOn && lastOn >= 0) {
+    for (let i = lastOn; i < on; i++) {
+      kids[i].style.setProperty('--d', `${(i - lastOn) * STAGGER_MS}ms`);
+      retrigger(kids[i], 'new');
+    }
+  }
   lastOn = on;
 }
 
