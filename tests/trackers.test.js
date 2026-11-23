@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { createTracker, newState, newTrackerId, normalizeState } from '../src/trackers.js';
+import { NOW } from './helpers.js';
+
+describe('creating', () => {
+  it('makes readable, unique ids', () => {
+    const id = newTrackerId('Paid Studies!', []);
+    assert.match(id, /^paid-studies-[a-z0-9]{1,4}$/);
+    const taken = new Set();
+    for (let i = 0; i < 200; i++) taken.add(newTrackerId('x', taken));
+    assert.equal(taken.size, 200);
+  });
+
+  it('fills every field and falls back to safe defaults', () => {
+    const t = createTracker({ name: '  ', color: 'purple', step: -3 }, NOW);
+    assert.equal(t.name, 'Tasks');
+    assert.equal(t.color, 'green');
+    assert.equal(t.step, 1);
+    assert.equal(t.goal, 10);
+    assert.equal(t.money.enabled, false);
+    assert.equal(t.focus.minutes, 25);
+    assert.equal(createTracker({ goal: null }, NOW).goal, null);
+  });
+
+  it('starts a fresh state with one active tracker', () => {
+    const s = newState(NOW);
+    assert.equal(s.version, 2);
+    assert.equal(s.trackers.length, 1);
+    assert.equal(s.settings.activeTrackerId, s.trackers[0].id);
+  });
+});
+
+describe('normalizing loaded data', () => {
+  it('rejects anything that is not a v2 file', () => {
+    for (const raw of [null, 'x', [], {}, { version: 1, goal: 10, days: {} }, { version: 2 }, { version: 2, trackers: [] }]) {
+      assert.equal(normalizeState(raw, NOW), null, JSON.stringify(raw));
+    }
+  });
+
+  it('keeps a saved state exactly as it was', () => {
+    const s = newState(NOW);
+    s.trackers[0].days['2026-11-22'] = { goal: 10, events: [{ at: NOW, v: 1 }, { v: 2, manual: true }] };
+    s.settings.sound = false;
+    assert.deepEqual(normalizeState(JSON.parse(JSON.stringify(s)), NOW), s);
+  });
+
+  it('repairs hand-edited files', () => {
+    const raw = {
+      version: 2,
+      settings: { activeTrackerId: 'gone' },
+      trackers: [
+        { id: 'a', name: 'Water', goal: 2000.4, step: 250, days: {
+          '2026-11-22': { events: [{ v: 250 }, { v: 'x' }, 7] },
+          '2026-02-30': { goal: 1, events: [{ v: 1 }] },
+          '2026-11-21': { goal: 5, events: [] },
+        } },
+        { id: 'a', name: 'Dup id', archived: true },
+        'junk',
+      ],
+    };
+    const s = normalizeState(raw, NOW);
+    assert.equal(s.trackers.length, 2);
+    const [water, dup] = s.trackers;
+    assert.equal(water.goal, 2000);
+    assert.deepEqual(Object.keys(water.days), ['2026-11-22']);
+    assert.deepEqual(water.days['2026-11-22'], { goal: 2000, events: [{ v: 250 }, { v: 1 }] });
+    assert.notEqual(dup.id, 'a');
+    assert.equal(s.settings.activeTrackerId, 'a');
+    assert.equal(s.settings.sound, true);
+  });
+});

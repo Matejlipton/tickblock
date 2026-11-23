@@ -1,6 +1,6 @@
 // The "today" card: date band, big number, message, progress blocks, undo state.
 import { messageFor } from '../copy.js';
-import { dayLabel, parseDayKey, progress } from '../model.js';
+import { activeTracker, dayLabel, parseDayKey, progress } from '../model.js';
 import { store } from '../store.js';
 import { el, retrigger } from './dom.js';
 
@@ -10,27 +10,30 @@ let lastOn = -1;
 
 /** @param {{ bump?: boolean }} opts */
 export function renderCard(opts) {
-  const { state, today } = store;
-  const { count, goal, done, pct } = progress(state, today);
+  const { today } = store;
+  const t = activeTracker(store.state);
+  const { count, goal, done, pct } = progress(t, today);
 
   el.date.textContent = `TODAY · ${dayLabel(parseDayKey(today))}`;
-  el.bandRight.textContent = done ? 'GOAL HIT' : `${pct}%`;
+  el.bandRight.textContent = done ? 'GOAL HIT' : pct === null ? '' : `${pct}%`;
   el.card.classList.toggle('done', done);
 
   el.count.textContent = String(count);
   el.count.style.fontSize = count >= 1000 ? '64px' : count >= 100 ? '80px' : '';
-  el.chip.textContent = `/ ${goal}`;
-  el.message.innerHTML = messageFor(state, today);
+  el.chip.textContent = goal === null ? 'NO GOAL' : `/ ${goal}`;
+  el.message.innerHTML = messageFor(t, today);
   el.undo.disabled = count === 0;
 
-  renderBlocks(count, goal, !!opts.bump);
+  // One block per step of the goal (e.g. goal 2000 ml in 250 ml steps = 8 blocks).
+  const blocks = goal === null ? 0 : Math.min(Math.ceil(goal / t.step), MAX_BLOCKS);
+  renderBlocks(Math.floor(count / t.step), blocks, !!opts.bump);
+  renderBonus(goal === null ? 0 : count - goal);
 }
 
-/** @param {number} count @param {number} goal @param {boolean} bump */
-function renderBlocks(count, goal, bump) {
-  const shown = Math.min(goal, MAX_BLOCKS);
-  const on = Math.min(count, shown);
-  el.blocks.style.gridTemplateColumns = `repeat(${Math.min(goal, MAX_COLS)}, 1fr)`;
+/** @param {number} filled @param {number} shown @param {boolean} bump */
+function renderBlocks(filled, shown, bump) {
+  const on = Math.min(filled, shown);
+  el.blocks.style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(shown, MAX_COLS))}, 1fr)`;
   if (el.blocks.children.length !== shown) {
     el.blocks.replaceChildren(...Array.from({ length: shown }, () => {
       const b = document.createElement('div');
@@ -45,16 +48,19 @@ function renderBlocks(count, goal, bump) {
   });
   if (bump && on > 0 && on > lastOn && lastOn >= 0) retrigger(el.blocks.children[on - 1], 'new');
   lastOn = on;
+}
 
+/** "+N BONUS" line under the blocks when past the goal. @param {number} over */
+function renderBonus(over) {
   let bonus = el.blocks.nextElementSibling;
   if (!bonus || !bonus.classList.contains('bonus')) bonus = null;
-  if (count > goal) {
+  if (over > 0) {
     if (!bonus) {
       bonus = document.createElement('div');
       bonus.className = 'bonus';
       el.blocks.after(bonus);
     }
-    bonus.textContent = `+${count - goal} BONUS`;
+    bonus.textContent = `+${over} BONUS`;
   } else if (bonus) {
     bonus.remove();
   }

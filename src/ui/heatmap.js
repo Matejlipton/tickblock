@@ -1,12 +1,13 @@
 // 18-week history grid (columns = weeks Mon–Sun) plus the 7-day average.
-import { addDays, averageLastDays, countOf, dayKey, dayLabel, goalOf, heatLevel, heatmapStart } from '../model.js';
+import { activeTracker, addDays, averageLastDays, countOf, dayKey, dayLabel, goalOf, heatLevel, heatmapStart } from '../model.js';
 import { store } from '../store.js';
 import { el } from './dom.js';
 
 export const WEEKS = 18;
 
 export function renderHeatmap() {
-  const { state, today } = store;
+  const { today } = store;
+  const t = activeTracker(store.state);
   const start = heatmapStart(today, WEEKS);
 
   el.heat.style.gridTemplateColumns = `repeat(${WEEKS}, 1fr)`;
@@ -20,12 +21,11 @@ export function renderHeatmap() {
   [...el.heat.children].forEach((c, i) => {
     const d = addDays(start, i);
     const k = dayKey(d);
-    const n = countOf(state, k);
-    const lvl = heatLevel(n, goalOf(state, k));
-    c.className = `cell l${lvl}${k === today ? ' today' : ''}${k > today ? ' future' : ''}`;
+    const n = countOf(t, k);
+    c.className = `cell l${heatLevel(n, goalOf(t, k))}${k === today ? ' today' : ''}${k > today ? ' future' : ''}`;
     /** @type {HTMLElement} */ (c).dataset.key = k;
-    /** @type {HTMLElement} */ (c).title = `${dayLabel(d)} — ${n} ${n === 1 ? 'task' : 'tasks'}`;
+    /** @type {HTMLElement} */ (c).title = `${dayLabel(d)} — ${n} ${t.unit}`;
   });
 
-  el.avg.textContent = `7-DAY AVG ${averageLastDays(state, today, 7).toFixed(1)}`;
+  el.avg.textContent = `7-DAY AVG ${averageLastDays(t, today, 7).toFixed(1)}`;
 }

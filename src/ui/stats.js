@@ -1,12 +1,13 @@
 // The four stat tiles: streak, best day, this week, all-time total.
-import { bestExcept, streakInfo, total, weekTotal } from '../model.js';
+import { activeTracker, bestExcept, streakInfo, total, weekTotal } from '../model.js';
 import { store } from '../store.js';
 import { el, retrigger } from './dom.js';
 
 /** @param {{ bump?: boolean }} opts */
 export function renderStats(opts) {
-  const { state, today } = store;
-  const { streak, todayMet } = streakInfo(state, today);
+  const { today } = store;
+  const t = activeTracker(store.state);
+  const { streak, todayMet } = streakInfo(t, today);
   const atRisk = !todayMet && streak > 0;
 
   setStat(el.streak, streak, opts.bump);
@@ -14,9 +15,9 @@ export function renderStats(opts) {
   el.streakStat.classList.toggle('at-risk', atRisk);
   el.streakSub.textContent = atRisk ? 'AT RISK' : streak === 1 ? 'DAY' : 'DAYS';
 
-  setStat(el.best, bestExcept(state, null), opts.bump);
-  setStat(el.week, weekTotal(state, today), opts.bump);
-  setStat(el.total, total(state), opts.bump);
+  setStat(el.best, bestExcept(t, null), opts.bump);
+  setStat(el.week, weekTotal(t, today), opts.bump);
+  setStat(el.total, total(t), opts.bump);
 }
 
 /** Update a tile, pop it when it changed, shrink long numbers so they fit. */

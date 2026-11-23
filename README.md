@@ -30,30 +30,38 @@ Everything lives in **`Documents\Tickblock Data\`**:
 | `history.json` | Your full history. Saved instantly on every click. |
 | `backups\history-YYYY-MM-DD.json` | Automatic snapshot, once per day when the app starts. Last 30 are kept. |
 | `backups\pre-import-*.json` | Snapshot taken right before every import. |
+| `backups\pre-v2-*.json` | A history file in an older format, saved before the app started a fresh one. |
 
 The **DATA** button opens this folder.
 
-**Back up / move to a new PC:** copy `history.json` (or use **EXPORT**). On the new PC, use **IMPORT** — it *merges*: new days are added, and for days in both files the higher count wins, so an import never lowers a number.
+**Back up / move to a new PC:** copy `history.json` (or use **EXPORT**). On the new PC, use **IMPORT** — it *merges*: trackers are matched (by id, then by name), new days are added, and for days in both files the higher total wins, so an import never lowers a number.
 
-**EXPORT** can save JSON (full backup) or CSV (opens in Excel / Google Sheets). **IMPORT** accepts either — a CSV just needs `date,count` rows like `2026-11-22,14`.
+**EXPORT** can save JSON (full backup) or CSV (`tracker,date,count,goal`, opens in Excel / Google Sheets). **IMPORT** accepts either. A CSV can also be just `date,count` rows like `2026-11-22,14`, which go into the tracker you're on; rows naming an unknown tracker create it.
+
+While the app is in development, a history file in an older format isn't converted: it's saved to `backups\` and a fresh history starts.
 
 If `history.json` ever gets damaged, the app keeps the damaged copy, restores the newest daily backup, and tells you.
 
 ### Format
 
-```json
+```jsonc
 {
-  "version": 1,
-  "goal": 10,
-  "sound": true,
-  "pinned": false,
-  "days": {
-    "2026-11-22": { "count": 14, "times": ["2026-11-22T09:12:03.000Z", "..."], "goal": 10 }
-  }
+  "version": 2,
+  "settings": { "sound": true, "pinned": false, "activeTrackerId": "tasks-k3f9", "currency": "USD" },
+  "trackers": [
+    {
+      "id": "tasks-k3f9", "name": "Tasks", "color": "green", "unit": "tasks", "step": 1, "goal": 10,
+      "days": {
+        "2026-11-22": { "goal": 10, "events": [{ "at": "2026-11-22T09:12:03.000Z", "v": 1 }] }
+      }
+      // + archived, createdAt, money, focus (for features still to come)
+    }
+  ],
+  "timer": null
 }
 ```
 
-`times` records when each task was logged (for future stats); `goal` is the goal that applied on that day, so changing your goal doesn't rewrite your streak history.
+Each tracker keeps its own days; each day lists one entry per +1 (`v` = how much it added, `manual` = added by editing a past day). Totals are always calculated from the entries. A day's `goal` is the goal that applied that day, so changing your goal doesn't rewrite your streak history. Full spec: [docs/design-multi-trackers.md](docs/design-multi-trackers.md).
 
 ## Develop
 
@@ -67,9 +75,9 @@ npm run dev        # live app window
 npm run build      # -> src-tauri\target\release\tickblock.exe
 ```
 
-- `src/` — the UI as plain ES modules (no bundler): `model.js` holds the pure logic, `store.js` saving, `actions.js` what buttons do, `ui/` the drawing, `fx/` the effects. Opening `src/` in a normal browser works too (it falls back to `localStorage`), which is handy for design tweaks.
+- `src/` — the UI as plain ES modules (no bundler): `model.js` holds the pure logic, `trackers.js` creating and cleaning up data, `io.js` export/import, `store.js` saving, `actions.js` what buttons do, `ui/` the drawing, `fx/` the effects. Opening `src/` in a normal browser works too (it falls back to `localStorage`), which is handy for design tweaks.
 - `tests/` — unit tests for the pure modules.
-- `src-tauri/src/main.rs` — saving, backups, import/export, single-instance lock.
+- `src-tauri/src/main.rs` — a small storage layer: reads/writes the file as text, backups, damaged-file recovery, file dialogs, single-instance lock.
 - `scripts/make_icon.py` → `app-icon.png`, then `npm run icon` regenerates `src-tauri/icons/`.
 
 Plans and to-dos live in [ROADMAP.md](ROADMAP.md); the code conventions are in [CLAUDE.md](CLAUDE.md).

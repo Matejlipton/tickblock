@@ -1,5 +1,5 @@
 // Small popover for fixing any past day's count from the heatmap.
-import { countOf, dayLabel, parseDayKey } from '../model.js';
+import { activeTracker, countOf, dayLabel, parseDayKey } from '../model.js';
 import { store } from '../store.js';
 import { el } from './dom.js';
 
@@ -26,7 +26,7 @@ export function openPopover(cell) {
 export function refreshPopover() {
   if (!openKey) return;
   el.popDate.textContent = dayLabel(parseDayKey(openKey)) + (openKey === store.today ? ' · TODAY' : '');
-  el.popCount.textContent = String(countOf(store.state, openKey));
+  el.popCount.textContent = String(countOf(activeTracker(store.state), openKey));
 }
 
 export function closePopover() {

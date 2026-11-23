@@ -2,18 +2,36 @@
 // blocked entirely until history has loaded — otherwise a failed load would
 // let the next click save an empty history over the real one.
 import { api } from './api.js';
-import { dayKey, defaultState, looksLikeState, pinMissingGoals } from './model.js';
+import { toJson } from './io.js';
+import { dayKey } from './model.js';
+import { newState, normalizeState } from './trackers.js';
+
+const nowIso = () => new Date().toISOString();
 
 export const store = {
   /** @type {import('./model.js').State} */
-  state: defaultState(),
+  state: newState(nowIso()),
   today: dayKey(new Date()),
-  /** Day we already celebrated the goal / a personal best on (no repeat confetti). */
-  celebrated: { goal: /** @type {string|null} */ (null), best: /** @type {string|null} */ (null) },
   loaded: false,
 };
 
+/** Celebrations already shown, as `kind:trackerId:day`, so confetti never repeats. */
+const celebrated = new Set();
+
+/**
+ * True the first time it's called for this kind/tracker/day, false afterwards.
+ * @param {'goal' | 'best'} kind @param {string} trackerId @param {string} day
+ */
+export function celebrateOnce(kind, trackerId, day) {
+  const k = `${kind}:${trackerId}:${day}`;
+  if (celebrated.has(k)) return false;
+  celebrated.add(k);
+  return true;
+}
+
 let saveChain = Promise.resolve();
+/** Backup label to write before the next save (set when replacing an old-format file). */
+let pendingBackup = /** @type {string | null} */ (null);
 let onError = (/** @type {string} */ _msg) => {};
 let warnedNotSaving = false;
 
@@ -25,34 +43,63 @@ export function persist() {
   if (!store.loaded) {
     if (!warnedNotSaving) {
       warnedNotSaving = true;
-      onError("HISTORY DIDN'T LOAD, SO CHANGES AREN'T BEING SAVED. RESTART THE APP.");
+      onError("History didn't load, so changes aren't being saved. Restart the app.");
     }
     return saveChain;
   }
-  const snapshot = JSON.parse(JSON.stringify(store.state));
+  const text = toJson(store.state);
   saveChain = saveChain
-    .then(() => api.save(snapshot))
-    .catch((e) => onError(`SAVE FAILED: ${String(e)}`));
+    .then(async () => {
+      if (pendingBackup) {
+        await api.backup(pendingBackup); // if this fails, the save below is skipped
+        pendingBackup = null;
+      }
+      await api.save(text);
+    })
+    .catch((e) => onError(`Save failed: ${e}`));
   return saveChain;
 }
 
 /** Wait for every queued save to finish. */
 export const flushSaves = () => saveChain;
 
-/** Load history from disk. Throws (and leaves saving disabled) if it can't. */
-export async function loadState() {
-  const res = await api.load(store.today);
-  if (!looksLikeState(res && res.data)) throw new Error('history file has an unexpected format');
-  store.state = res.data;
-  pinMissingGoals(store.state);
-  store.loaded = true;
-  return res;
+/** Copy the history file to backups/<label>-<time>.json, after pending saves. Throws on failure. @param {string} label */
+export async function backupNow(label) {
+  await saveChain;
+  return api.backup(label);
 }
 
-/** Replace state after an import (data already merged and saved by the backend). @param {any} data */
-export function replaceState(data) {
-  if (!looksLikeState(data)) throw new Error('imported data has an unexpected format');
-  store.state = data;
-  pinMissingGoals(store.state);
-  return persist();
+/**
+ * Load history from disk. Throws (and leaves saving disabled) if the file can't be read.
+ * A file in an older format is backed up and replaced by a fresh state (no conversion
+ * while the app is in development). Returns messages worth showing the user.
+ */
+export async function loadState() {
+  const res = await api.load(store.today);
+  if (res.readOnly) throw new Error(res.warning || 'history file is unreadable');
+  /** @type {string[]} */
+  const notes = res.warning ? [res.warning] : [];
+  let replaceOld = false;
+
+  if (res.text === null || res.text === undefined) {
+    store.state = newState(nowIso());
+  } else {
+    let raw = null;
+    try { raw = JSON.parse(res.text); } catch { /* handled below */ }
+    const state = normalizeState(raw, nowIso());
+    if (state) {
+      store.state = state;
+    } else {
+      store.state = newState(nowIso());
+      replaceOld = true;
+    }
+  }
+
+  store.loaded = true;
+  if (replaceOld) {
+    pendingBackup = 'pre-v2';
+    notes.push('History was in an old format: it was saved to backups and a fresh one started');
+    persist();
+  }
+  return { notes, dataDir: res.dataDir };
 }

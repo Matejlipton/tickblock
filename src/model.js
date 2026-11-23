@@ -1,20 +1,31 @@
 // @ts-check
-// Pure app logic: dates, day records, totals, streaks. No DOM, no I/O —
-// everything here is covered by tests/model.test.js (run `npm test`).
+// Pure app logic: dates, trackers, entries, totals, streaks. No DOM, no I/O —
+// covered by tests/model.test.js (run `npm test`).
+//
+// Data format v2 (spec: docs/design-multi-trackers.md): the file holds a list of
+// trackers; each tracker keeps its own days, and each day is a list of entries
+// (one per +1). Totals are always calculated from entries, never stored.
 
 /**
- * @typedef {{ count: number, times: string[], goal?: number }} Day
- * @typedef {{ version: number, goal: number, sound: boolean, pinned: boolean, days: Record<string, Day> }} State
+ * @typedef {{ at?: string, v: number, cents?: number, sec?: number, manual?: boolean }} Entry
+ *   v = amount added (the tracker's step, usually 1); cents / sec come with money / focus.
+ * @typedef {{ goal: number | null, events: Entry[] }} Day   goal = the goal that applied that day
+ * @typedef {{ enabled: boolean, rateCents: number, currency: string, askEachTime: boolean }} MoneySettings
+ * @typedef {{ enabled: boolean, minutes: number, breakMinutes: number, autoBreak: boolean }} FocusSettings
+ * @typedef {{
+ *   id: string, name: string, color: string, archived: boolean, createdAt: string,
+ *   unit: string, step: number, goal: number | null,
+ *   money: MoneySettings, focus: FocusSettings, days: Record<string, Day>
+ * }} Tracker
+ * @typedef {{ sound: boolean, pinned: boolean, activeTrackerId: string, currency: string }} Settings
+ * @typedef {{ version: 2, settings: Settings, trackers: Tracker[], timer: null | object }} State
  */
 
+export const VERSION = 2;
 export const GOAL_MIN = 1;
-export const GOAL_MAX = 500;
+export const GOAL_MAX = 100000;
+export const COLORS = ['green', 'cyan', 'magenta', 'orange', 'amber', 'white'];
 export const MILESTONES = [10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 7500, 10000];
-
-/** @returns {State} */
-export function defaultState() {
-  return { version: 1, goal: 10, sound: true, pinned: false, days: {} };
-}
 
 /* ---------- dates (always local time = the Windows clock) ---------- */
 
@@ -52,126 +63,142 @@ const MONTH_NAMES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SE
 /** e.g. `SUN 22 NOV`. @param {Date} d */
 export const dayLabel = (d) => `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
 
-/* ---------- reading state ---------- */
+/* ---------- state ---------- */
 
-/** @param {State} s @param {string} key */
-export const countOf = (s, key) => (s.days[key] ? s.days[key].count : 0);
+/** The tracker shown on screen (falls back to the first non-archived one). @param {State} s */
+export function activeTracker(s) {
+  return (
+    s.trackers.find((t) => t.id === s.settings.activeTrackerId && !t.archived) ||
+    s.trackers.find((t) => !t.archived) ||
+    s.trackers[0]
+  );
+}
 
-/** The goal that applied on `key` (falls back to the current goal). @param {State} s @param {string} key */
-export const goalOf = (s, key) => (s.days[key] && s.days[key].goal) || s.goal;
+/* ---------- reading a tracker ---------- */
 
-/** @param {State} s */
-export const total = (s) => Object.values(s.days).reduce((sum, d) => sum + d.count, 0);
+/** @param {Day | undefined} day */
+const sumDay = (day) => (day ? day.events.reduce((sum, e) => sum + e.v, 0) : 0);
 
-/** Highest single-day count, ignoring `skipKey` (pass null to include every day). @param {State} s @param {string | null} skipKey */
-export function bestExcept(s, skipKey) {
+/** Total amount logged on a day (sum of entries). @param {Tracker} t @param {string} key */
+export const countOf = (t, key) => sumDay(t.days[key]);
+
+/** Number of +1 entries on a day. @param {Tracker} t @param {string} key */
+export const entriesOf = (t, key) => (t.days[key] ? t.days[key].events.length : 0);
+
+/** The goal that applied on `key` (today and empty days use the current goal). null = no goal. @param {Tracker} t @param {string} key */
+export const goalOf = (t, key) => (t.days[key] ? t.days[key].goal : t.goal);
+
+/** @param {Tracker} t */
+export const total = (t) => Object.values(t.days).reduce((sum, d) => sum + sumDay(d), 0);
+
+/** Highest single-day total, ignoring `skipKey` (null = include every day). @param {Tracker} t @param {string | null} skipKey */
+export function bestExcept(t, skipKey) {
   let best = 0;
-  for (const [k, d] of Object.entries(s.days)) if (k !== skipKey && d.count > best) best = d.count;
+  for (const [k, d] of Object.entries(t.days)) {
+    const n = sumDay(d);
+    if (k !== skipKey && n > best) best = n;
+  }
   return best;
 }
 
-/** @param {State} s @param {string} key */
-export const goalMet = (s, key) => countOf(s, key) > 0 && countOf(s, key) >= goalOf(s, key);
+/** A day counts for the streak if it reached its goal — or, with no goal, had any entry. @param {Tracker} t @param {string} key */
+export function goalMet(t, key) {
+  const n = countOf(t, key);
+  const goal = goalOf(t, key);
+  return n > 0 && (goal === null || n >= goal);
+}
 
 /**
- * Consecutive days that hit their goal, ending today (if met) or yesterday.
+ * Consecutive qualifying days, ending today (if met) or yesterday.
  * `todayMet` = false with streak > 0 means the streak is "at risk".
- * @param {State} s @param {string} today
+ * @param {Tracker} t @param {string} today
  */
-export function streakInfo(s, today) {
-  const todayMet = goalMet(s, today);
+export function streakInfo(t, today) {
+  const todayMet = goalMet(t, today);
   let streak = todayMet ? 1 : 0;
   let d = addDays(parseDayKey(today), -1);
-  while (goalMet(s, dayKey(d))) {
+  while (goalMet(t, dayKey(d))) {
     streak++;
     d = addDays(d, -1);
   }
   return { streak, todayMet };
 }
 
-/** Sum of the Monday–Sunday week containing `today`. @param {State} s @param {string} today */
-export function weekTotal(s, today) {
+/** Sum of the Monday–Sunday week containing `today`. @param {Tracker} t @param {string} today */
+export function weekTotal(t, today) {
   const mon = mondayOf(parseDayKey(today));
   let sum = 0;
-  for (let i = 0; i < 7; i++) sum += countOf(s, dayKey(addDays(mon, i)));
+  for (let i = 0; i < 7; i++) sum += countOf(t, dayKey(addDays(mon, i)));
   return sum;
 }
 
-/** Average per day over the last `n` days including today. @param {State} s @param {string} today @param {number} n */
-export function averageLastDays(s, today, n) {
-  const t = parseDayKey(today);
+/** Average per day over the last `n` days including today. @param {Tracker} t @param {string} today @param {number} n */
+export function averageLastDays(t, today, n) {
+  const d = parseDayKey(today);
   let sum = 0;
-  for (let i = 0; i < n; i++) sum += countOf(s, dayKey(addDays(t, -i)));
+  for (let i = 0; i < n; i++) sum += countOf(t, dayKey(addDays(d, -i)));
   return sum / n;
 }
 
-/** Today's numbers for the main card. @param {State} s @param {string} today */
-export function progress(s, today) {
-  const count = countOf(s, today);
-  const goal = goalOf(s, today);
+/** Today's numbers for the main card. With no goal, done is always false and pct is null. @param {Tracker} t @param {string} today */
+export function progress(t, today) {
+  const count = countOf(t, today);
+  const goal = goalOf(t, today);
+  if (goal === null) return { count, goal, done: false, pct: null };
   return { count, goal, done: count >= goal, pct: Math.round((count / goal) * 100) };
 }
 
-/** Heatmap shade 0–4: none, under half, under goal, goal, 150%+. @param {number} count @param {number} goal */
+/** Heatmap shade 0–4: none, under half, under goal, goal, 150%+. With no goal: any entry = 3. @param {number} count @param {number | null} goal */
 export function heatLevel(count, goal) {
   if (count === 0) return 0;
+  if (goal === null) return 3;
   const r = count / goal;
   return r < 0.5 ? 1 : r < 1 ? 2 : r < 1.5 ? 3 : 4;
 }
 
-/** First day (a Monday) of a heatmap that shows `weeks` weeks ending with this week. @param {string} today @param {number} weeks */
+/** First day (a Monday) of a heatmap showing `weeks` weeks ending with this week. @param {string} today @param {number} weeks */
 export const heatmapStart = (today, weeks) => addDays(mondayOf(parseDayKey(today)), -(weeks - 1) * 7);
 
 /** The all-time milestone crossed going from `before` to `after`, if any. @param {number} before @param {number} after */
 export const milestoneCrossed = (before, after) => MILESTONES.find((m) => before < m && after >= m);
 
-/* ---------- changing state ---------- */
+/* ---------- changing a tracker ---------- */
 
-/**
- * Add `delta` to a day's count. Today's entries get a timestamp, and every day
- * remembers the goal that applied, so changing the goal later never rewrites history.
- * Returns false when nothing changed (e.g. removing from an empty day).
- * @param {State} s @param {string} key @param {number} delta @param {string} today @param {string} nowIso
- */
-export function changeDay(s, key, delta, today, nowIso) {
-  const existing = s.days[key];
-  if (!existing && delta <= 0) return false;
-  const day = existing || (s.days[key] = { count: 0, times: [] });
-  const before = day.count;
-  day.count = Math.max(0, day.count + delta);
-  if (key === today) {
-    day.goal = s.goal;
-    for (let i = 0; i < delta; i++) day.times.push(nowIso);
-  } else if (!day.goal) {
-    day.goal = s.goal;
-  }
-  if (day.times.length > day.count) day.times.length = day.count;
-  if (day.count === 0) delete s.days[key];
-  return day.count !== before;
-}
-
-/** Set the daily goal (clamped); today's record follows it. @param {State} s @param {number} value @param {string} today */
-export function setGoal(s, value, today) {
-  s.goal = Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.round(value)));
-  if (s.days[today]) s.days[today].goal = s.goal;
-  return s.goal;
+/** @param {Tracker} t @param {string} key */
+function ensureDay(t, key) {
+  return t.days[key] || (t.days[key] = { goal: t.goal, events: [] });
 }
 
 /**
- * Older files can have days without a goal. Pin them to the current goal once,
- * so later goal changes can't silently rewrite those days' streaks and colors.
- * Returns how many days were pinned.
- * @param {State} s
+ * Log one entry (the tracker's step) on a day. Today's day follows the current
+ * goal; a past day keeps the goal it was created with, so later goal changes
+ * never rewrite history. `manual` marks entries added by editing a past day.
+ * @param {Tracker} t @param {string} key @param {string} today @param {string} nowIso
+ * @param {{ manual?: boolean }} [opts]
+ * @returns {Entry}
  */
-export function pinMissingGoals(s) {
-  let pinned = 0;
-  for (const d of Object.values(s.days)) {
-    if (!d.goal) { d.goal = s.goal; pinned++; }
-  }
-  return pinned;
+export function addEntry(t, key, today, nowIso, opts = {}) {
+  const day = ensureDay(t, key);
+  if (key === today) day.goal = t.goal;
+  /** @type {Entry} */
+  const entry = { at: nowIso, v: t.step };
+  if (opts.manual) entry.manual = true;
+  day.events.push(entry);
+  return entry;
 }
 
-/** Minimal shape check for data coming from disk. @param {any} d @returns {d is State} */
-export function looksLikeState(d) {
-  return !!d && typeof d === 'object' && typeof d.goal === 'number' && !!d.days && typeof d.days === 'object';
+/** Undo: remove a day's last entry (and the day once empty). Returns it, or null if there was none. @param {Tracker} t @param {string} key */
+export function removeLastEntry(t, key) {
+  const day = t.days[key];
+  if (!day || day.events.length === 0) return null;
+  const removed = /** @type {Entry} */ (day.events.pop());
+  if (day.events.length === 0) delete t.days[key];
+  return removed;
+}
+
+/** Set the daily goal (clamped, or null for none); today's day follows. @param {Tracker} t @param {number | null} value @param {string} today */
+export function setGoal(t, value, today) {
+  t.goal = value === null ? null : Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.round(value)));
+  if (t.days[today]) t.days[today].goal = t.goal;
+  return t.goal;
 }

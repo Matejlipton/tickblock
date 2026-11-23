@@ -1,8 +1,12 @@
 // What every button / shortcut does: change state, save, redraw, give feedback.
 import { api } from './api.js';
 import { fx, floater, sfx, toast } from './fx/juice.js';
-import { bestExcept, changeDay, countOf, milestoneCrossed, progress, setGoal, streakInfo, total } from './model.js';
-import { flushSaves, persist, replaceState, store } from './store.js';
+import { mergeRows, mergeState, parseImport, toCsv, toJson } from './io.js';
+import {
+  activeTracker, addEntry, bestExcept, countOf, entriesOf, milestoneCrossed, progress,
+  removeLastEntry, setGoal, streakInfo, total,
+} from './model.js';
+import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
 import { el, retrigger } from './ui/dom.js';
 import { popoverKey } from './ui/popover.js';
 import { render } from './ui/render.js';
@@ -10,15 +14,17 @@ import { render } from './ui/render.js';
 const nowIso = () => new Date().toISOString();
 
 /** Turn a failed backend call into a visible toast instead of a silent error. @param {string} what */
-const reportFailure = (what) => (/** @type {unknown} */ e) => toast(`${what} FAILED: ${e}`, 'amber');
+const reportFailure = (what) => (/** @type {unknown} */ e) => toast(`${what} failed: ${e}`, 'amber');
 
 export function addOne() {
-  const { state, today, celebrated } = store;
-  const prevBest = bestExcept(state, today);
-  const prevTotal = total(state);
-  changeDay(state, today, +1, today, nowIso());
+  const { today } = store;
+  const t = activeTracker(store.state);
+  const prevBest = bestExcept(t, today);
+  const prevTotal = total(t);
+  const prevCount = countOf(t, today);
+  addEntry(t, today, today, nowIso());
   persist();
-  const { count: n, goal } = progress(state, today);
+  const { count: n, goal } = progress(t, today);
 
   render({ bump: true });
   retrigger(el.count, 'bump');
@@ -28,14 +34,13 @@ export function addOne() {
   const r = el.add.getBoundingClientRect();
   const cx = r.left + r.width * (0.3 + Math.random() * 0.4);
   fx.burst(cx, r.top + 6, 16);
-  floater('+1', cx, r.top - 4);
-  sfx.add(n);
+  floater(`+${t.step}`, cx, r.top - 4);
+  sfx.add(entriesOf(t, today));
 
+  // "Crossed" rather than "equal", so a step bigger than 1 can't jump past the moment.
   // Goal and personal best can land on the same click; celebrate both.
-  const hitGoal = n === goal && celebrated.goal !== today;
-  const newBest = prevBest > 0 && n === prevBest + 1 && celebrated.best !== today;
-  if (hitGoal) celebrated.goal = today;
-  if (newBest) celebrated.best = today;
+  const hitGoal = goal !== null && prevCount < goal && n >= goal && celebrateOnce('goal', t.id, today);
+  const newBest = prevBest > 0 && prevCount <= prevBest && n > prevBest && celebrateOnce('best', t.id, today);
   if (hitGoal || newBest) {
     setTimeout(() => {
       const c = el.count.getBoundingClientRect();
@@ -43,23 +48,23 @@ export function addOne() {
         fx.confetti(innerWidth / 2, c.top + c.height / 2, 180);
         retrigger(el.flash, 'go');
         sfx.goal();
-        const { streak } = streakInfo(store.state, today);
-        toast(streak > 1 ? `GOAL HIT · ${streak}-DAY STREAK` : 'DAILY GOAL HIT');
+        const { streak } = streakInfo(t, today);
+        toast(streak > 1 ? `Goal hit · ${streak}-day streak` : 'Daily goal hit');
       } else {
         fx.confetti(innerWidth / 2, c.top, 90);
         sfx.best();
       }
-      if (newBest) toast(`NEW PERSONAL BEST · ${n}`, 'magenta');
+      if (newBest) toast(`New personal best · ${n}`, 'magenta');
     }, 120);
   }
 
-  const milestone = milestoneCrossed(prevTotal, prevTotal + 1);
-  if (milestone) toast(`${milestone} TASKS ALL-TIME`, 'amber');
+  const milestone = milestoneCrossed(prevTotal, total(t));
+  if (milestone) toast(`${milestone} ${t.unit} all-time`, 'amber');
 }
 
 export function undoOne() {
-  const { state, today } = store;
-  if (!changeDay(state, today, -1, today, nowIso())) return;
+  const t = activeTracker(store.state);
+  if (!removeLastEntry(t, store.today)) return;
   persist();
   render();
   retrigger(el.count, 'drop');
@@ -69,65 +74,78 @@ export function undoOne() {
 /** +1 / −1 on the day open in the heatmap popover. @param {number} delta */
 export function editOpenDay(delta) {
   const key = popoverKey();
-  if (!key || !changeDay(store.state, key, delta, store.today, nowIso())) return;
+  if (!key) return;
+  const t = activeTracker(store.state);
+  if (delta > 0) addEntry(t, key, store.today, nowIso(), { manual: key !== store.today });
+  else if (!removeLastEntry(t, key)) return;
   persist();
   render();
   retrigger(el.popCount, delta > 0 ? 'bump' : 'drop');
-  if (delta > 0) sfx.add(countOf(store.state, key)); else sfx.undo();
+  if (delta > 0) sfx.add(entriesOf(t, key)); else sfx.undo();
 }
 
-/** @param {number} delta */
+/** Footer − / +: moves the goal by one step of the tracker. @param {number} delta */
 export function changeGoal(delta) {
-  setGoal(store.state, store.state.goal + delta, store.today);
+  const t = activeTracker(store.state);
+  setGoal(t, (t.goal ?? 0) + delta * t.step, store.today);
   persist();
   render();
 }
 
 export function toggleSound() {
-  store.state.sound = !store.state.sound;
+  const s = store.state.settings;
+  s.sound = !s.sound;
   persist();
   render();
-  if (store.state.sound) sfx.add(1);
+  if (s.sound) sfx.add(1);
 }
 
 /** Apply the saved always-on-top setting to the window. @param {boolean} on */
-export const applyPin = (on) => api.setPinned(on).catch(reportFailure('PIN'));
+export const applyPin = (on) => api.setPinned(on).catch(reportFailure('Pin'));
 
 export function togglePin() {
-  store.state.pinned = !store.state.pinned;
+  const s = store.state.settings;
+  s.pinned = !s.pinned;
   persist();
   render();
-  applyPin(store.state.pinned);
-  toast(store.state.pinned ? 'PINNED ON TOP' : 'UNPINNED', 'white');
+  applyPin(s.pinned);
+  toast(s.pinned ? 'Pinned on top' : 'Unpinned', 'white');
 }
 
 export async function exportHistory() {
   try {
     await flushSaves();
-    const path = await api.exportData(store.today);
-    if (path) toast('EXPORTED', 'white');
+    const path = await api.exportData(`tickblock-${store.today}.json`, toJson(store.state), toCsv(store.state));
+    if (path) toast('Exported', 'white');
   } catch (e) {
-    reportFailure('EXPORT')(e);
+    reportFailure('Export')(e);
   }
 }
 
+/** Merge a JSON or CSV file into history, after backing up the current file. */
 export async function importHistory() {
   try {
     await flushSaves();
-    const res = await api.importData();
-    if (!res) return;
-    await replaceState(res.data);
+    const file = await api.pickImportFile();
+    if (!file) return;
+    const parsed = parseImport(file.name, file.text, nowIso());
+    await backupNow('pre-import');
+    const res = parsed.kind === 'rows'
+      ? mergeRows(store.state, parsed.rows, nowIso())
+      : mergeState(store.state, parsed.state);
+    persist();
     render();
-    toast(`IMPORTED · ${res.added} NEW · ${res.updated} UPDATED`, 'white');
+    const extra = res.newTrackers ? ` · ${res.newTrackers} new tracker${res.newTrackers > 1 ? 's' : ''}` : '';
+    toast(`Imported · ${res.added} new · ${res.updated} updated${extra}`, 'white');
   } catch (e) {
-    reportFailure('IMPORT')(e);
+    reportFailure('Import')(e);
   }
 }
 
-export const openDataFolder = () => api.openFolder().catch(reportFailure('OPEN FOLDER'));
-export const minimizeWindow = () => api.minimize().catch(reportFailure('MINIMIZE'));
+export const openDataFolder = () => api.openFolder().catch(reportFailure('Open folder'));
+export const minimizeWindow = () => api.minimize().catch(reportFailure('Minimize'));
 
 export async function closeWindow() {
   await flushSaves();
-  api.close().catch(reportFailure('CLOSE'));
+  api.close().catch(reportFailure('Close'));
 }

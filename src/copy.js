@@ -13,16 +13,20 @@ const MID = ['Momentum is real.', "You're in the zone.", 'Keep the rhythm.', 'St
 const LATE = ['Final stretch.', 'So close.', 'Almost there.', 'Finish it.'];
 const BONUS = ['Bonus round.', 'Overachiever mode.', 'Pure profit now.', 'Unstoppable.'];
 
+/** Escape text that came from the user (tracker names / units). @param {string} s */
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] || c);
+
 /**
- * HTML for the message line (only our own text and numbers, safe for innerHTML).
+ * HTML for the message line (safe for innerHTML: user text is escaped).
  * Picks are deterministic so the text doesn't flicker between renders.
- * @param {import('./model.js').State} s @param {string} today
+ * @param {import('./model.js').Tracker} t @param {string} today
  */
-export function messageFor(s, today) {
-  const { count: n, goal } = progress(s, today);
+export function messageFor(t, today) {
+  const { count: n, goal } = progress(t, today);
   if (n === 0) return OPENERS[parseDayKey(today).getDate() % OPENERS.length];
-  const prevBest = bestExcept(s, today);
+  const prevBest = bestExcept(t, today);
   if (prevBest > 0 && n > prevBest) return `<b>New personal best.</b> ${n} and counting.`;
+  if (goal === null) return `${MID[n % MID.length]} <b>${n} ${esc(t.unit)} today.</b>`;
   const left = goal - n;
   if (left > 0) {
     const p = n / goal;

@@ -1,4 +1,5 @@
 // Redraw everything from store.state. Cheap enough to call after every change.
+import { activeTracker } from '../model.js';
 import { store } from '../store.js';
 import { renderCard } from './card.js';
 import { el } from './dom.js';
@@ -13,9 +14,10 @@ export function render(opts = {}) {
   renderHeatmap();
   refreshPopover();
 
-  const { state } = store;
-  el.goalVal.textContent = String(state.goal);
-  el.soundBtn.classList.toggle('off', !state.sound);
-  el.soundLbl.textContent = state.sound ? 'SOUND' : 'MUTED';
-  el.pin.classList.toggle('on', !!state.pinned);
+  const { settings } = store.state;
+  const goal = activeTracker(store.state).goal;
+  el.goalVal.textContent = goal === null ? '—' : String(goal);
+  el.soundBtn.classList.toggle('off', !settings.sound);
+  el.soundLbl.textContent = settings.sound ? 'SOUND' : 'MUTED';
+  el.pin.classList.toggle('on', settings.pinned);
 }

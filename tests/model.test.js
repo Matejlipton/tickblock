@@ -1,22 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  addDays, averageLastDays, bestExcept, changeDay, countOf, dayKey, dayLabel, defaultState,
-  goalOf, heatLevel, heatmapStart, isDayKey, looksLikeState, milestoneCrossed, mondayOf,
-  parseDayKey, pinMissingGoals, progress, setGoal, streakInfo, total, weekTotal,
+  activeTracker, addDays, addEntry, averageLastDays, bestExcept, countOf, dayKey, dayLabel, entriesOf,
+  goalMet, goalOf, heatLevel, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
+  progress, removeLastEntry, setGoal, streakInfo, total, weekTotal,
 } from '../src/model.js';
+import { createTracker, newState } from '../src/trackers.js';
+import { NOW, mkTracker } from './helpers.js';
 
-const NOW = '2026-11-22T10:00:00.000Z';
-
-/** State with `days` given as { 'YYYY-MM-DD': count } or { key: { count, goal } }. */
-function mk(days = {}, goal = 10) {
-  const s = defaultState();
-  s.goal = goal;
-  for (const [k, v] of Object.entries(days)) {
-    s.days[k] = typeof v === 'number' ? { count: v, times: [], goal } : { times: [], ...v };
-  }
-  return s;
-}
+const T = '2026-11-22';
 
 describe('dates', () => {
   it('round-trips day keys in local time', () => {
@@ -39,48 +31,61 @@ describe('dates', () => {
     assert.equal(dayKey(addDays(parseDayKey('2026-10-25'), -1)), '2026-10-24'); // EU DST ends 25 Oct
   });
 
-  it('finds the Monday of a week', () => {
+  it('finds the Monday of a week and formats labels', () => {
     assert.equal(dayKey(mondayOf(parseDayKey('2026-11-22'))), '2026-11-16'); // Sunday
     assert.equal(dayKey(mondayOf(parseDayKey('2026-11-16'))), '2026-11-16'); // Monday
-  });
-
-  it('formats labels', () => {
     assert.equal(dayLabel(parseDayKey('2026-11-22')), 'SUN 22 NOV');
   });
 });
 
-describe('reading state', () => {
-  it('counts, falls back to the current goal, totals and bests', () => {
-    const s = mk({ '2026-11-20': 4, '2026-11-21': { count: 9, goal: 5 } }, 10);
-    assert.equal(countOf(s, '2026-11-20'), 4);
-    assert.equal(countOf(s, '2026-11-19'), 0);
-    assert.equal(goalOf(s, '2026-11-21'), 5);
-    assert.equal(goalOf(s, '2026-11-19'), 10);
-    assert.equal(total(s), 13);
-    assert.equal(bestExcept(s, null), 9);
-    assert.equal(bestExcept(s, '2026-11-21'), 4);
+describe('active tracker', () => {
+  it('follows settings, skipping archived trackers', () => {
+    const s = newState(NOW);
+    const water = createTracker({ name: 'Water' }, NOW, s.trackers.map((t) => t.id));
+    s.trackers.push(water);
+    s.settings.activeTrackerId = water.id;
+    assert.equal(activeTracker(s), water);
+    water.archived = true;
+    assert.equal(activeTracker(s), s.trackers[0]);
+    s.settings.activeTrackerId = 'missing';
+    assert.equal(activeTracker(s), s.trackers[0]);
+  });
+});
+
+describe('reading a tracker', () => {
+  it('sums entries, falls back to the current goal, totals and bests', () => {
+    const t = mkTracker({ '2026-11-20': 4, '2026-11-21': { count: 9, goal: 5 } });
+    t.days['2026-11-19'] = { goal: 10, events: [{ v: 250 }, { v: 250 }] };
+    assert.equal(countOf(t, '2026-11-20'), 4);
+    assert.equal(countOf(t, '2026-11-19'), 500);
+    assert.equal(entriesOf(t, '2026-11-19'), 2);
+    assert.equal(countOf(t, '2026-11-18'), 0);
+    assert.equal(goalOf(t, '2026-11-21'), 5);
+    assert.equal(goalOf(t, '2026-11-18'), 10);
+    assert.equal(total(t), 513);
+    assert.equal(bestExcept(t, null), 500);
+    assert.equal(bestExcept(t, '2026-11-19'), 9);
   });
 
-  it('reports progress', () => {
-    assert.deepEqual(progress(mk({ '2026-11-22': 3 }), '2026-11-22'), { count: 3, goal: 10, done: false, pct: 30 });
-    assert.equal(progress(mk({ '2026-11-22': 12 }), '2026-11-22').done, true);
+  it('reports progress, with or without a goal', () => {
+    assert.deepEqual(progress(mkTracker({ [T]: 3 }), T), { count: 3, goal: 10, done: false, pct: 30 });
+    assert.equal(progress(mkTracker({ [T]: 12 }), T).done, true);
+    assert.deepEqual(progress(mkTracker({ [T]: 3 }, { goal: null }), T), { count: 3, goal: null, done: false, pct: null });
   });
 
-  it('sums the Monday–Sunday week', () => {
-    const s = mk({ '2026-11-15': 100, '2026-11-16': 1, '2026-11-19': 2, '2026-11-22': 3, '2026-11-23': 100 });
-    assert.equal(weekTotal(s, '2026-11-22'), 6);
+  it('sums the Monday–Sunday week and averages the last days', () => {
+    const t = mkTracker({ '2026-11-15': 100, '2026-11-16': 1, '2026-11-19': 2, '2026-11-22': 3, '2026-11-23': 100 });
+    assert.equal(weekTotal(t, T), 6);
+    assert.equal(averageLastDays(mkTracker({ [T]: 7, '2026-11-16': 7, '2026-11-15': 99 }), T, 7), 2);
   });
 
-  it('averages the last n days including today', () => {
-    assert.equal(averageLastDays(mk({ '2026-11-22': 7, '2026-11-16': 7, '2026-11-15': 99 }), '2026-11-22', 7), 2);
-  });
-
-  it('shades the heatmap', () => {
+  it('shades the heatmap; no goal means any entry is full colour', () => {
     assert.deepEqual([0, 4, 5, 9, 10, 14, 15].map((n) => heatLevel(n, 10)), [0, 1, 2, 2, 3, 3, 4]);
+    assert.deepEqual([0, 1, 50].map((n) => heatLevel(n, null)), [0, 3, 3]);
   });
 
   it('starts the heatmap on a Monday', () => {
-    const start = heatmapStart('2026-11-22', 18);
+    const start = heatmapStart(T, 18);
     assert.equal(dayKey(start), '2026-07-20');
     assert.equal(start.getDay(), 1);
   });
@@ -89,105 +94,94 @@ describe('reading state', () => {
     assert.equal(milestoneCrossed(9, 10), 10);
     assert.equal(milestoneCrossed(24, 26), 25);
     assert.equal(milestoneCrossed(10, 11), undefined);
-    assert.equal(milestoneCrossed(0, 0), undefined);
-  });
-
-  it('sanity-checks loaded data', () => {
-    assert.ok(looksLikeState(defaultState()));
-    for (const bad of [null, {}, { goal: 10 }, { days: {} }, 'x']) assert.equal(looksLikeState(bad), false);
+    assert.equal(milestoneCrossed(240, 490), 250);
   });
 });
 
 describe('streaks', () => {
-  const T = '2026-11-22';
-
   it('is zero for an empty history', () => {
-    assert.deepEqual(streakInfo(mk(), T), { streak: 0, todayMet: false });
+    assert.deepEqual(streakInfo(mkTracker(), T), { streak: 0, todayMet: false });
   });
 
   it('counts today plus consecutive goal days before it', () => {
-    const s = mk({ '2026-11-22': 10, '2026-11-21': 12, '2026-11-20': 10, '2026-11-19': 3 });
-    assert.deepEqual(streakInfo(s, T), { streak: 3, todayMet: true });
+    const t = mkTracker({ [T]: 10, '2026-11-21': 12, '2026-11-20': 10, '2026-11-19': 3 });
+    assert.deepEqual(streakInfo(t, T), { streak: 3, todayMet: true });
   });
 
   it('keeps yesterday’s streak "at risk" while today is unfinished', () => {
-    const s = mk({ '2026-11-22': 3, '2026-11-21': 10, '2026-11-20': 10 });
-    assert.deepEqual(streakInfo(s, T), { streak: 2, todayMet: false });
+    assert.deepEqual(streakInfo(mkTracker({ [T]: 3, '2026-11-21': 10, '2026-11-20': 10 }), T), { streak: 2, todayMet: false });
   });
 
   it('breaks on a missed day', () => {
-    assert.equal(streakInfo(mk({ '2026-11-20': 10 }), T).streak, 0);
+    assert.equal(streakInfo(mkTracker({ '2026-11-20': 10 }), T).streak, 0);
   });
 
   it('judges each day by the goal it had', () => {
-    const s = mk({ '2026-11-21': { count: 5, goal: 5 }, '2026-11-20': { count: 9, goal: 10 } }, 10);
-    assert.equal(streakInfo(s, T).streak, 1);
+    const t = mkTracker({ '2026-11-21': { count: 5, goal: 5 }, '2026-11-20': { count: 9, goal: 10 } });
+    assert.equal(streakInfo(t, T).streak, 1);
+  });
+
+  it('with no goal, any entry keeps the streak', () => {
+    const t = mkTracker({ [T]: 1, '2026-11-21': 1, '2026-11-19': 4 }, { goal: null });
+    assert.deepEqual(streakInfo(t, T), { streak: 2, todayMet: true });
+    assert.equal(goalMet(t, '2026-11-20'), false);
   });
 
   it('runs across month boundaries', () => {
-    const s = mk({ '2026-12-01': 10, '2026-11-30': 10, '2026-11-29': 10 });
-    assert.equal(streakInfo(s, '2026-12-01').streak, 3);
+    assert.equal(streakInfo(mkTracker({ '2026-12-01': 10, '2026-11-30': 10, '2026-11-29': 10 }), '2026-12-01').streak, 3);
   });
 });
 
-describe('changing state', () => {
-  const T = '2026-11-22';
-
-  it('+1 today adds a timestamp and the current goal', () => {
-    const s = mk({}, 8);
-    assert.equal(changeDay(s, T, 1, T, NOW), true);
-    assert.deepEqual(s.days[T], { count: 1, times: [NOW], goal: 8 });
+describe('changing a tracker', () => {
+  it('+1 today adds a timestamped entry of the tracker’s step and the current goal', () => {
+    const t = mkTracker({}, { goal: 8, step: 250 });
+    addEntry(t, T, T, NOW);
+    assert.deepEqual(t.days[T], { goal: 8, events: [{ at: NOW, v: 250 }] });
+    assert.equal(countOf(t, T), 250);
   });
 
-  it('undo removes the last timestamp, and the day once it reaches zero', () => {
-    const s = mk({}, 10);
-    changeDay(s, T, 1, T, 'a');
-    changeDay(s, T, 1, T, 'b');
-    changeDay(s, T, -1, T, 'c');
-    assert.deepEqual(s.days[T].times, ['a']);
-    assert.equal(changeDay(s, T, -1, T, 'd'), true);
-    assert.equal(T in s.days, false);
+  it('undo removes the last entry, and the day once it is empty', () => {
+    const t = mkTracker();
+    addEntry(t, T, T, 'a');
+    addEntry(t, T, T, 'b');
+    assert.equal(removeLastEntry(t, T).at, 'b');
+    assert.deepEqual(t.days[T].events, [{ at: 'a', v: 1 }]);
+    removeLastEntry(t, T);
+    assert.equal(T in t.days, false);
   });
 
   it('removing from an empty day does nothing', () => {
-    const s = mk();
-    assert.equal(changeDay(s, T, -1, T, NOW), false);
-    assert.deepEqual(s.days, {});
+    const t = mkTracker();
+    assert.equal(removeLastEntry(t, T), null);
+    assert.deepEqual(t.days, {});
   });
 
-  it('editing a past day pins its goal so later goal changes don’t rewrite it', () => {
-    const s = mk({}, 10);
-    changeDay(s, '2026-11-01', 1, T, NOW);
-    assert.deepEqual(s.days['2026-11-01'], { count: 1, times: [], goal: 10 });
-    setGoal(s, 3, T);
-    assert.equal(goalOf(s, '2026-11-01'), 10);
+  it('editing a past day marks the entry manual and pins that day’s goal', () => {
+    const t = mkTracker();
+    addEntry(t, '2026-11-01', T, NOW, { manual: true });
+    assert.deepEqual(t.days['2026-11-01'], { goal: 10, events: [{ at: NOW, v: 1, manual: true }] });
+    setGoal(t, 3, T);
+    assert.equal(goalOf(t, '2026-11-01'), 10);
   });
 
   it('editing a past day keeps the goal it already had', () => {
-    const s = mk({ '2026-11-01': { count: 2, goal: 4 } }, 10);
-    changeDay(s, '2026-11-01', 1, T, NOW);
-    assert.equal(s.days['2026-11-01'].goal, 4);
+    const t = mkTracker({ '2026-11-01': { count: 2, goal: 4 } });
+    addEntry(t, '2026-11-01', T, NOW, { manual: true });
+    assert.equal(goalOf(t, '2026-11-01'), 4);
   });
 
-  it('today follows goal changes', () => {
-    const s = mk({ [T]: 3 }, 10);
-    setGoal(s, 6, T);
-    assert.equal(goalOf(s, T), 6);
+  it('today follows goal changes, including "no goal"', () => {
+    const t = mkTracker({ [T]: 3 });
+    setGoal(t, 6, T);
+    assert.equal(goalOf(t, T), 6);
+    setGoal(t, null, T);
+    assert.equal(goalOf(t, T), null);
   });
 
   it('clamps and rounds the goal', () => {
-    const s = mk();
-    assert.equal(setGoal(s, 0, T), 1);
-    assert.equal(setGoal(s, 999, T), 500);
-    assert.equal(setGoal(s, 7.6, T), 8);
-  });
-
-  it('pins goals that older files left out', () => {
-    const s = mk({}, 7);
-    s.days['2026-01-01'] = { count: 3, times: [] };
-    s.days['2026-01-02'] = { count: 3, times: [], goal: 2 };
-    assert.equal(pinMissingGoals(s), 1);
-    assert.equal(s.days['2026-01-01'].goal, 7);
-    assert.equal(s.days['2026-01-02'].goal, 2);
+    const t = mkTracker();
+    assert.equal(setGoal(t, 0, T), 1);
+    assert.equal(setGoal(t, 1e9, T), 100000);
+    assert.equal(setGoal(t, 7.6, T), 8);
   });
 });

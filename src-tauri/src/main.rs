@@ -1,69 +1,37 @@
-// Tickblock — Rust side: owns the history file, backups, import/export.
+// Tickblock — Rust side: a small, safe storage layer. It reads and writes the
+// history file as text, keeps backups, recovers a damaged file, shows file
+// dialogs and controls the window. All rules about trackers live in JS (src/).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 const DATA_FOLDER: &str = "Tickblock Data";
 const KEEP_DAILY_BACKUPS: usize = 30;
+/// Oldest data format this build will write. Guards against saving something unexpected.
+const MIN_SAVE_VERSION: u64 = 2;
+const MAX_IMPORT_BYTES: u64 = 20 * 1024 * 1024;
 
-// ---------- data model ----------
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-struct Day {
-    count: u32,
-    #[serde(default)]
-    times: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    goal: Option<u32>,
+struct Store {
+    dir: PathBuf,
+    /// Set when history.json exists but can't be read: then nothing may overwrite it.
+    read_only: AtomicBool,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
-struct Data {
-    version: u32,
-    goal: u32,
-    sound: bool,
-    pinned: bool,
-    days: BTreeMap<String, Day>,
+impl Store {
+    fn file(&self) -> PathBuf { self.dir.join("history.json") }
+    fn backups(&self) -> PathBuf { self.dir.join("backups") }
 }
 
-impl Default for Data {
-    fn default() -> Self {
-        Data { version: 1, goal: 10, sound: true, pinned: false, days: BTreeMap::new() }
-    }
-}
+// ---------- helpers ----------
 
-/// Lenient input shape: accepts our own files, hand-edited files and
-/// `"2026-11-22": 7` shorthand. Unknown fields are ignored.
-#[derive(Deserialize)]
-struct RawData {
-    goal: Option<f64>,
-    sound: Option<bool>,
-    pinned: Option<bool>,
-    #[serde(default)]
-    days: BTreeMap<String, RawDay>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum RawDay {
-    Num(f64),
-    Full {
-        count: f64,
-        #[serde(default)]
-        times: Vec<String>,
-        goal: Option<f64>,
-    },
-}
-
-fn clamp_goal(g: f64) -> Option<u32> {
-    if g.is_finite() && g >= 1.0 { Some(g.round().min(500.0) as u32) } else { None }
+fn unix_now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// True only for real calendar dates in `YYYY-MM-DD` form (rejects `2026-13-45`, `2026-02-30`).
@@ -89,77 +57,31 @@ fn is_day_key(k: &str) -> bool {
     (1..=days_in_month).contains(&d)
 }
 
-fn normalize(raw: RawData) -> Data {
-    let mut d = Data::default();
-    if let Some(g) = raw.goal.and_then(clamp_goal) { d.goal = g; }
-    if let Some(s) = raw.sound { d.sound = s; }
-    if let Some(p) = raw.pinned { d.pinned = p; }
-    for (k, v) in raw.days {
-        if !is_day_key(&k) { continue; }
-        let (count, times, goal) = match v {
-            RawDay::Num(n) => (n, Vec::new(), None),
-            RawDay::Full { count, times, goal } => (count, times, goal.and_then(clamp_goal)),
-        };
-        if !count.is_finite() || count < 1.0 { continue; }
-        d.days.insert(k, Day { count: count.round() as u32, times, goal });
+/// Daily snapshots are named exactly `history-YYYY-MM-DD.json`; other backups
+/// (`pre-import-…`, `pre-v2-…`) are never pruned.
+fn is_daily_backup_name(name: &str) -> bool {
+    name.len() == "history-YYYY-MM-DD.json".len()
+        && name.starts_with("history-")
+        && name.ends_with(".json")
+        && is_day_key(&name[8..18])
+}
+
+/// Text the UI may save: a JSON object with a numeric `version` >= MIN_SAVE_VERSION.
+fn check_saveable(text: &str) -> Result<(), String> {
+    let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("not valid JSON: {e}"))?;
+    match v.get("version").and_then(|x| x.as_u64()) {
+        Some(n) if n >= MIN_SAVE_VERSION => Ok(()),
+        _ => Err(format!("refusing to save: data must have version >= {MIN_SAVE_VERSION}")),
     }
-    d
 }
 
-fn parse_json(text: &str) -> Result<Data, String> {
-    serde_json::from_str::<RawData>(text).map(normalize).map_err(|e| e.to_string())
+fn is_json(text: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(text).is_ok()
 }
 
-/// CSV / spreadsheet import: any line that starts with a date and a number.
-fn parse_csv(text: &str) -> Data {
-    let mut d = Data::default();
-    for line in text.lines() {
-        let mut parts = line.split(|c| c == ',' || c == ';' || c == '\t');
-        let date = parts.next().unwrap_or("").trim().trim_matches('"').replace('/', "-");
-        let count: f64 = match parts.next().and_then(|c| c.trim().trim_matches('"').parse().ok()) {
-            Some(c) => c,
-            None => continue,
-        };
-        let goal = parts.next().and_then(|g| g.trim().parse::<f64>().ok()).and_then(clamp_goal);
-        if is_day_key(&date) && count.is_finite() && count >= 1.0 {
-            d.days.insert(date, Day { count: count.round() as u32, times: Vec::new(), goal });
-        }
-    }
-    d
-}
-
-fn to_csv(d: &Data) -> String {
-    let mut out = String::from("date,count,goal\n");
-    for (k, v) in &d.days {
-        out.push_str(&format!("{},{},{}\n", k, v.count, v.goal.unwrap_or(d.goal)));
-    }
-    out
-}
-
-// ---------- disk ----------
-
-struct Store {
-    dir: PathBuf,
-    data: Mutex<Data>,
-    warning: Mutex<Option<String>>,
-    /// Set when history.json exists but could not be read at all — we then
-    /// refuse to overwrite it so nothing is lost.
-    read_only: bool,
-}
-
-impl Store {
-    fn file(&self) -> PathBuf { self.dir.join("history.json") }
-    fn backups(&self) -> PathBuf { self.dir.join("backups") }
-}
-
-fn unix_now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
-}
-
-fn write_atomic(path: &Path, data: &Data) -> Result<(), String> {
-    let json = serde_json::to_string_pretty(data).map_err(|e| e.to_string())?;
+fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    fs::write(&tmp, text).map_err(|e| e.to_string())?;
     fs::rename(&tmp, path).map_err(|e| e.to_string())
 }
 
@@ -167,133 +89,145 @@ fn daily_backups(dir: &Path) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = fs::read_dir(dir)
         .map(|rd| {
             rd.filter_map(|e| e.ok().map(|e| e.path()))
-                .filter(|p| {
-                    p.file_name()
-                        .and_then(|n| n.to_str())
-                        .map(|n| n.starts_with("history-") && n.ends_with(".json"))
-                        .unwrap_or(false)
-                })
+                .filter(|p| p.file_name().and_then(|n| n.to_str()).map(is_daily_backup_name).unwrap_or(false))
                 .collect()
         })
         .unwrap_or_default();
-    v.sort(); // names are history-YYYY-MM-DD.json, so this is chronological
+    v.sort(); // chronological, thanks to the date in the name
     v
 }
 
-fn load_from_disk(dir: &Path) -> (Data, Option<String>, bool) {
-    let file = dir.join("history.json");
-    let text = match fs::read_to_string(&file) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Data::default(), None, false),
-        Err(e) => {
-            return (
-                Data::default(),
-                Some(format!("Couldn't open history.json ({e}). Nothing will be saved until this is fixed.")),
-                true,
-            )
-        }
-    };
-    match parse_json(&text) {
-        Ok(d) => (d, None, false),
-        Err(_) => {
-            let aside = dir.join(format!("history.corrupt-{}.json", unix_now()));
-            let _ = fs::copy(&file, &aside);
-            let kept = aside.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
-            if let Some(b) = daily_backups(&dir.join("backups")).pop() {
-                if let Ok(d) = fs::read_to_string(&b).map_err(|e| e.to_string()).and_then(|t| parse_json(&t)) {
-                    let name = b.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                    return (d, Some(format!("history.json was damaged — restored from {name}. The damaged file was kept as {kept}.")), false);
-                }
-            }
-            (Data::default(), Some(format!("history.json was damaged and was kept as {kept}. Starting fresh.")), false)
-        }
-    }
+fn file_name(p: &Path) -> String {
+    p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string()
 }
 
 // ---------- commands ----------
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct LoadResult {
-    data: Data,
-    #[serde(rename = "dataDir")]
+    /// File contents, or None when there's no history yet (or it couldn't be recovered).
+    text: Option<String>,
     data_dir: String,
     warning: Option<String>,
+    /// true = the file exists but can't be read; the UI must not save.
+    read_only: bool,
 }
 
-/// Called once by the UI on start. `today` is the UI's local date (YYYY-MM-DD),
-/// used to name the once-a-day backup snapshot.
+/// Called once by the UI at start. `today` (the UI's local date) names the daily backup.
 #[tauri::command]
-fn load(store: State<'_, Store>, today: String) -> Result<LoadResult, String> {
+fn load(store: State<'_, Store>, today: String) -> LoadResult {
     let file = store.file();
-    if is_day_key(&today) && !store.read_only && file.exists() {
-        let backups = store.backups();
-        let _ = fs::create_dir_all(&backups);
-        let target = backups.join(format!("history-{today}.json"));
-        if !target.exists() {
-            let _ = fs::copy(&file, &target);
+    let data_dir = store.dir.to_string_lossy().into_owned();
+    let text = match fs::read_to_string(&file) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return LoadResult { text: None, data_dir, warning: None, read_only: false };
         }
-        let all = daily_backups(&backups);
-        if all.len() > KEEP_DAILY_BACKUPS {
-            for old in &all[..all.len() - KEEP_DAILY_BACKUPS] {
-                let _ = fs::remove_file(old);
+        Err(e) => {
+            store.read_only.store(true, Ordering::SeqCst);
+            return LoadResult {
+                text: None,
+                data_dir,
+                warning: Some(format!("Couldn't open history.json ({e}). Nothing will be saved until this is fixed.")),
+                read_only: true,
+            };
+        }
+    };
+
+    if is_json(&text) {
+        // Once-a-day snapshot of a good file; keep the newest KEEP_DAILY_BACKUPS.
+        if is_day_key(&today) {
+            let target = store.backups().join(format!("history-{today}.json"));
+            if !target.exists() {
+                let _ = fs::copy(&file, &target);
+            }
+            let all = daily_backups(&store.backups());
+            if all.len() > KEEP_DAILY_BACKUPS {
+                for old in &all[..all.len() - KEEP_DAILY_BACKUPS] {
+                    let _ = fs::remove_file(old);
+                }
+            }
+        }
+        return LoadResult { text: Some(text), data_dir, warning: None, read_only: false };
+    }
+
+    // Damaged file: keep a copy, then fall back to the newest readable daily backup.
+    let aside = store.dir.join(format!("history.corrupt-{}.json", unix_now()));
+    let _ = fs::copy(&file, &aside);
+    let kept = file_name(&aside);
+    for b in daily_backups(&store.backups()).iter().rev() {
+        if let Ok(t) = fs::read_to_string(b) {
+            if is_json(&t) {
+                return LoadResult {
+                    text: Some(t),
+                    data_dir,
+                    warning: Some(format!("history.json was damaged — restored from {}. The damaged file was kept as {kept}.", file_name(b))),
+                    read_only: false,
+                };
             }
         }
     }
-    Ok(LoadResult {
-        data: store.data.lock().unwrap().clone(),
-        data_dir: store.dir.to_string_lossy().into_owned(),
-        warning: store.warning.lock().unwrap().take(),
-    })
+    LoadResult {
+        text: None,
+        data_dir,
+        warning: Some(format!("history.json was damaged and was kept as {kept}. Starting fresh.")),
+        read_only: false,
+    }
 }
 
 #[tauri::command]
-fn save(store: State<'_, Store>, data: RawData) -> Result<(), String> {
-    if store.read_only {
+fn save(store: State<'_, Store>, text: String) -> Result<(), String> {
+    if store.read_only.load(Ordering::SeqCst) {
         return Err("history.json couldn't be opened, so changes aren't being saved.".into());
     }
-    let clean = normalize(data);
-    write_atomic(&store.file(), &clean)?;
-    *store.data.lock().unwrap() = clean;
-    Ok(())
+    check_saveable(&text)?;
+    write_atomic(&store.file(), &text)
 }
 
+/// Copy the current history.json to `backups/<label>-<timestamp>.json` before a risky change.
+/// Returns the backup's file name, or None if there was no file to back up.
+#[tauri::command]
+fn backup(store: State<'_, Store>, label: String) -> Result<Option<String>, String> {
+    let file = store.file();
+    if !file.exists() {
+        return Ok(None);
+    }
+    let clean: String = label.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(32).collect();
+    let label = if clean.is_empty() { "backup".to_string() } else { clean };
+    fs::create_dir_all(store.backups()).map_err(|e| e.to_string())?;
+    let target = store.backups().join(format!("{label}-{}.json", unix_now()));
+    fs::copy(&file, &target).map_err(|e| format!("backup failed: {e}"))?;
+    Ok(Some(file_name(&target)))
+}
+
+/// Save dialog offering JSON and CSV; writes whichever content matches the chosen extension.
 #[tauri::command(async)]
-fn export_data(app: tauri::AppHandle, store: State<'_, Store>, today: String) -> Result<Option<String>, String> {
-    let name = format!("tickblock-history-{}.json", if is_day_key(&today) { today.as_str() } else { "export" });
+fn export_data(app: tauri::AppHandle, file_name: String, json: String, csv: String) -> Result<Option<String>, String> {
     let picked = app
         .dialog()
         .file()
         .set_title("Export history")
-        .set_file_name(&name)
+        .set_file_name(&file_name)
         .add_filter("JSON backup", &["json"])
         .add_filter("CSV for spreadsheets", &["csv"])
         .blocking_save_file();
     let Some(picked) = picked else { return Ok(None) };
     let path = picked.into_path().map_err(|e| e.to_string())?;
-    let data = store.data.lock().unwrap().clone();
     let is_csv = path.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("csv")).unwrap_or(false);
-    if is_csv {
-        fs::write(&path, to_csv(&data)).map_err(|e| e.to_string())?;
-    } else {
-        write_atomic(&path, &data)?;
-    }
+    fs::write(&path, if is_csv { csv } else { json }).map_err(|e| e.to_string())?;
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
 #[derive(Serialize)]
-struct ImportResult {
-    data: Data,
-    added: u32,
-    updated: u32,
+struct PickedFile {
+    name: String,
+    text: String,
 }
 
-/// Merges another history file into ours. For a day present in both, the
-/// higher count wins, so importing can never lower a number.
+/// Open dialog for JSON/CSV; returns the file's name and text for the UI to parse and merge.
 #[tauri::command(async)]
-fn import_data(app: tauri::AppHandle, store: State<'_, Store>) -> Result<Option<ImportResult>, String> {
-    if store.read_only {
-        return Err("history.json couldn't be opened, so importing is disabled.".into());
-    }
+fn pick_import_file(app: tauri::AppHandle) -> Result<Option<PickedFile>, String> {
     let picked = app
         .dialog()
         .file()
@@ -302,31 +236,12 @@ fn import_data(app: tauri::AppHandle, store: State<'_, Store>) -> Result<Option<
         .blocking_pick_file();
     let Some(picked) = picked else { return Ok(None) };
     let path = picked.into_path().map_err(|e| e.to_string())?;
+    let size = fs::metadata(&path).map_err(|e| e.to_string())?.len();
+    if size > MAX_IMPORT_BYTES {
+        return Err("That file is too big to be a history file.".into());
+    }
     let text = fs::read_to_string(&path).map_err(|e| format!("Couldn't read that file: {e}"))?;
-    let is_csv = path.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("csv")).unwrap_or(false);
-    let incoming = if is_csv { parse_csv(&text) } else { parse_json(&text).map_err(|e| format!("That file isn't valid history JSON: {e}"))? };
-    if incoming.days.is_empty() {
-        return Err("No days found in that file.".into());
-    }
-
-    let file = store.file();
-    if file.exists() {
-        let _ = fs::create_dir_all(store.backups());
-        fs::copy(&file, store.backups().join(format!("pre-import-{}.json", unix_now()))).map_err(|e| e.to_string())?;
-    }
-
-    let mut cur = store.data.lock().unwrap().clone();
-    let (mut added, mut updated) = (0, 0);
-    for (k, v) in incoming.days {
-        match cur.days.get(&k) {
-            None => { cur.days.insert(k, v); added += 1; }
-            Some(c) if v.count > c.count => { cur.days.insert(k, v); updated += 1; }
-            _ => {}
-        }
-    }
-    write_atomic(&file, &cur)?;
-    *store.data.lock().unwrap() = cur.clone();
-    Ok(Some(ImportResult { data: cur, added, updated }))
+    Ok(Some(PickedFile { name: file_name(&path), text }))
 }
 
 #[tauri::command]
@@ -365,15 +280,15 @@ fn main() {
         .setup(|app| {
             let dir = app.path().document_dir()?.join(DATA_FOLDER);
             fs::create_dir_all(dir.join("backups"))?;
-            let (data, warning, read_only) = load_from_disk(&dir);
-            app.manage(Store { dir, data: Mutex::new(data), warning: Mutex::new(warning), read_only });
+            app.manage(Store { dir, read_only: AtomicBool::new(false) });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             load,
             save,
+            backup,
             export_data,
-            import_data,
+            pick_import_file,
             open_data_folder,
             set_pinned,
             win_minimize,
@@ -400,20 +315,21 @@ mod tests {
     }
 
     #[test]
-    fn csv_import_reads_rows_and_skips_junk() {
-        let d = parse_csv("date,count,goal\n2026-11-20,7,10\n\"2026/11/21\";3\n2026-13-01,5\nnot a row\n2026-11-22,0\n");
-        assert_eq!(d.days.len(), 2);
-        assert_eq!(d.days["2026-11-20"].count, 7);
-        assert_eq!(d.days["2026-11-20"].goal, Some(10));
-        assert_eq!(d.days["2026-11-21"].count, 3);
+    fn only_dated_snapshots_count_as_daily_backups() {
+        assert!(is_daily_backup_name("history-2026-11-22.json"));
+        assert!(!is_daily_backup_name("pre-v2-1795372013.json"));
+        assert!(!is_daily_backup_name("pre-import-1795372013.json"));
+        assert!(!is_daily_backup_name("history-2026-13-01.json"));
+        assert!(!is_daily_backup_name("history-2026-11-22.json.tmp"));
     }
 
     #[test]
-    fn json_import_is_lenient_but_safe() {
-        let d = parse_json(r#"{"goal": 12.4, "days": {"2026-11-20": 4, "2026-11-21": {"count": 2, "times": []}, "bad": 3, "2026-11-22": {"count": -1}}}"#).unwrap();
-        assert_eq!(d.goal, 12);
-        assert_eq!(d.days.len(), 2);
-        assert_eq!(d.days["2026-11-20"].count, 4);
-        assert!(parse_json("not json").is_err());
+    fn only_current_format_json_can_be_saved() {
+        assert!(check_saveable(r#"{"version": 2, "trackers": []}"#).is_ok());
+        assert!(check_saveable(r#"{"version": 3}"#).is_ok());
+        assert!(check_saveable(r#"{"version": 1, "days": {}}"#).is_err());
+        assert!(check_saveable(r#"{"goal": 10}"#).is_err());
+        assert!(check_saveable(r#"[1, 2]"#).is_err());
+        assert!(check_saveable("not json").is_err());
     }
 }

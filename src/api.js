@@ -1,15 +1,21 @@
 // Backend bridge: Tauri commands when running as the app, localStorage when
 // src/ is opened in a normal browser (handy for design work).
-import { defaultState } from './model.js';
+// The backend only moves text around; all data rules live in the JS modules.
 
 function tauriApi(core) {
   const call = (cmd, args) => core.invoke(cmd, args);
   return {
     isPreview: false,
+    /** @returns {Promise<{ text: string | null, dataDir: string, warning: string | null, readOnly: boolean }>} */
     load: (today) => call('load', { today }),
-    save: (data) => call('save', { data }),
-    exportData: (today) => call('export_data', { today }),
-    importData: () => call('import_data'),
+    /** @param {string} text full JSON of the state */
+    save: (text) => call('save', { text }),
+    /** Copy history.json to backups/<label>-<time>.json. @param {string} label */
+    backup: (label) => call('backup', { label }),
+    /** Save dialog; writes `json` or `csv` depending on the chosen extension. Resolves to the path or null. */
+    exportData: (fileName, json, csv) => call('export_data', { fileName, json, csv }),
+    /** Open dialog; resolves to { name, text } or null. */
+    pickImportFile: () => call('pick_import_file'),
     openFolder: () => call('open_data_folder'),
     setPinned: (on) => call('set_pinned', { on }),
     minimize: () => call('win_minimize'),
@@ -18,14 +24,16 @@ function tauriApi(core) {
 }
 
 function previewApi() {
-  const KEY = 'tickblock-preview';
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  const KEY = 'tickblock-preview-v2';
+  const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
   return {
     isPreview: true,
-    load: async () => ({ data: read() || defaultState(), dataDir: 'browser preview', warning: null }),
-    save: async (d) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* private mode */ } },
+    load: async () => ({ text: get(KEY), dataDir: 'browser preview', warning: null, readOnly: false }),
+    save: async (text) => set(KEY, text),
+    backup: async (label) => { const t = get(KEY); if (t !== null) set(`${KEY}-backup-${label}`, t); return t === null ? null : label; },
     exportData: async () => { throw new Error('Export works in the desktop app'); },
-    importData: async () => { throw new Error('Import works in the desktop app'); },
+    pickImportFile: async () => { throw new Error('Import works in the desktop app'); },
     openFolder: async () => {},
     setPinned: async () => {},
     minimize: async () => {},

@@ -1,13 +1,13 @@
 // Entry point: wire buttons and shortcuts, handle midnight, load history.
 import * as act from './actions.js';
 import { setSoundSource, toast } from './fx/juice.js';
-import { bestExcept, countOf, dayKey, goalOf } from './model.js';
-import { loadState, onStoreError, store } from './store.js';
+import { bestExcept, countOf, dayKey, goalMet } from './model.js';
+import { celebrateOnce, loadState, onStoreError, store } from './store.js';
 import { $, el } from './ui/dom.js';
 import { closePopover, openPopover } from './ui/popover.js';
 import { render } from './ui/render.js';
 
-setSoundSource(() => store.state.sound);
+setSoundSource(() => store.state.settings.sound);
 onStoreError((msg) => toast(msg, 'amber'));
 
 /* ---------- buttons ---------- */
@@ -80,15 +80,17 @@ addEventListener('focus', checkDay);
 /* ---------- boot ---------- */
 (async function boot() {
   try {
-    const res = await loadState();
-    const { state, today, celebrated } = store;
-    if (state.pinned) act.applyPin(true);
+    const { notes } = await loadState();
+    const { state, today } = store;
+    if (state.settings.pinned) act.applyPin(true);
     // Don't re-celebrate what already happened earlier today.
-    if (countOf(state, today) >= goalOf(state, today)) celebrated.goal = today;
-    const prevBest = bestExcept(state, today);
-    if (prevBest > 0 && countOf(state, today) > prevBest) celebrated.best = today;
+    for (const t of state.trackers) {
+      if (t.goal !== null && goalMet(t, today)) celebrateOnce('goal', t.id, today);
+      const prevBest = bestExcept(t, today);
+      if (prevBest > 0 && countOf(t, today) > prevBest) celebrateOnce('best', t.id, today);
+    }
     render();
-    if (res.warning) toast(res.warning, 'amber');
+    for (const note of notes) toast(note, 'amber');
   } catch (e) {
     render();
     toast(`COULDN'T LOAD HISTORY: ${e}`, 'amber');

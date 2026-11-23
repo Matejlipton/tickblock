@@ -1,0 +1,126 @@
+// @ts-check
+// Creating trackers and whole states, and cleaning up data loaded from disk.
+// Pure (no DOM / I/O); tested in tests/trackers.test.js.
+import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, isDayKey } from './model.js';
+
+/** @typedef {import('./model.js').State} State @typedef {import('./model.js').Tracker} Tracker */
+
+/** Short stable id like `tasks-k3f9`; never shown, so names can change freely. @param {string} name @param {Iterable<string>} taken */
+export function newTrackerId(name, taken) {
+  const used = new Set(taken);
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || 'tracker';
+  for (;;) {
+    const id = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
+    if (!used.has(id)) return id;
+  }
+}
+
+/**
+ * A new tracker with every feature field present (money/focus off until their phases ship).
+ * @param {{ name?: string, color?: string, unit?: string, step?: number, goal?: number | null }} opts
+ * @param {string} nowIso @param {Iterable<string>} [takenIds]
+ * @returns {Tracker}
+ */
+export function createTracker(opts, nowIso, takenIds = []) {
+  const name = (opts.name || 'Tasks').trim() || 'Tasks';
+  return {
+    id: newTrackerId(name, takenIds),
+    name,
+    color: COLORS.includes(opts.color || '') ? /** @type {string} */ (opts.color) : 'green',
+    archived: false,
+    createdAt: nowIso,
+    unit: opts.unit || 'tasks',
+    step: opts.step && opts.step > 0 ? opts.step : 1,
+    goal: opts.goal === undefined ? 10 : opts.goal,
+    money: { enabled: false, rateCents: 0, currency: 'USD', askEachTime: false },
+    focus: { enabled: false, minutes: 25, breakMinutes: 5, autoBreak: false },
+    days: {},
+  };
+}
+
+/** A fresh state with one "Tasks" tracker. @param {string} nowIso @returns {State} */
+export function newState(nowIso) {
+  const t = createTracker({ name: 'Tasks', color: 'green', unit: 'tasks', goal: 10 }, nowIso);
+  return {
+    version: VERSION,
+    settings: { sound: true, pinned: false, activeTrackerId: t.id, currency: 'USD' },
+    trackers: [t],
+    timer: null,
+  };
+}
+
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const num = (x, fallback) => (typeof x === 'number' && Number.isFinite(x) ? x : fallback);
+const goalValue = (g) => (g === null ? null : typeof g === 'number' && Number.isFinite(g) ? Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.round(g))) : undefined);
+
+/**
+ * Turn parsed JSON into a clean v2 state, or null if it isn't a v2 file at all.
+ * Tolerant of hand edits: fills missing fields with defaults, drops invalid days
+ * and entries, makes sure there's a tracker and a valid active tracker.
+ * @param {unknown} raw @param {string} nowIso
+ * @returns {State | null}
+ */
+export function normalizeState(raw, nowIso) {
+  if (!isObj(raw) || raw.version !== VERSION || !Array.isArray(raw.trackers)) return null;
+  const ids = new Set();
+  /** @type {Tracker[]} */
+  const trackers = [];
+  for (const rt of raw.trackers) {
+    if (!isObj(rt)) continue;
+    const base = createTracker(
+      { name: typeof rt.name === 'string' ? rt.name : undefined, color: rt.color, unit: typeof rt.unit === 'string' ? rt.unit : undefined, step: num(rt.step, 1), goal: goalValue(rt.goal) },
+      typeof rt.createdAt === 'string' ? rt.createdAt : nowIso,
+      ids,
+    );
+    if (typeof rt.id === 'string' && rt.id && !ids.has(rt.id)) base.id = rt.id;
+    ids.add(base.id);
+    base.archived = rt.archived === true;
+    if (isObj(rt.money)) Object.assign(base.money, pick(rt.money, base.money));
+    if (isObj(rt.focus)) Object.assign(base.focus, pick(rt.focus, base.focus));
+    if (isObj(rt.days)) {
+      for (const [key, rd] of Object.entries(rt.days)) {
+        if (!isDayKey(key) || !isObj(rd) || !Array.isArray(rd.events)) continue;
+        const events = rd.events.filter(isObj).map(cleanEntry).filter((e) => e.v !== 0 || e.sec);
+        if (events.length === 0) continue;
+        const g = goalValue(rd.goal);
+        base.days[key] = { goal: g === undefined ? base.goal : g, events };
+      }
+    }
+    trackers.push(base);
+  }
+  if (trackers.length === 0) return null;
+
+  const rs = isObj(raw.settings) ? raw.settings : {};
+  const state = {
+    version: /** @type {2} */ (VERSION),
+    settings: {
+      sound: rs.sound !== false,
+      pinned: rs.pinned === true,
+      activeTrackerId: typeof rs.activeTrackerId === 'string' ? rs.activeTrackerId : trackers[0].id,
+      currency: typeof rs.currency === 'string' ? rs.currency : 'USD',
+    },
+    trackers,
+    timer: isObj(raw.timer) ? raw.timer : null,
+  };
+  if (!trackers.some((t) => t.id === state.settings.activeTrackerId && !t.archived)) {
+    state.settings.activeTrackerId = (trackers.find((t) => !t.archived) || trackers[0]).id;
+  }
+  return state;
+}
+
+/** Copy only known keys whose type matches the defaults. */
+function pick(src, defaults) {
+  const out = {};
+  for (const [k, v] of Object.entries(defaults)) if (typeof src[k] === typeof v) out[k] = src[k];
+  return out;
+}
+
+/** @returns {import('./model.js').Entry} */
+function cleanEntry(e) {
+  const out = { v: num(e.v, 1) };
+  if (typeof e.at === 'string') out.at = e.at;
+  if (Number.isInteger(e.cents)) out.cents = e.cents;
+  if (typeof e.sec === 'number' && e.sec > 0) out.sec = e.sec;
+  if (e.manual === true) out.manual = true;
+  return out;
+}
