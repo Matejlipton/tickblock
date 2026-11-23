@@ -301,6 +301,20 @@ footer {
 .f-toggle.solo { margin-left: 0; justify-self: start; min-width: 52px; }
 .f-toggle:hover { border-color: var(--accent); color: var(--text); }
 .f-toggle.on { background: var(--accent); border-color: var(--accent); color: #000; }
+.f-choices { display: flex; gap: 4px; }
+.f-choice {
+  height: 32px; padding: 0 10px; border: 1px solid var(--line-2); color: var(--muted);
+  font-family: var(--mono); font-size: 11px; letter-spacing: .06em; transition: background .15s, color .15s, border-color .15s;
+}
+.f-choice:hover { border-color: var(--accent); color: var(--text); }
+.f-choice.on { background: var(--accent); border-color: var(--accent); color: #000; }
+.f-money { display: flex; align-items: center; width: 120px; }
+.f-symbol {
+  height: 32px; min-width: 28px; display: grid; place-items: center; flex: none;
+  border: 1px solid var(--line-2); border-right: 0; background: var(--panel-2); color: var(--accent);
+  font-family: var(--mono); font-size: 13px;
+}
+.f-money .f-input { text-align: right; font-variant-numeric: tabular-nums; }
 .f-colors { display: flex; gap: 8px; }
 .f-swatch { width: 28px; height: 28px; background: var(--c); transition: transform .15s var(--pop), box-shadow .2s; }
 .f-swatch:hover { transform: scale(1.12); }

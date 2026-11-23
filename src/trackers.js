@@ -2,6 +2,7 @@
 // Creating trackers and whole states, and cleaning up data loaded from disk.
 // Pure (no DOM / I/O); tested in tests/trackers.test.js.
 import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, isDayKey, setGoal } from './model.js';
+import { MAX_CENTS, isCurrency } from './money.js';
 
 /** @typedef {import('./model.js').State} State @typedef {import('./model.js').Tracker} Tracker */
 
@@ -145,6 +146,8 @@ export function normalizeState(raw, nowIso) {
     ids.add(base.id);
     base.archived = rt.archived === true;
     if (isObj(rt.money)) Object.assign(base.money, pick(rt.money, base.money));
+    if (!isCurrency(base.money.currency)) base.money.currency = 'USD';
+    base.money.rateCents = Math.min(MAX_CENTS, Math.max(0, Math.round(base.money.rateCents) || 0));
     if (isObj(rt.focus)) Object.assign(base.focus, pick(rt.focus, base.focus));
     if (isObj(rt.days)) {
       for (const [key, rd] of Object.entries(rt.days)) {
@@ -188,7 +191,7 @@ function pick(src, defaults) {
 function cleanEntry(e) {
   const out = { v: num(e.v, 1) };
   if (typeof e.at === 'string') out.at = e.at;
-  if (Number.isInteger(e.cents)) out.cents = e.cents;
+  if (Number.isInteger(e.cents) && e.cents >= 0) out.cents = Math.min(e.cents, MAX_CENTS);
   if (typeof e.sec === 'number' && e.sec > 0) out.sec = e.sec;
   if (e.manual === true) out.manual = true;
   return out;

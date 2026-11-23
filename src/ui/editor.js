@@ -6,6 +6,7 @@
 // actions.js passes in, so this module never imports actions.
 import { FIELDS, SECTIONS } from '../fields.js';
 import { activeTracker } from '../model.js';
+import { centsToInput, currencySymbol } from '../money.js';
 import { store } from '../store.js';
 import { PRESETS, visibleTrackers } from '../trackers.js';
 import { $ } from './dom.js';
@@ -114,6 +115,47 @@ const controls = {
         b.classList.toggle('on', b.dataset.color === v);
         b.setAttribute('aria-pressed', String(b.dataset.color === v));
       }),
+    };
+  },
+
+  choice(f, emit) {
+    const row = h('div', 'f-choices');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', f.label.toLowerCase());
+    const buttons = (f.choices || []).map((c) => {
+      const b = h('button', 'f-choice', c.label);
+      b.dataset.value = c.value;
+      b.addEventListener('click', () => emit(c.value));
+      row.append(b);
+      return b;
+    });
+    return {
+      node: row,
+      update: (v) => buttons.forEach((b) => {
+        b.classList.toggle('on', b.dataset.value === v);
+        b.setAttribute('aria-pressed', String(b.dataset.value === v));
+      }),
+    };
+  },
+
+  /** Amount in the tracker's currency; the value is integer cents, typed as "1.75". */
+  money(f, emit) {
+    const wrap = h('div', 'f-money');
+    const symbol = h('span', 'f-symbol');
+    const input = /** @type {HTMLInputElement} */ (h('input', 'f-input'));
+    input.inputMode = 'decimal';
+    input.spellcheck = false;
+    input.setAttribute('aria-label', f.label.toLowerCase());
+    wrap.append(symbol, input);
+    input.addEventListener('change', () => emit(input.value));
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+    return {
+      node: wrap,
+      focus: () => { input.focus(); input.select(); },
+      update: (v, t) => {
+        symbol.textContent = currencySymbol(t.money.currency);
+        if (document.activeElement !== input) input.value = centsToInput(v);
+      },
     };
   },
 

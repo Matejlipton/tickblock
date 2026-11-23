@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  activeTracker, addDays, addEntry, averageLastDays, bestExcept, countOf, dayKey, dayLabel, entriesOf,
+  activeTracker, addDays, addEntry, averageLastDays, bestExcept, countOf, dayKey, dayLabel, earnedOn, earnedTotal, earnedWeek,
+  entriesOf, lastAmount,
   goalMet, goalOf, heatLevel, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
   progress, removeLastEntry, setGoal, streakInfo, tabProgress, total, weekTotal,
 } from '../src/model.js';
@@ -136,6 +137,60 @@ describe('streaks', () => {
 
   it('runs across month boundaries', () => {
     assert.equal(streakInfo(mkTracker({ '2026-12-01': 10, '2026-11-30': 10, '2026-11-29': 10 }), '2026-12-01').streak, 3);
+  });
+});
+
+describe('money', () => {
+  const paid = (rateCents = 150) => {
+    const t = mkTracker();
+    t.money = { enabled: true, rateCents, currency: 'USD', askEachTime: false };
+    return t;
+  };
+
+  it('records nothing while money is off', () => {
+    const t = mkTracker();
+    t.money.rateCents = 150;
+    assert.equal('cents' in addEntry(t, T, T, NOW), false);
+    assert.equal(earnedTotal(t), 0);
+  });
+
+  it('records the rate, or the amount typed for this +1', () => {
+    const t = paid(150);
+    addEntry(t, T, T, NOW);
+    addEntry(t, T, T, NOW, { cents: 275 });
+    assert.deepEqual(t.days[T].events.map((e) => e.cents), [150, 275]);
+    assert.equal(earnedOn(t, T), 425);
+  });
+
+  it('keeps past amounts when the rate changes, and undo removes the amount', () => {
+    const t = paid(150);
+    addEntry(t, T, T, NOW);
+    t.money.rateCents = 200;
+    addEntry(t, T, T, NOW);
+    assert.equal(earnedOn(t, T), 350);
+    removeLastEntry(t, T);
+    assert.equal(earnedOn(t, T), 150);
+  });
+
+  it('gives manual past-day entries the current rate', () => {
+    const t = paid(120);
+    addEntry(t, '2026-11-01', T, NOW, { manual: true });
+    assert.deepEqual(t.days['2026-11-01'].events[0], { at: NOW, v: 1, cents: 120, manual: true });
+  });
+
+  it('sums earnings by week and all-time', () => {
+    const t = paid(100);
+    for (const k of ['2026-11-15', '2026-11-16', '2026-11-22', '2026-11-22']) addEntry(t, k, T, NOW);
+    assert.equal(earnedWeek(t, T), 300); // Mon 16 – Sun 22
+    assert.equal(earnedTotal(t), 400);
+  });
+
+  it('remembers the last amount for "ask each time"', () => {
+    const t = paid(100);
+    assert.equal(lastAmount(t), 100); // nothing logged yet: the rate
+    addEntry(t, '2026-11-20', T, NOW, { cents: 333 });
+    addEntry(t, '2026-11-18', T, NOW, { cents: 111 });
+    assert.equal(lastAmount(t), 333); // latest day wins, not latest typed
   });
 });
 

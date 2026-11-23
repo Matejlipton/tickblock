@@ -5,13 +5,14 @@
 // once to the `controls` registry in ui/editor.js and to KINDS below.
 // Pure: no DOM, no I/O.
 import { COLORS, GOAL_MAX, setGoal } from './model.js';
+import { CURRENCIES, MAX_CENTS, parseMoney } from './money.js';
 import { NAME_MAX, renameTracker } from './trackers.js';
 
 /** @typedef {import('./model.js').Tracker} Tracker */
 /** @typedef {{ today: string }} Ctx */
 /**
  * @typedef {{
- *   id: string, section: string, kind: 'text' | 'number' | 'color' | 'toggle', label: string, hint?: string,
+ *   id: string, section: string, kind: 'text' | 'number' | 'color' | 'toggle' | 'choice' | 'money', label: string, hint?: string,
  *   get: (t: Tracker) => any,
  *   set: (t: Tracker, value: any, ctx: Ctx) => boolean,       // returns whether anything changed
  *   visible?: (t: Tracker) => boolean,                          // hide a field (e.g. money fields while money is off)
@@ -19,20 +20,25 @@ import { NAME_MAX, renameTracker } from './trackers.js';
  *   min?: number, max?: number, stepBy?: (t: Tracker) => number, // number: limits and the −/+ step
  *   nullable?: { label: string },                               // number: extra toggle meaning "no value" (null)
  *   options?: string[],                                         // color
+ *   choices?: { value: string, label: string }[],               // choice: segmented buttons
  * }} Field
  */
 
 /** Control kinds the editor knows how to draw. */
-export const KINDS = ['text', 'number', 'color', 'toggle'];
+export const KINDS = ['text', 'number', 'color', 'toggle', 'choice', 'money'];
+
+/** Show a field only while the tracker's money feature is on. @param {Tracker} t */
+const moneyOn = (t) => t.money.enabled;
 
 export const UNIT_MAX = 12;
 export const STEP_MAX = 10000;
 
-/** Editor sections, in display order. Phase 2/3 add `money` / `focus` here. */
+/** Editor sections, in display order. Phase 3 adds `focus` here. */
 export const SECTIONS = [
   { id: 'basics', title: 'BASICS' },
   { id: 'goal', title: 'GOAL' },
   { id: 'counting', title: 'COUNTING' },
+  { id: 'money', title: 'MONEY' },
 ];
 
 /** @type {Field[]} */
@@ -82,6 +88,46 @@ export const FIELDS = [
       return true;
     },
   },
+  {
+    id: 'moneyEnabled', section: 'money', kind: 'toggle', label: 'TRACK EARNINGS',
+    hint: 'Each +1 records what it earned.',
+    get: (t) => t.money.enabled,
+    set: (t, v) => {
+      if (t.money.enabled === v) return false;
+      t.money.enabled = v;
+      return true;
+    },
+  },
+  {
+    id: 'currency', section: 'money', kind: 'choice', label: 'CURRENCY', visible: moneyOn,
+    choices: CURRENCIES.map((c) => ({ value: c.code, label: `${c.symbol} ${c.code}` })),
+    get: (t) => t.money.currency,
+    set: (t, v) => {
+      if (t.money.currency === v) return false;
+      t.money.currency = v;
+      return true;
+    },
+  },
+  {
+    id: 'rate', section: 'money', kind: 'money', label: 'PER +1', visible: moneyOn, max: MAX_CENTS,
+    hint: 'Used for every +1. Pay varies? Turn on ASK EACH TIME.',
+    get: (t) => t.money.rateCents,
+    set: (t, v) => {
+      if (t.money.rateCents === v) return false;
+      t.money.rateCents = v;
+      return true;
+    },
+  },
+  {
+    id: 'askEachTime', section: 'money', kind: 'toggle', label: 'ASK EACH TIME', visible: moneyOn,
+    hint: '+1 asks for the amount, filled in with the last one.',
+    get: (t) => t.money.askEachTime,
+    set: (t, v) => {
+      if (t.money.askEachTime === v) return false;
+      t.money.askEachTime = v;
+      return true;
+    },
+  },
 ];
 
 /** @param {string} id */
@@ -103,6 +149,14 @@ export function cleanValue(f, raw) {
       return typeof raw === 'string' && (f.options || []).includes(raw) ? raw : undefined;
     case 'toggle':
       return typeof raw === 'boolean' ? raw : undefined;
+    case 'choice':
+      return typeof raw === 'string' && (f.choices || []).some((c) => c.value === raw) ? raw : undefined;
+    case 'money': {
+      // integer cents, or text the user typed ("1.75", "1,75", "£2")
+      const cents = typeof raw === 'number' ? (Number.isFinite(raw) && raw >= 0 ? Math.round(raw) : undefined)
+        : typeof raw === 'string' ? parseMoney(raw) : undefined;
+      return cents === undefined ? undefined : Math.min(cents, f.max ?? MAX_CENTS);
+    }
     case 'number': {
       if (raw === null) return f.nullable ? null : undefined;
       const n = typeof raw === 'number' ? raw : Number(String(raw).trim());

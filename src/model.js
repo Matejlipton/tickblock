@@ -183,8 +183,11 @@ function ensureDay(t, key) {
  * Log one entry (the tracker's step) on a day. Today's day follows the current
  * goal; a past day keeps the goal it was created with, so later goal changes
  * never rewrite history. `manual` marks entries added by editing a past day.
+ * With money on, the entry also records what it earned: `opts.cents` (an amount
+ * typed for this +1) or else the tracker's rate. Each entry keeps its own amount,
+ * so changing the rate later never rewrites past earnings.
  * @param {Tracker} t @param {string} key @param {string} today @param {string} nowIso
- * @param {{ manual?: boolean }} [opts]
+ * @param {{ manual?: boolean, cents?: number }} [opts]
  * @returns {Entry}
  */
 export function addEntry(t, key, today, nowIso, opts = {}) {
@@ -192,9 +195,39 @@ export function addEntry(t, key, today, nowIso, opts = {}) {
   if (key === today) day.goal = t.goal;
   /** @type {Entry} */
   const entry = { at: nowIso, v: t.step };
+  if (t.money.enabled) entry.cents = Math.max(0, Math.round(opts.cents ?? t.money.rateCents));
   if (opts.manual) entry.manual = true;
   day.events.push(entry);
   return entry;
+}
+
+/* ---------- money (amounts in integer cents) ---------- */
+
+/** @param {Day | undefined} day */
+const centsOfDay = (day) => (day ? day.events.reduce((sum, e) => sum + (e.cents || 0), 0) : 0);
+
+/** Earned on one day. @param {Tracker} t @param {string} key */
+export const earnedOn = (t, key) => centsOfDay(t.days[key]);
+
+/** Earned in the Monday–Sunday week containing `today`. @param {Tracker} t @param {string} today */
+export function earnedWeek(t, today) {
+  const mon = mondayOf(parseDayKey(today));
+  let sum = 0;
+  for (let i = 0; i < 7; i++) sum += earnedOn(t, dayKey(addDays(mon, i)));
+  return sum;
+}
+
+/** Earned all-time. @param {Tracker} t */
+export const earnedTotal = (t) => Object.values(t.days).reduce((sum, d) => sum + centsOfDay(d), 0);
+
+/** The most recent amount recorded (to prefill "ask each time"), else the rate. @param {Tracker} t */
+export function lastAmount(t) {
+  const keys = Object.keys(t.days).sort();
+  for (let i = keys.length - 1; i >= 0; i--) {
+    const events = t.days[keys[i]].events;
+    for (let j = events.length - 1; j >= 0; j--) if (events[j].cents !== undefined) return /** @type {number} */ (events[j].cents);
+  }
+  return t.money.rateCents;
 }
 
 /** Undo: remove a day's last entry (and the day once empty). Returns it, or null if there was none. @param {Tracker} t @param {string} key */

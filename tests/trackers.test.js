@@ -132,6 +132,17 @@ describe('normalizing loaded data', () => {
     assert.deepEqual(normalizeState(JSON.parse(JSON.stringify(s)), NOW), s);
   });
 
+  it('cleans money settings and amounts', () => {
+    const raw = {
+      version: 2,
+      trackers: [{ id: 'p', name: 'Paid', money: { enabled: true, rateCents: -50, currency: 'PLN', askEachTime: 'yes' },
+        days: { '2026-11-22': { goal: 10, events: [{ v: 1, cents: 150 }, { v: 1, cents: -3 }, { v: 1, cents: 1.5 }] } } }],
+    };
+    const t = normalizeState(raw, NOW).trackers[0];
+    assert.deepEqual(t.money, { enabled: true, rateCents: 0, currency: 'USD', askEachTime: false });
+    assert.deepEqual(t.days['2026-11-22'].events.map((e) => e.cents), [150, undefined, undefined]);
+  });
+
   it('repairs hand-edited files', () => {
     const raw = {
       version: 2,

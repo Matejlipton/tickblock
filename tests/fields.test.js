@@ -20,6 +20,8 @@ describe('field list is well-formed', () => {
       assert.ok(f.label && f.label === f.label.toUpperCase(), `${f.id}: label should be uppercase`);
       if (f.kind === 'number') assert.ok(f.min !== undefined && f.max !== undefined && f.stepBy, `${f.id}: number needs min/max/stepBy`);
       if (f.kind === 'color') assert.ok(f.options?.length, `${f.id}: colour needs options`);
+      if (f.kind === 'choice') assert.ok(f.choices?.length, `${f.id}: choice needs choices`);
+      if (f.kind === 'money') assert.ok(f.max !== undefined, `${f.id}: money needs max`);
     }
   });
 
@@ -45,6 +47,18 @@ describe('cleaning raw input', () => {
     assert.equal(cleanValue(goal, null), null);
     assert.equal(cleanValue(goal, 'abc'), undefined);
     assert.equal(cleanValue(step, null), undefined);
+  });
+
+  it('reads money as typed text or cents, and only listed currencies', () => {
+    const rate = fieldById('rate');
+    assert.equal(cleanValue(rate, '1,75'), 175);
+    assert.equal(cleanValue(rate, '£2'), 200);
+    assert.equal(cleanValue(rate, 150), 150);
+    assert.equal(cleanValue(rate, -5), undefined);
+    assert.equal(cleanValue(rate, 'abc'), undefined);
+    assert.equal(cleanValue(rate, '999999'), rate.max);
+    assert.equal(cleanValue(fieldById('currency'), 'GBP'), 'GBP');
+    assert.equal(cleanValue(fieldById('currency'), 'PLN'), undefined);
   });
 
   it('accepts only listed colours and real booleans', () => {
@@ -92,6 +106,17 @@ describe('applying edits', () => {
     assert.equal(t.step, 250);
     applyField(t, 'step', 0, ctx);
     assert.equal(t.step, 1);
+  });
+
+  it('shows money details only while earnings are on', () => {
+    const t = mkTracker();
+    assert.deepEqual(fieldsIn('money', t).map((f) => f.id), ['moneyEnabled']);
+    assert.equal(applyField(t, 'moneyEnabled', true, ctx), true);
+    assert.deepEqual(fieldsIn('money', t).map((f) => f.id), ['moneyEnabled', 'currency', 'rate', 'askEachTime']);
+    applyField(t, 'currency', 'GBP', ctx);
+    applyField(t, 'rate', '1.75', ctx);
+    applyField(t, 'askEachTime', true, ctx);
+    assert.deepEqual(t.money, { enabled: true, rateCents: 175, currency: 'GBP', askEachTime: true });
   });
 
   it('rejects unknown fields loudly and bad values quietly', () => {
