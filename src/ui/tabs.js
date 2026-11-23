@@ -1,5 +1,7 @@
-// Tab strip: one tab per visible tracker, each a tiny progress meter
-// (bottom line = today's %, ✔ when the goal is hit), plus a "+" tab.
+// Tab strip: one fixed-width tab per visible tracker, each a tiny progress meter
+// (bottom line = today's %, striped once the goal is hit), plus a "+" tab.
+// Hovering (or keyboard focus) widens a tab in place to its full name and
+// today's count, pushing the tabs after it aside — all in CSS (style.css).
 // Read-only: clicks are wired in main.js; renaming calls back with the new name.
 import { activeTracker, tabProgress } from '../model.js';
 import { store } from '../store.js';
@@ -24,6 +26,10 @@ function makeTab(id) {
   b.setAttribute('role', 'tab');
   b.dataset.id = id;
   b.innerHTML = '<span class="sq"></span><span class="tab-name"></span><span class="tab-val"></span><i class="tab-line"></i>';
+  // Once a hovered tab has finished widening, make sure it isn't cut off at the strip's edge.
+  b.addEventListener('transitionend', (e) => {
+    if (e.propertyName === 'width' && b.matches(':hover, :focus-visible')) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  });
   return b;
 }
 
@@ -45,7 +51,9 @@ export function renderTabs() {
     b.classList.toggle('active', t.id === active.id);
     b.classList.toggle('done', done);
     b.setAttribute('aria-selected', String(t.id === active.id));
-    b.title = `${t.name}${i < 9 ? ` · Ctrl+${i + 1}` : ''} · double-click to rename`;
+    // The lens shows name + count on hover; screen readers get them here.
+    b.setAttribute('aria-label', `${t.name}, ${goal === null ? count : `${count} of ${goal}`}${done ? ', goal hit' : ''}`);
+    b.title = i < 9 ? `Ctrl+${i + 1} · double-click to rename` : 'Double-click to rename';
     const name = /** @type {HTMLElement} */ (b.querySelector('.tab-name'));
     if (!name.querySelector('input')) name.textContent = t.name;
     /** @type {HTMLElement} */ (b.querySelector('.tab-val')).textContent = goal === null ? String(count) : `${count}/${goal}`;
@@ -77,6 +85,7 @@ export function beginRename(id, commit) {
   const name = /** @type {HTMLElement | null} */ (b?.querySelector('.tab-name'));
   if (!b || !name || name.querySelector('input')) return;
   const old = name.textContent || '';
+  b.classList.add('renaming'); // a fixed-width tab can't fit the input; widen it while editing
   const input = document.createElement('input');
   input.className = 'tab-input';
   input.value = old;
@@ -92,6 +101,7 @@ export function beginRename(id, commit) {
     done = true;
     const value = input.value;
     name.textContent = old;
+    b.classList.remove('renaming');
     if (save) commit(value);
   };
   input.addEventListener('keydown', (e) => {

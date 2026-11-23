@@ -25,6 +25,7 @@
   --sans: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
   --pop: cubic-bezier(.34, 1.56, .64, 1);
+  --tab-w: 96px; /* every tab is this wide at rest; hovering widens it to fit */
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -77,41 +78,52 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
   mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
 }
 .tabs::-webkit-scrollbar { display: none; }
+/* Tabs are all the same width at rest (name cut off, no count). Hovering or
+   keyboard focus widens the tab in place to its full name + count, pushing the
+   tabs after it aside. It grows from its left edge, so the tab never slides out
+   from under the pointer. `interpolate-size` lets `width` animate to max-content. */
+.tabs { interpolate-size: allow-keywords; }
 .tab {
   --c: var(--accent);
-  position: relative; flex: none; height: 32px; padding: 0 10px;
+  position: relative; flex: none; width: var(--tab-w); min-width: var(--tab-w); height: 32px; padding: 0 9px;
   display: flex; align-items: center; gap: 7px;
+  overflow: clip; overflow-clip-margin: 1px; /* clip text while it grows, but keep the line + flash on the border */
   background: var(--panel); border: 1px solid var(--line);
   font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
-  transition: background .2s, color .2s, border-color .2s, transform .12s var(--pop);
+  transition: width .32s var(--pop), background .2s, color .2s, border-color .2s, transform .12s var(--pop);
 }
+.tab:hover, .tab:focus-visible, .tab.renaming { width: max-content; }
 .tab:hover { border-color: var(--line-2); background: var(--panel-2); }
 .tab:active { transform: scale(.95); }
-.tab .sq { width: 8px; height: 8px; background: var(--c); }
-.tab-val { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tab .sq { width: 8px; height: 8px; background: var(--c); flex: none; }
+.tab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tab:hover .tab-name, .tab:focus-visible .tab-name { overflow: visible; }
+/* The count only shows while a tab is open, sliding in after the name. */
+.tab-val { display: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tab:hover .tab-val, .tab:focus-visible .tab-val { display: inline; animation: tabVal .3s var(--pop) .05s backwards; }
+@keyframes tabVal { from { opacity: 0; transform: translateX(-6px); } }
+.tab.active .tab-val { color: #000; opacity: .65; }
+.tab.renaming .tab-val { display: none; }
 .tab-line {
   position: absolute; left: -1px; bottom: -1px; height: 2px; width: 0;
   background: var(--c); transition: width .45s var(--pop);
 }
 .tab.active { background: var(--c); border-color: var(--c); color: #000; box-shadow: 0 0 22px -8px var(--c); }
 .tab.active .sq { background: #000; }
-.tab.active .tab-val { color: #000; opacity: .65; }
 .tab.active .tab-line { display: none; }
 
 /* Finished (goal hit) tabs step back so unfinished ones stand out: text dims,
-   the colour square stays, and the resting look below replaces the progress line. */
+   the colour square stays, and diagonal stripes replace the progress line. */
 .tab.done:not(.active) .tab-name,
 .tab.done:not(.active) .tab-val { opacity: .5; }
-.tab.done:not(.active) .tab-line { display: none; }
 .tab.done:not(.active):hover .tab-name,
-.tab.done:not(.active):hover .tab-val { opacity: .85; }
-/* -- done look: STRIPED (diagonal stripes in the tracker colour) -- */
+.tab.done:not(.active):hover .tab-val { opacity: .9; }
+.tab.done:not(.active) .tab-line { display: none; }
 .tab.done:not(.active) {
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 26%, transparent) 0 6px, transparent 6px 12px), var(--panel);
   border-color: color-mix(in srgb, var(--c) 45%, transparent);
 }
 .tab.active.done { background: repeating-linear-gradient(135deg, rgba(0, 0, 0, .16) 0 6px, transparent 6px 12px), var(--c); }
-/* -- end done look -- */
 
 /* The moment a goal is hit: white flash over the tab + a pop. */
 .tab::after { content: ''; position: absolute; inset: -1px; background: #fff; opacity: 0; pointer-events: none; }
