@@ -6,6 +6,7 @@ import { celebrateOnce, loadState, onStoreError, store } from './store.js';
 import { $, el } from './ui/dom.js';
 import { closePopover, openPopover } from './ui/popover.js';
 import { render } from './ui/render.js';
+import { closeMenu, isMenuOpen } from './ui/menu.js';
 import { tabAddButton, tabStrip } from './ui/tabs.js';
 
 setSoundSource(() => store.state.settings.sound);
@@ -73,7 +74,8 @@ document.addEventListener('click', (e) => {
 /* ---------- keyboard ---------- */
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (act.isAmountOpen()) act.closeAmount();
+    if (isMenuOpen()) closeMenu();
+    else if (act.isAmountOpen()) act.closeAmount();
     else if (act.isEditorOpen()) act.closeEditor();
     else closePopover();
     return;

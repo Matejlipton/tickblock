@@ -76,19 +76,24 @@
   </main>
 
   <footer>
+    <button class="menu-btn" id="menuBtn" title="Menu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false" aria-controls="menu">
+      <i></i><i></i><i></i>
+    </button>
     <div class="goal-edit">
       <span>GOAL</span>
       <button id="goalMinus" aria-label="Lower daily goal">−</button>
       <span id="goalVal">10</span>
       <button id="goalPlus" aria-label="Raise daily goal">+</button>
     </div>
-    <div class="tools">
-      <button id="soundBtn" title="Sound on/off"><span class="sq amber"></span><span id="soundLbl">SOUND</span></button>
-      <button id="exportBtn" title="Save a copy as JSON or CSV"><span class="sq magenta"></span>EXPORT</button>
-      <button id="importBtn" title="Merge a JSON or CSV file into your history"><span class="sq cyan"></span>IMPORT</button>
-      <button id="folderBtn" title="Open the data folder"><span class="sq white"></span>DATA</button>
-    </div>
   </footer>
+
+  <!-- Footer menu (ui/menu.js): unfolds upward from the ≡ button. -->
+  <div class="menu" id="menu" role="menu" aria-label="Menu">
+    <button id="soundBtn" role="menuitem" style="--i: 3" title="Sound on/off"><span class="sq amber"></span><span id="soundLbl">SOUND</span></button>
+    <button id="exportBtn" role="menuitem" style="--i: 2" title="Save a copy as JSON or CSV"><span class="sq magenta"></span>EXPORT</button>
+    <button id="importBtn" role="menuitem" style="--i: 1" title="Merge a JSON or CSV file into your history"><span class="sq cyan"></span>IMPORT</button>
+    <button id="folderBtn" role="menuitem" style="--i: 0" title="Open the data folder"><span class="sq white"></span>DATA</button>
+  </div>
 
   <div class="popover" id="popover" role="dialog" aria-label="Edit day">
     <div class="pop-date" id="popDate"></div>

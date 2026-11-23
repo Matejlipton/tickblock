@@ -284,10 +284,42 @@ footer {
 .goal-edit button:hover { background: var(--panel-2); border-color: var(--accent); }
 .goal-edit button:active { transform: scale(.9); }
 #goalVal { min-width: 22px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
-.tools { display: flex; gap: 4px; }
-.tools button { display: flex; align-items: center; gap: 6px; padding: 5px 7px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 10px; letter-spacing: .08em; transition: border-color .12s, background .12s; }
-.tools button .sq { width: 7px; height: 7px; }
-.tools button:hover { border-color: var(--line-2); background: var(--panel-2); }
+/* ≡ menu button (bottom-left); its three lines morph into ✕ while open. */
+.menu-btn {
+  position: relative; width: 30px; height: 26px; border: 1px solid var(--line-2); background: var(--panel);
+  transition: border-color .15s, background .15s, transform .12s var(--pop);
+}
+.menu-btn:hover, .menu-btn.open { border-color: var(--accent); background: var(--panel-2); }
+.menu-btn:active { transform: scale(.9); }
+.menu-btn i {
+  position: absolute; left: 8px; width: 12px; height: 1.5px; background: var(--text);
+  transition: transform .3s var(--pop-soft), opacity .15s, top .3s var(--pop-soft);
+}
+.menu-btn i:nth-child(1) { top: 7px; }
+.menu-btn i:nth-child(2) { top: 11.5px; }
+.menu-btn i:nth-child(3) { top: 16px; }
+.menu-btn.open i:nth-child(1) { top: 11.5px; transform: rotate(45deg); }
+.menu-btn.open i:nth-child(2) { opacity: 0; transform: scaleX(0); }
+.menu-btn.open i:nth-child(3) { top: 11.5px; transform: rotate(-45deg); }
+
+/* The menu (ui/menu.js): a column above the ≡ button; items spring out
+   bottom-up, nearest first (--i = distance from the button). */
+.menu {
+  position: fixed; z-index: 66; display: none; flex-direction: column; gap: 4px; min-width: 132px;
+  font-family: var(--mono);
+}
+.menu.open { display: flex; }
+.menu button {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; text-align: left;
+  border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text);
+  font-size: 11px; letter-spacing: .08em; box-shadow: 0 8px 20px -10px #000;
+  transition: border-color .12s, background .12s, transform .12s var(--pop);
+}
+.menu.open button { animation: menuItem .3s var(--pop-soft) backwards; animation-delay: calc(var(--i) * 45ms); }
+@keyframes menuItem { from { opacity: 0; transform: translateY(10px) scale(.92); } }
+.menu button .sq { width: 8px; height: 8px; }
+.menu button:hover { border-color: var(--accent); background: var(--panel); }
+.menu button:active { transform: scale(.96); }
 #soundBtn.off .sq { background: var(--dim); }
 #soundBtn.off { color: var(--dim); }
 

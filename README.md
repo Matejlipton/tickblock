@@ -10,6 +10,7 @@ A tiny Windows app that counts the tasks you finish each day (studies, tickets, 
 - **Streak** of days you hit your goal, **best day**, **this week**, **all-time total**
 - **18-week heatmap** of your history: each day is a 3×3 grid of mini-squares that fills in a checkerboard pattern as you get closer to that day's goal, turns solid when the goal is hit (amber at 150%+) — click any day to fix its count
 - Celebrations: goal confetti, personal-best and all-time milestone toasts, rising chiptune pops (mute with **SOUND**)
+- **≡ menu** in the bottom-left corner holds **SOUND**, **EXPORT**, **IMPORT** and **DATA**; the daily goal −/+ stays in the footer
 - **Pin** (title bar) keeps the window on top while you work in the browser
 
 Built with [Tauri 2](https://tauri.app): a ~3 MB `.exe` that uses the WebView2 runtime already on Windows 11 instead of bundling a browser.
@@ -35,7 +36,7 @@ Everything lives in **`Documents\Tickblock Data\`**:
 | `backups\pre-import-*.json` | Snapshot taken right before every import. |
 | `backups\pre-v2-*.json` | A history file in an older format, saved before the app started a fresh one. |
 
-The **DATA** button opens this folder.
+**DATA** in the ≡ menu opens this folder.
 
 **Back up / move to a new PC:** copy `history.json` (or use **EXPORT**). On the new PC, use **IMPORT** — it *merges*: trackers are matched (by id, then by name), new days are added, and for days in both files the higher total wins, so an import never lowers a number.
 
