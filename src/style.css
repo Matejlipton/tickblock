@@ -184,7 +184,11 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 .today-body.swap-r { animation: swapR .32s var(--pop); }
 @keyframes swapL { from { opacity: 0; transform: translateX(-18px); } }
 @keyframes swapR { from { opacity: 0; transform: translateX(18px); } }
-.count-row { display: flex; align-items: flex-end; gap: 14px; }
+/* Every tracker's row is as tall as the focus hourglass (91 px + 2 px), so the card
+   is the same height on every tab and switching never moves the stats/heatmap.
+   The number + goal/unit stay bottom-aligned with each other, centred in the row. */
+.count-row { display: flex; align-items: center; gap: 14px; min-height: 93px; }
+.count-group { display: flex; align-items: flex-end; gap: 14px; min-width: 0; }
 .count {
   font-size: 84px; font-weight: 500; line-height: .82; letter-spacing: -.04em;
   font-variant-numeric: tabular-nums; transform-origin: 20% 80%;
@@ -198,16 +202,14 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 }
 @keyframes drop { 0% { transform: translateY(0); } 40% { transform: translateY(6px); opacity: .6; } 100% { transform: translateY(0); } }
 
-.count-meta { display: flex; flex-direction: column; gap: 6px; padding-bottom: 2px; }
+.count-meta { display: flex; flex-direction: column; gap: 6px; padding-bottom: 2px; min-width: 0; }
 .chip {
   align-self: flex-start; font-family: var(--mono); font-size: 13px; padding: 1px 6px;
   color: var(--accent); border: 1px solid var(--accent);
 }
 .today.done .chip { background: var(--accent); color: #000; }
-.unit { font-family: var(--mono); font-size: 12px; letter-spacing: .1em; color: var(--text); }
+.unit { font-family: var(--mono); font-size: 12px; letter-spacing: .1em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.message { font-size: 15px; color: var(--muted); line-height: 1.4; min-height: 21px; }
-.message b { color: var(--text); font-weight: 600; }
 
 /* progress blocks */
 .blocks { display: grid; gap: 4px; }
@@ -452,7 +454,10 @@ footer {
 .amount-add:active { transform: scale(.94); }
 
 /* ---------- focus timer: pixel hourglass + time (ui/focus.js) ---------- */
-.focus { margin-left: auto; flex: none; display: flex; align-items: center; gap: 12px; height: 65px; }
+/* --hg = the glass size: 13 pixels of 7 px. As tall as the space between the card band
+   and the blocks allows with equal room above and below (14 px: body padding above;
+   the 2 px left in the 93 px row + 12 px gap below). */
+.focus { --hg: 91px; margin-left: auto; align-self: flex-start; flex: none; display: flex; align-items: center; gap: 12px; height: var(--hg); }
 .focus svg { stroke: none; } /* pixels are filled squares; the global svg rule strokes line icons */
 
 /* The time sits left of the glass in a fixed-width column, so nothing moves
@@ -483,8 +488,8 @@ footer {
 
 /* The glass: solid square pixels like the blocks and heatmap. White frame,
    dark empty chambers (the colour of an empty block), sand in the tracker's colour. */
-.hg-wrap { position: relative; width: 65px; height: 65px; flex: none; }
-.hg { width: 65px; height: 65px; display: block; overflow: visible; transition: opacity .2s; }
+.hg-wrap { position: relative; width: var(--hg); height: var(--hg); flex: none; }
+.hg { width: var(--hg); height: var(--hg); display: block; overflow: visible; transition: opacity .2s; }
 .hg .fr { fill: var(--glass, var(--text)); }
 .hg .em { fill: #1a1a1a; }
 .hg-sand { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 65%, transparent)); transition: opacity .2s; }
@@ -525,7 +530,7 @@ footer {
 .hg-btn .icon .on { fill: var(--accent); }
 .hg-btn.stop .icon { width: 10px; height: 10px; }
 .hg-btn.stop .icon .on { fill: var(--text); }
-.focus.idle .hg-btn:first-child, .focus.busy .hg-btn:first-child { width: 65px; height: 65px; border-color: transparent; background: transparent; }
+.focus.idle .hg-btn:first-child, .focus.busy .hg-btn:first-child { width: var(--hg); height: var(--hg); border-color: transparent; background: transparent; }
 .focus.idle .hg-btn .icon, .focus.busy .hg-btn .icon { width: 22px; height: 22px; filter: drop-shadow(0 0 5px var(--accent)); }
 
 /* ---------- end session popover (ui/endsession.js) ---------- */

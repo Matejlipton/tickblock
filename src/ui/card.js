@@ -1,5 +1,4 @@
-// The "today" card: date band, big number, message, progress blocks, undo state.
-import { messageFor } from '../copy.js';
+// The "today" card: date band, big number, focus hourglass, progress blocks, undo state.
 import { activeTracker, dayLabel, parseDayKey, progress } from '../model.js';
 import { store } from '../store.js';
 import { el, retrigger } from './dom.js';
@@ -24,7 +23,6 @@ export function renderCard(opts) {
   el.chip.textContent = goal === null ? 'NO GOAL' : `/ ${goal}`;
   el.unitLabel.textContent = t.unit.toUpperCase();
   el.addLabel.textContent = `+${t.step} ${t.unit}`.toUpperCase();
-  el.message.innerHTML = messageFor(t, today);
   el.undo.disabled = count === 0;
   el.hint.textContent = t.focus.enabled
     ? 'SPACE = ADD · F = FOCUS · CTRL+E = EDIT'

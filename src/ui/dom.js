@@ -5,7 +5,7 @@ export const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id)
 
 export const el = {
   card: $('todayCard'), date: $('dateLabel'), bandRight: $('bandRight'),
-  count: $('count'), chip: $('goalChip'), unitLabel: $('unitLabel'), message: $('message'), blocks: $('blocks'),
+  count: $('count'), chip: $('goalChip'), unitLabel: $('unitLabel'), blocks: $('blocks'),
   add: $('addBtn'), addLabel: $('addLabel'), undo: /** @type {HTMLButtonElement} */ ($('undoBtn')), edit: $('editBtn'),
   streak: $('streak'), streakStat: $('streakStat'), streakSub: $('streakSub'),
   best: $('best'), week: $('week'), total: $('total'),
