@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import {
   activeTracker, addDays, addEntry, averageLastDays, bestExcept, countOf, dayKey, dayLabel, earnedOn, earnedTotal, earnedWeek,
   entriesOf, lastAmount,
-  goalMet, goalOf, heatLevel, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
+  checkerOrder, dayFill, goalMet, goalOf, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
   progress, removeLastEntry, setGoal, streakInfo, tabProgress, total, weekTotal,
 } from '../src/model.js';
 import { createTracker, newState } from '../src/trackers.js';
@@ -86,9 +86,22 @@ describe('reading a tracker', () => {
     assert.deepEqual(tabProgress(mkTracker({ [T]: 2 }, { goal: null }), T), { count: 2, goal: null, done: false, pct: null });
   });
 
-  it('shades the heatmap; no goal means any entry is full colour', () => {
-    assert.deepEqual([0, 4, 5, 9, 10, 14, 15].map((n) => heatLevel(n, 10)), [0, 1, 2, 2, 3, 3, 4]);
-    assert.deepEqual([0, 1, 50].map((n) => heatLevel(n, null)), [0, 3, 3]);
+  it('fills a heatmap day as a checkerboard: corners + centre diagonally, then the edges', () => {
+    assert.deepEqual(checkerOrder(3), [[0, 0], [0, 2], [1, 1], [2, 0], [2, 2], [0, 1], [1, 0], [1, 2], [2, 1]]);
+    const four = checkerOrder(4);
+    assert.equal(four.length, 16);
+    assert.ok(four.slice(0, 8).every(([r, c]) => (r + c) % 2 === 0), 'first half is one chessboard colour');
+  });
+
+  it('maps a day to lit mini-squares: one entry shows, only the goal is solid, 150% is super', () => {
+    const lit = (n, goal) => dayFill(n, goal).lit;
+    assert.deepEqual([0, 1, 4, 5, 9, 10, 14].map((n) => lit(n, 10)), [0, 1, 4, 5, 8, 9, 9]);
+    assert.deepEqual(dayFill(1, 100), { lit: 1, solid: false, super: false }); // tiny progress still visible
+    assert.deepEqual(dayFill(99, 100), { lit: 8, solid: false, super: false }); // not solid until the goal
+    assert.deepEqual(dayFill(10, 10), { lit: 9, solid: true, super: false });
+    assert.deepEqual(dayFill(15, 10), { lit: 9, solid: true, super: true });
+    assert.deepEqual(dayFill(1, null), { lit: 9, solid: true, super: false }); // no goal: any entry is full
+    assert.deepEqual(dayFill(0, null), { lit: 0, solid: false, super: false });
   });
 
   it('starts the heatmap on a Monday', () => {

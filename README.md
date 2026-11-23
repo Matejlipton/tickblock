@@ -8,7 +8,7 @@ A tiny Windows app that counts the tasks you finish each day (studies, tickets, 
 - **+1 button** (or `Space` / `Enter`) for each finished task, **Undo** (or `Backspace`) for mistakes
 - **Daily goal** with a block progress bar; the card lights up green when you hit it
 - **Streak** of days you hit your goal, **best day**, **this week**, **all-time total**
-- **18-week heatmap** of your history — click any day to fix its count
+- **18-week heatmap** of your history: each day is a 3×3 grid of mini-squares that fills in a checkerboard pattern as you get closer to that day's goal, turns solid when the goal is hit (amber at 150%+) — click any day to fix its count
 - Celebrations: goal confetti, personal-best and all-time milestone toasts, rising chiptune pops (mute with **SOUND**)
 - **Pin** (title bar) keeps the window on top while you work in the browser
 

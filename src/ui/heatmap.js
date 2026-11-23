@@ -1,9 +1,55 @@
 // 18-week history grid (columns = weeks Mon–Sun) plus the 7-day average.
-import { activeTracker, addDays, averageLastDays, countOf, dayKey, dayLabel, goalOf, heatLevel, heatmapStart } from '../model.js';
+// Each day is a 3×3 mini-grid that fills in checkerboard order with that day's
+// progress (model.js checkerOrder / dayFill); a day that hit its goal is solid,
+// 150%+ is solid in the "super" colour.
+import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill, dayKey, dayLabel, goalOf, heatmapStart } from '../model.js';
 import { store } from '../store.js';
-import { el } from './dom.js';
+import { $, el, retrigger } from './dom.js';
 
 export const WEEKS = 18;
+const N = 3;
+const ORDER = checkerOrder(N);
+
+/** A day square whose children are its mini-squares in fill order (child i lights i-th). @param {string} [tag] */
+function makeCell(tag = 'i') {
+  const c = document.createElement(tag);
+  c.className = 'cell';
+  for (const [r, col] of ORDER) {
+    const b = document.createElement('b');
+    b.style.gridArea = `${r + 1} / ${col + 1}`;
+    c.appendChild(b);
+  }
+  return c;
+}
+
+/**
+ * Light the first `fill.lit` mini-squares and set solid / super. Skips the work
+ * when nothing changed. Returns the previous lit count (for the pop animation).
+ * @param {HTMLElement} c @param {{ lit: number, solid: boolean, super: boolean }} fill @param {string} extra space-separated classes
+ */
+function paint(c, fill, extra) {
+  const state = `${fill.lit}|${fill.solid}|${fill.super}|${extra}`;
+  const before = Number(c.dataset.lit || 0);
+  if (c.dataset.state === state) return before;
+  c.dataset.state = state;
+  c.dataset.lit = String(fill.lit);
+  c.className = `cell${fill.solid ? ' solid' : ''}${fill.super ? ' super' : ''}${extra ? ` ${extra}` : ''}`;
+  [...c.children].forEach((b, i) => b.classList.toggle('on', i < fill.lit));
+  return before;
+}
+
+// Legend: LESS · 2/9 · 5/9 · 8/9 · goal · 150%+ · MORE
+const legend = $('legendCells');
+for (const f of [
+  { lit: 2, solid: false, super: false },
+  { lit: 5, solid: false, super: false },
+  { lit: 8, solid: false, super: false },
+  { lit: 9, solid: true, super: false },
+  { lit: 9, solid: true, super: true },
+]) paint(legend.appendChild(makeCell()), f, '');
+
+/** Which tracker/day "today's square" showed last render, to animate only real progress. */
+let lastToday = { id: '', key: '', lit: 0, solid: false };
 
 export function renderHeatmap() {
   const { today } = store;
@@ -12,19 +58,25 @@ export function renderHeatmap() {
 
   el.heat.style.gridTemplateColumns = `repeat(${WEEKS}, 1fr)`;
   if (el.heat.children.length !== WEEKS * 7) {
-    el.heat.replaceChildren(...Array.from({ length: WEEKS * 7 }, () => {
-      const c = document.createElement('i');
-      c.className = 'cell';
-      return c;
-    }));
+    el.heat.replaceChildren(...Array.from({ length: WEEKS * 7 }, () => makeCell()));
   }
-  [...el.heat.children].forEach((c, i) => {
+  [...el.heat.children].forEach((child, i) => {
+    const c = /** @type {HTMLElement} */ (child);
     const d = addDays(start, i);
     const k = dayKey(d);
     const n = countOf(t, k);
-    c.className = `cell l${heatLevel(n, goalOf(t, k))}${k === today ? ' today' : ''}${k > today ? ' future' : ''}`;
-    /** @type {HTMLElement} */ (c).dataset.key = k;
-    /** @type {HTMLElement} */ (c).title = `${dayLabel(d)} — ${n} ${t.unit}`;
+    const fill = dayFill(n, goalOf(t, k), N * N);
+    const before = paint(c, fill, `${k === today ? 'today' : ''}${k > today ? ' future' : ''}`.trim());
+    c.dataset.key = k;
+    c.title = `${dayLabel(d)} — ${n} ${t.unit}`;
+
+    if (k === today) {
+      // Juice: a +1 pops today's newly lit mini-squares; reaching the goal flashes the square.
+      const same = lastToday.id === t.id && lastToday.key === k;
+      if (same && fill.solid && !lastToday.solid) retrigger(c, 'flash');
+      else if (same && fill.lit > before) for (let j = before; j < fill.lit; j++) retrigger(c.children[j], 'pop');
+      lastToday = { id: t.id, key: k, lit: fill.lit, solid: fill.solid };
+    }
   });
 
   el.avg.textContent = `7-DAY AVG ${averageLastDays(t, today, 7).toFixed(1)}`;

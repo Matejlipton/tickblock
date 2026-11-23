@@ -154,12 +154,33 @@ export function tabProgress(t, today) {
   return { count, goal, done, pct: pct === null ? null : Math.min(100, pct) };
 }
 
-/** Heatmap shade 0–4: none, under half, under goal, goal, 150%+. With no goal: any entry = 3. @param {number} count @param {number | null} goal */
-export function heatLevel(count, goal) {
-  if (count === 0) return 0;
-  if (goal === null) return 3;
+/**
+ * Order in which a heatmap day's n×n mini-grid fills, as [row, col]: first the
+ * "dark" squares of a chessboard (row + col even) swept diagonally from the
+ * top-left, then the opposite squares the same way, until it's full.
+ * For 3×3: corners + centre first (an X), then the four edges.
+ * @param {number} n
+ * @returns {[number, number][]}
+ */
+export function checkerOrder(n) {
+  /** @type {[number, number][]} */
+  const cells = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) cells.push([r, c]);
+  return cells.sort((a, b) => ((a[0] + a[1]) % 2) - ((b[0] + b[1]) % 2) || (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]);
+}
+
+/**
+ * How full a heatmap day is: `lit` mini-squares out of `steps`. Below the goal
+ * it's 1…steps−1 (one entry always shows, only the goal makes it solid);
+ * at the goal it's `solid`; at 150%+ also `super`. With no goal, any entry is solid.
+ * @param {number} count @param {number | null} goal @param {number} [steps]
+ */
+export function dayFill(count, goal, steps = 9) {
+  if (count <= 0) return { lit: 0, solid: false, super: false };
+  if (goal === null) return { lit: steps, solid: true, super: false };
   const r = count / goal;
-  return r < 0.5 ? 1 : r < 1 ? 2 : r < 1.5 ? 3 : 4;
+  if (r >= 1) return { lit: steps, solid: true, super: r >= 1.5 };
+  return { lit: Math.min(steps - 1, Math.max(1, Math.ceil(steps * r))), solid: false, super: false };
 }
 
 /** First day (a Monday) of a heatmap showing `weeks` weeks ending with this week. @param {string} today @param {number} weeks */
