@@ -24,8 +24,17 @@ export function startTimer(trackerId, minutes, nowMs, nowIso) {
   return { trackerId, phase: 'work', startedAt: nowIso, durationSec, plannedSec: durationSec, endsAt: nowMs + durationSec * 1000, pausedRemainingSec: null };
 }
 
-/** @param {Timer} t */
+/** Not counting down: paused, or done and waiting for SAVE / DISCARD. @param {Timer} t */
 export const isPaused = (t) => t.endsAt === null;
+
+/** Time ran out and the session waits for SAVE +1 / DISCARD (stored as paused at 0). @param {Timer} t */
+export const isDone = (t) => t.endsAt === null && (t.pausedRemainingSec ?? 0) <= 0;
+
+/** Time's up: hold the session at 0 until the user decides. Nothing is logged here. @param {Timer} t */
+export function finishTimer(t) {
+  t.endsAt = null;
+  t.pausedRemainingSec = 0;
+}
 
 /** Seconds left (fractional), 0…durationSec (even if the PC clock jumps back). @param {Timer} t @param {number} nowMs */
 export function remainingSec(t, nowMs) {
@@ -90,9 +99,16 @@ export function formatClock(sec) {
   return `${Math.floor(s / 60)}`.padStart(2, '0') + ':' + `${s % 60}`.padStart(2, '0');
 }
 
-/** Focused time, short, for a stat tile: "0m", "25m", "1h 40m", "3h", "142h" (minutes rounded down). @param {number} sec */
+/**
+ * Focused time, short, for a stat tile: "0m", "45s", "25m", "1h 40m", "3h", "142h".
+ * Under a minute it shows seconds, so a short session is never hidden as "0m".
+ * @param {number} sec
+ */
 export function formatDuration(sec) {
-  const m = Math.floor(Math.max(0, sec) / 60);
+  const s = Math.floor(Math.max(0, sec));
+  if (s === 0) return '0m';
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
   const rest = m % 60;

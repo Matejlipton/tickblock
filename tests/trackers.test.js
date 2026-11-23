@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { goalOf } from '../src/model.js';
 import {
-  PRESETS, addTracker, applyPreset, createTracker, deleteTracker, endTimerIfFocusOff, newState, newTrackerId, nextColor, nextTrackerName,
+  PRESETS, addTracker, applyPreset, blocksFocusOff, createTracker, deleteTracker, newState, newTrackerId, nextColor, nextTrackerName,
   normalizeState, renameTracker, visibleTrackers,
 } from '../src/trackers.js';
 import { NOW, mkTracker } from './helpers.js';
@@ -209,44 +209,45 @@ describe('normalizing loaded data', () => {
 
 describe('turning the focus timer off', () => {
   const T = '2026-11-22';
-  const T0 = 1_000_000;
   const setup = () => {
     const s = newState(NOW);
     const t = s.trackers[0];
     applyPreset(t, 'focus', T);
-    s.timer = { trackerId: t.id, phase: 'work', startedAt: NOW, durationSec: 1500, plannedSec: 1500, endsAt: T0 + 900_000, pausedRemainingSec: null };
+    s.timer = { trackerId: t.id, phase: 'work', startedAt: NOW, durationSec: 1500, plannedSec: 1500, endsAt: 2_000_000, pausedRemainingSec: null };
     return { s, t };
   };
 
-  it('ends the session and keeps the time focused so far, without a +1', () => {
+  it('is refused while that tracker has a session (save or discard it first)', () => {
     const { s, t } = setup();
-    t.focus.enabled = false;
-    assert.equal(endTimerIfFocusOff(s, t, T, T0, NOW), 600);
-    assert.equal(s.timer, null);
-    assert.deepEqual(t.days[T].events, [{ at: NOW, v: 0, sec: 600 }]);
+    assert.equal(blocksFocusOff(s, t, { fieldId: 'focusEnabled', value: false }), true);
+    assert.equal(blocksFocusOff(s, t, { presetId: 'simple' }), true, 'a preset without focus too');
+    s.timer = { ...s.timer, endsAt: null, pausedRemainingSec: 0 }; // done, waiting
+    assert.equal(blocksFocusOff(s, t, { fieldId: 'focusEnabled', value: false }), true);
   });
 
-  it('a preset without focus does the same', () => {
+  it('allows everything else', () => {
     const { s, t } = setup();
-    applyPreset(t, 'simple', T);
-    assert.equal(endTimerIfFocusOff(s, t, T, T0, NOW), 600);
-    assert.equal(s.timer, null);
-  });
-
-  it('leaves everything alone while focus is still on, or the session is on another tracker', () => {
-    const { s, t } = setup();
-    assert.equal(endTimerIfFocusOff(s, t, T, T0, NOW), null);
-    assert.ok(s.timer);
+    assert.equal(blocksFocusOff(s, t, { fieldId: 'focusEnabled', value: true }), false);
+    assert.equal(blocksFocusOff(s, t, { fieldId: 'focusMinutes', value: 50 }), false);
+    assert.equal(blocksFocusOff(s, t, { presetId: 'focus' }), false);
     const other = addTracker(s, NOW);
-    assert.equal(endTimerIfFocusOff(s, other, T, T0, NOW), null);
-    assert.ok(s.timer);
+    assert.equal(blocksFocusOff(s, other, { fieldId: 'focusEnabled', value: false }), false, 'session is on another tracker');
+    s.timer = null;
+    assert.equal(blocksFocusOff(s, t, { fieldId: 'focusEnabled', value: false }), false, 'no session');
   });
+});
 
-  it('saves nothing for a session ended in its first second', () => {
-    const fresh = setup();
-    fresh.s.timer.endsAt = T0 + 1_500_000; // nothing elapsed yet
-    fresh.t.focus.enabled = false;
-    assert.equal(endTimerIfFocusOff(fresh.s, fresh.t, T, T0, NOW), 0);
-    assert.equal(T in fresh.t.days, false);
+describe('focus entries on load', () => {
+  it('keep the session flag and LOG TIME; older files get LOG TIME on', () => {
+    const s = newState(NOW);
+    const t = s.trackers[0];
+    t.focus.logTime = false;
+    t.days['2026-11-22'] = { goal: 10, events: [{ at: NOW, v: 1, session: true }, { at: NOW, v: 0, sec: 40 }] };
+    const back = normalizeState(JSON.parse(JSON.stringify(s)), NOW);
+    assert.deepEqual(back?.trackers[0].days['2026-11-22'].events, t.days['2026-11-22'].events);
+    assert.equal(back?.trackers[0].focus.logTime, false);
+    const older = JSON.parse(JSON.stringify(s));
+    delete older.trackers[0].focus.logTime;
+    assert.equal(normalizeState(older, NOW)?.trackers[0].focus.logTime, true);
   });
 });

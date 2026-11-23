@@ -1,12 +1,13 @@
 // The focus timer on the card: a pixel hourglass (solid square pixels, like the
 // blocks and heatmap) whose sand shows exactly how far the session is, with the
 // time beside it. Controls appear on hover: ▶ when idle, ❚❚ / ■ while running,
-// ▶ / ■ while paused, and ‹ › beside PAUSED to change the time left.
+// ▶ / ■ while paused (and ‹ › beside PAUSED to change the time left), and a tick
+// when time is up (DONE) to open the SAVE +1 / DISCARD popup again.
 // Read-only: it draws store.state; clicks are wired in main.js via `data-act`.
 import { activeTracker } from '../model.js';
 import { CENTER, COLS, GRID, NECK_ROW, ROWS, fallRows, sandCells } from '../sand.js';
 import { store } from '../store.js';
-import { formatClock, fraction, isPaused, remainingSec } from '../timer.js';
+import { formatClock, fraction, isDone, isPaused, remainingSec } from '../timer.js';
 import { $, retrigger } from './dom.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -27,6 +28,7 @@ const ICONS = {
   play: ['01000', '01100', '01110', '01100', '01000'],
   pause: ['11011', '11011', '11011', '11011', '11011'],
   stop: ['11111', '11111', '11111', '11111', '11111'],
+  check: ['00000', '00001', '00010', '10100', '01000'],
 };
 
 /** @param {string} tag @param {Record<string, string | number>} attrs */
@@ -67,7 +69,7 @@ const wrap = /** @type {HTMLElement} */ (root.querySelector('.hg-wrap'));
 const primary = /** @type {HTMLButtonElement} */ (root.querySelector('[data-act="primary"]'));
 const stopBtn = /** @type {HTMLButtonElement} */ (root.querySelector('[data-act="stop"]'));
 stopBtn.append(pixelIcon(ICONS.stop));
-const icons = { play: pixelIcon(ICONS.play), pause: pixelIcon(ICONS.pause) };
+const icons = { play: pixelIcon(ICONS.play), pause: pixelIcon(ICONS.pause), check: pixelIcon(ICONS.check) };
 
 // Two layers: the glass (white frame, dark empty chambers) and the sand on top,
 // which glows in the tracker's colour. Lit grains are shown, unlit ones hidden.
@@ -143,7 +145,7 @@ function drawSand(f) {
   prevBottom = bottom;
 }
 
-/** @param {'play' | 'pause'} which @param {string} text */
+/** @param {'play' | 'pause' | 'check'} which @param {string} text */
 function setPrimary(which, text) {
   if (lastIcon !== which) {
     lastIcon = which;
@@ -155,7 +157,7 @@ function setPrimary(which, text) {
 
 /**
  * What the hourglass shows for the active tracker right now.
- * @returns {{ show: boolean, mode: 'idle' | 'running' | 'paused' | 'busy', f: number, text: string }}
+ * @returns {{ show: boolean, mode: 'idle' | 'running' | 'paused' | 'done' | 'busy', f: number, text: string }}
  */
 function view(nowMs = Date.now()) {
   const { state } = store;
@@ -163,28 +165,31 @@ function view(nowMs = Date.now()) {
   if (!t.focus.enabled) return { show: false, mode: 'idle', f: 0, text: '' };
   const timer = state.timer;
   if (timer && timer.trackerId === t.id) {
+    if (isDone(timer)) return { show: true, mode: 'done', f: 1, text: formatClock(0) };
     return { show: true, mode: isPaused(timer) ? 'paused' : 'running', f: fraction(timer, nowMs), text: formatClock(remainingSec(timer, nowMs)) };
   }
   if (timer) return { show: true, mode: 'busy', f: 0, text: formatClock(remainingSec(timer, nowMs)) };
   return { show: true, mode: 'idle', f: 0, text: formatClock(t.focus.minutes * 60) };
 }
 
-const LABELS = { idle: 'FOCUS', running: 'FOCUS', paused: 'PAUSED', busy: 'OTHER TAB' };
+const LABELS = { idle: 'FOCUS', running: 'FOCUS', paused: 'PAUSED', done: 'DONE', busy: 'OTHER TAB' };
 
 /** Redraw the hourglass + time. Cheap: called every tick while a timer runs. */
 export function renderFocus() {
   const v = view();
   root.hidden = !v.show;
   if (!v.show) return;
-  for (const m of ['idle', 'running', 'paused', 'busy']) root.classList.toggle(m, v.mode === m);
+  for (const m of ['idle', 'running', 'paused', 'done', 'busy']) root.classList.toggle(m, v.mode === m);
   drawSand(v.mode === 'busy' ? 0 : v.f);
   drawClock(v.text);
   label.textContent = LABELS[v.mode];
   if (v.mode === 'running') setPrimary('pause', 'Pause');
   else if (v.mode === 'paused') setPrimary('play', 'Resume');
+  else if (v.mode === 'done') setPrimary('check', 'Save or discard the session');
   else setPrimary('play', v.mode === 'busy' ? 'Go to the running session' : 'Start focus');
-  stopBtn.hidden = v.mode === 'idle' || v.mode === 'busy';
-  root.setAttribute('aria-label', v.mode === 'running' ? `Focus, ${v.text} left` : v.mode === 'paused' ? `Focus paused, ${v.text} left` : `Focus timer, ${v.text}`);
+  stopBtn.hidden = v.mode !== 'running' && v.mode !== 'paused';
+  root.setAttribute('aria-label', v.mode === 'running' ? `Focus, ${v.text} left` : v.mode === 'paused' ? `Focus paused, ${v.text} left`
+    : v.mode === 'done' ? "Focus session done, waiting to be saved" : `Focus timer, ${v.text}`);
 }
 
 /** Session finished: the glass turns over (CSS starts it upside down, so the full bottom becomes the full top). */

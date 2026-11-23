@@ -485,6 +485,10 @@ footer {
 @keyframes ftBlink { 50% { opacity: .3; } }
 .focus.idle .ft-digits .on, .focus.busy .ft-digits .on { fill: var(--muted); }
 .focus.idle .ft-label, .focus.busy .ft-label { color: var(--dim); }
+/* Done: time is up and the session waits for SAVE +1 / DISCARD. */
+.focus.done .ft-digits .on { fill: var(--accent); }
+.focus.done .hg-sand { animation: hgWait 1.6s ease-in-out infinite; }
+@keyframes hgWait { 50% { opacity: .5; } }
 
 /* The glass: solid square pixels like the blocks and heatmap. White frame,
    dark empty chambers (the colour of an empty block), sand in the tracker's colour. */
@@ -530,8 +534,8 @@ footer {
 .hg-btn .icon .on { fill: var(--accent); }
 .hg-btn.stop .icon { width: 10px; height: 10px; }
 .hg-btn.stop .icon .on { fill: var(--text); }
-.focus.idle .hg-btn:first-child, .focus.busy .hg-btn:first-child { width: var(--hg); height: var(--hg); border-color: transparent; background: transparent; }
-.focus.idle .hg-btn .icon, .focus.busy .hg-btn .icon { width: 22px; height: 22px; filter: drop-shadow(0 0 5px var(--accent)); }
+.focus.idle .hg-btn:first-child, .focus.busy .hg-btn:first-child, .focus.done .hg-btn:first-child { width: var(--hg); height: var(--hg); border-color: transparent; background: transparent; }
+.focus.idle .hg-btn .icon, .focus.busy .hg-btn .icon, .focus.done .hg-btn .icon { width: 22px; height: 22px; filter: drop-shadow(0 0 5px var(--accent)); }
 
 /* ---------- end session popover (ui/endsession.js) ---------- */
 /* Small, like the heatmap day popover: dark panel under the hourglass. SAVE is an
@@ -555,8 +559,30 @@ footer {
 .end-discard { border-color: var(--line-2); color: var(--muted); }
 .end-discard:hover { border-color: var(--danger); color: var(--danger); }
 .end-save:active, .end-discard:active { transform: scale(.94); }
-.end-time { display: block; margin-top: 8px; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--dim); }
-.end-time:hover { color: var(--text); }
+/* No second ring around the buttons: keyboard focus (SAVE is focused on open, so
+   Enter saves) shows as the hover look instead of the global cyan outline. */
+.end-panel button:focus-visible { outline: none; }
+.end-save:focus-visible { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.end-discard:focus-visible { border-color: var(--text); color: var(--text); }
+.end-log:focus-visible { color: var(--text); }
+.end-log:focus-visible .end-box { border-color: var(--accent); }
+.end-panel.done .end-label { color: var(--accent); }
+/* LOG TIME: a square box like the app's blocks; ticked = filled with a black pixel tick. */
+.end-log {
+  display: flex; align-items: center; gap: 7px; margin-top: 9px;
+  font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--muted);
+  transition: color .12s;
+}
+.end-log:hover, .end-log.on { color: var(--text); }
+.end-box {
+  width: 13px; height: 13px; display: grid; place-items: center; flex: none;
+  border: 1px solid var(--line-2); background: transparent; transition: background .12s, border-color .12s;
+}
+.end-box svg { width: 9px; height: 9px; stroke: none; fill: #000; opacity: 0; }
+.end-log:hover .end-box { border-color: var(--accent); }
+.end-log.on .end-box { background: var(--accent); border-color: var(--accent); }
+.end-log.on .end-box svg { opacity: 1; }
+.end-log:active .end-box { transform: scale(.85); }
 
 /* ---------- popover ---------- */
 .popover {

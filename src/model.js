@@ -7,11 +7,14 @@
 // (one per +1). Totals are always calculated from entries, never stored.
 
 /**
- * @typedef {{ at?: string, v: number, cents?: number, sec?: number, manual?: boolean }} Entry
+ * @typedef {{ at?: string, v: number, cents?: number, sec?: number, session?: boolean, manual?: boolean }} Entry
  *   v = amount added (the tracker's step, usually 1); cents / sec come with money / focus.
+ *   session = this +1 was a focus session (sec only when its time was logged).
+ *   Older files may hold time-only entries (v: 0 with sec); they're read but no longer made.
  * @typedef {{ goal: number | null, events: Entry[] }} Day   goal = the goal that applied that day
  * @typedef {{ enabled: boolean, rateCents: number, currency: string, askEachTime: boolean }} MoneySettings
- * @typedef {{ enabled: boolean, minutes: number, breakMinutes: number, autoBreak: boolean }} FocusSettings
+ * @typedef {{ enabled: boolean, minutes: number, breakMinutes: number, autoBreak: boolean, logTime: boolean }} FocusSettings
+ *   logTime = SAVE +1 also records the session's length (the box in the END SESSION popup; remembered per tracker)
  * @typedef {{
  *   id: string, name: string, color: string, archived: boolean, createdAt: string,
  *   unit: string, step: number, goal: number | null,
@@ -212,19 +215,19 @@ function ensureDay(t, key) {
  * With money on, the entry also records what it earned: `opts.cents` (an amount
  * typed for this +1) or else the tracker's rate. Each entry keeps its own amount,
  * so changing the rate later never rewrites past earnings.
- * A focus session adds `sec` (seconds focused); `timeOnly` logs just the time
- * (`v: 0`, no earnings), so the minutes count but the task count doesn't.
+ * A focus session marks the entry `session` and, if its time is logged, adds `sec`.
  * @param {Tracker} t @param {string} key @param {string} today @param {string} nowIso
- * @param {{ manual?: boolean, cents?: number, sec?: number, timeOnly?: boolean }} [opts]
+ * @param {{ manual?: boolean, cents?: number, sec?: number, session?: boolean }} [opts]
  * @returns {Entry}
  */
 export function addEntry(t, key, today, nowIso, opts = {}) {
   const day = ensureDay(t, key);
   if (key === today) day.goal = t.goal;
   /** @type {Entry} */
-  const entry = { at: nowIso, v: opts.timeOnly ? 0 : t.step };
-  if (t.money.enabled && !opts.timeOnly) entry.cents = Math.max(0, Math.round(opts.cents ?? t.money.rateCents));
+  const entry = { at: nowIso, v: t.step };
+  if (t.money.enabled) entry.cents = Math.max(0, Math.round(opts.cents ?? t.money.rateCents));
   if (opts.sec && opts.sec > 0) entry.sec = Math.round(opts.sec);
+  if (opts.session) entry.session = true;
   if (opts.manual) entry.manual = true;
   day.events.push(entry);
   return entry;
@@ -264,7 +267,7 @@ export function lastAmount(t) {
 /** @param {Day | undefined} day */
 const secOfDay = (day) => (day ? day.events.reduce((sum, e) => sum + (e.sec || 0), 0) : 0);
 
-/** Seconds focused on one day (sessions saved with +1 and "time only"). @param {Tracker} t @param {string} key */
+/** Seconds focused on one day (logged sessions, plus older time-only saves). @param {Tracker} t @param {string} key */
 export const focusSecOn = (t, key) => secOfDay(t.days[key]);
 
 /** Seconds focused in the Monday–Sunday week containing `today`. @param {Tracker} t @param {string} today */
@@ -275,9 +278,9 @@ export function focusSecWeek(t, today) {
   return sum;
 }
 
-/** Focus sessions ever logged as a +1 (time-only saves aren't sessions). @param {Tracker} t */
+/** Focus sessions ever saved as a +1, with or without their time (older time-only saves aren't). @param {Tracker} t */
 export const sessionsTotal = (t) =>
-  Object.values(t.days).reduce((n, d) => n + d.events.filter((e) => e.sec && e.v > 0).length, 0);
+  Object.values(t.days).reduce((n, d) => n + d.events.filter((e) => e.v > 0 && (e.session || e.sec)).length, 0);
 
 /**
  * Earnings per hour of focus, in cents, from focus sessions only (a manual +1

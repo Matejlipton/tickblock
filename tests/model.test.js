@@ -7,7 +7,7 @@ import {
   progress, removeLastEntry, setGoal, streakInfo, tabProgress, total, weekTotal,
 } from '../src/model.js';
 import { createTracker, newState } from '../src/trackers.js';
-import { NOW, mkTracker } from './helpers.js';
+import { NOW, addLegacyTimeOnly, mkTracker } from './helpers.js';
 
 const T = '2026-11-22';
 
@@ -175,20 +175,23 @@ describe('money', () => {
     assert.equal(earnedOn(t, T), 425);
   });
 
-  it('focus entries keep their seconds; time-only entries add no count and no money', () => {
+  it('a focus session is a normal +1 marked `session`, with its seconds when time is logged', () => {
     const t = paid(150);
-    const full = addEntry(t, T, T, NOW, { sec: 1499.6 });
-    assert.deepEqual([full.v, full.sec, full.cents], [1, 1500, 150]);
-    const timeOnly = addEntry(t, T, T, NOW, { sec: 600, timeOnly: true });
-    assert.deepEqual(timeOnly, { at: NOW, v: 0, sec: 600 });
-    assert.equal(countOf(t, T), 1);
-    assert.equal(earnedOn(t, T), 150);
-    assert.equal('sec' in addEntry(t, T, T, NOW), false);
+    const logged = addEntry(t, T, T, NOW, { sec: 1499.6, session: true });
+    assert.deepEqual(logged, { at: NOW, v: 1, cents: 150, sec: 1500, session: true });
+    const noTime = addEntry(t, T, T, NOW, { session: true }); // LOG TIME off
+    assert.deepEqual(noTime, { at: NOW, v: 1, cents: 150, session: true });
+    const manual = addEntry(t, T, T, NOW);
+    assert.equal('sec' in manual || 'session' in manual, false);
+    assert.equal(countOf(t, T), 3);
   });
 
-  it('a time-only day does not keep a streak', () => {
+  it('an older time-only save adds no count, no money, and does not keep a streak', () => {
     const t = mkTracker({}, { goal: null });
-    addEntry(t, T, T, NOW, { sec: 600, timeOnly: true });
+    t.money.enabled = true;
+    addLegacyTimeOnly(t, T, 600);
+    assert.equal(countOf(t, T), 0);
+    assert.equal(earnedOn(t, T), 0);
     assert.equal(goalMet(t, T), false);
   });
 
@@ -236,8 +239,8 @@ describe('changing a tracker', () => {
     const t = mkTracker();
     addEntry(t, T, T, 'a');
     addEntry(t, T, T, 'b');
-    addEntry(t, T, T, 'time', { sec: 600, timeOnly: true });
-    assert.equal(removeLastEntry(t, T).at, 'b', 'undo skips a time-only save');
+    addLegacyTimeOnly(t, T, 600, 'time');
+    assert.equal(removeLastEntry(t, T).at, 'b', 'undo skips an (older) time-only save');
     assert.deepEqual(t.days[T].events.map((e) => e.at), ['a', 'time']);
     t.days[T].events.pop();
     assert.deepEqual(t.days[T].events, [{ at: 'a', v: 1 }]);
@@ -285,23 +288,24 @@ describe('focus time', () => {
   // T (2026-11-22) is a Sunday: its week runs Mon 16 … Sun 22.
   const focused = () => {
     const t = mkTracker();
-    addEntry(t, T, T, NOW, { sec: 1500 });
-    addEntry(t, T, T, NOW, { sec: 600, timeOnly: true });
+    addEntry(t, T, T, NOW, { sec: 1500, session: true });
+    addLegacyTimeOnly(t, T, 600);
     addEntry(t, T, T, NOW); // a manual +1 has no time
-    addEntry(t, '2026-11-16', T, NOW, { sec: 1500 });
-    addEntry(t, '2026-11-15', T, NOW, { sec: 3000 }); // the week before
+    addEntry(t, T, T, NOW, { session: true }); // a session saved with LOG TIME off
+    addEntry(t, '2026-11-16', T, NOW, { sec: 1500, session: true });
+    addEntry(t, '2026-11-15', T, NOW, { sec: 3000 }); // the week before (an older entry: time, no flag)
     return t;
   };
 
-  it('sums seconds per day and per Monday–Sunday week, time-only saves included', () => {
+  it('sums seconds per day and per Monday–Sunday week, older time-only saves included', () => {
     const t = focused();
     assert.equal(focusSecOn(t, T), 2100);
     assert.equal(focusSecOn(t, '2026-11-20'), 0);
     assert.equal(focusSecWeek(t, T), 3600);
   });
 
-  it('counts sessions logged as +1, not time-only saves or manual +1s', () => {
-    assert.equal(sessionsTotal(focused()), 3);
+  it('counts sessions saved as +1, with or without time; not time-only saves or manual +1s', () => {
+    assert.equal(sessionsTotal(focused()), 4);
     assert.equal(sessionsTotal(mkTracker({ [T]: 5 })), 0);
   });
 
@@ -310,17 +314,18 @@ describe('focus time', () => {
     t.money.enabled = true;
     t.money.rateCents = 500;
     assert.equal(centsPerHour(t), null, 'no focused time yet');
-    addEntry(t, T, T, NOW, { sec: 1800 });            // £5 in 30 min
-    addEntry(t, T, T, NOW);                           // £5 with no time: ignored
-    addEntry(t, T, T, NOW, { sec: 1800, timeOnly: true }); // 30 min, no money
+    addEntry(t, T, T, NOW, { sec: 1800, session: true }); // £5 in 30 min
+    addEntry(t, T, T, NOW);                                // £5 with no time: ignored
+    addEntry(t, T, T, NOW, { session: true });             // £5, time not logged: ignored
+    addLegacyTimeOnly(t, T, 1800);                         // 30 min, no money
     assert.equal(centsPerHour(t), 500, '£5 over 1 h');
   });
 });
 
-describe('undo and time-only saves', () => {
+describe('undo and older time-only saves', () => {
   it('has nothing to undo on a day with only time-only saves (the count is 0)', () => {
     const t = mkTracker();
-    addEntry(t, T, T, NOW, { sec: 600, timeOnly: true });
+    addLegacyTimeOnly(t, T, 600);
     assert.equal(removeLastEntry(t, T), null);
     assert.equal(t.days[T].events.length, 1, 'the saved time stays');
   });

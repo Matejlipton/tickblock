@@ -5,7 +5,7 @@
 // Read-only: clicks are wired in main.js; renaming calls back with the new name.
 import { activeTracker, tabProgress } from '../model.js';
 import { store } from '../store.js';
-import { formatClock, isPaused, remainingSec } from '../timer.js';
+import { formatClock, isDone, isPaused, remainingSec } from '../timer.js';
 import { NAME_MAX, visibleTrackers } from '../trackers.js';
 import { $, retrigger } from './dom.js';
 import { hexOf } from './theme.js';
@@ -71,7 +71,7 @@ export function renderTabs() {
 
 let timingId = '';
 
-/** "▶ 12:04" / "❚❚ 12:04" on the running session's tab, and in the window title. Cheap: called every tick. */
+/** "▶ 12:04" / "❚❚ 12:04" / "✓ DONE" on the session's tab, and in the window title. Cheap: called every tick. */
 export function renderTabTimer(nowMs = Date.now()) {
   const timer = store.state.timer;
   const id = timer ? timer.trackerId : '';
@@ -79,9 +79,9 @@ export function renderTabTimer(nowMs = Date.now()) {
   timingId = id;
   if (!timer) { document.title = 'Tickblock'; return; }
   const b = tabs.get(id);
-  const clock = formatClock(remainingSec(timer, nowMs));
-  const paused = isPaused(timer);
-  const text = `${paused ? '❚❚' : '▶'} ${clock}`;
+  const done = isDone(timer);
+  const paused = isPaused(timer) && !done; // done pulses, to ask for a decision
+  const text = done ? '✓ DONE' : `${paused ? '❚❚' : '▶'} ${formatClock(remainingSec(timer, nowMs))}`;
   document.title = `${text} · Tickblock`;
   if (!b) return;
   b.classList.add('timing');

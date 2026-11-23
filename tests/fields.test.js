@@ -131,7 +131,7 @@ describe('focus fields', () => {
     const t = mkTracker();
     assert.deepEqual(fieldsIn('focus', t).map((f) => f.id), ['focusEnabled']);
     assert.equal(applyField(t, 'focusEnabled', true, ctx), true);
-    assert.deepEqual(fieldsIn('focus', t).map((f) => f.id), ['focusEnabled', 'focusMinutes']);
+    assert.deepEqual(fieldsIn('focus', t).map((f) => f.id), ['focusEnabled', 'focusMinutes', 'focusLogTime']);
     assert.equal(applyField(t, 'focusMinutes', '50', ctx), true);
     assert.equal(t.focus.minutes, 50);
     applyField(t, 'focusMinutes', 0, ctx);
@@ -139,5 +139,17 @@ describe('focus fields', () => {
     applyField(t, 'focusMinutes', 999, ctx);
     assert.equal(t.focus.minutes, 180);
     assert.equal(applyField(t, 'focusMinutes', 180, ctx), false);
+  });
+});
+
+describe('LOG TIME', () => {
+  it('is on for new trackers and toggles per tracker', () => {
+    const a = mkTracker();
+    const b = mkTracker();
+    assert.equal(a.focus.logTime, true);
+    assert.equal(applyField(a, 'focusLogTime', false, ctx), true);
+    assert.equal(a.focus.logTime, false);
+    assert.equal(b.focus.logTime, true, 'another tracker keeps its own choice');
+    assert.equal(applyField(a, 'focusLogTime', 'no', ctx), false, 'only true/false');
   });
 });

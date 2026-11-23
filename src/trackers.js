@@ -1,9 +1,9 @@
 // @ts-check
 // Creating trackers and whole states, and cleaning up data loaded from disk.
 // Pure (no DOM / I/O); tested in tests/trackers.test.js.
-import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, addEntry, isDayKey, setGoal } from './model.js';
+import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, isDayKey, setGoal } from './model.js';
 import { MAX_CENTS, isCurrency } from './money.js';
-import { cleanTimer, elapsedSec } from './timer.js';
+import { cleanTimer } from './timer.js';
 
 /** @typedef {import('./model.js').State} State @typedef {import('./model.js').Tracker} Tracker */
 
@@ -35,7 +35,7 @@ export function createTracker(opts, nowIso, takenIds = []) {
     step: opts.step && opts.step > 0 ? opts.step : 1,
     goal: opts.goal === undefined ? 10 : opts.goal,
     money: { enabled: false, rateCents: 0, currency: 'USD', askEachTime: false },
-    focus: { enabled: false, minutes: 25, breakMinutes: 5, autoBreak: false },
+    focus: { enabled: false, minutes: 25, breakMinutes: 5, autoBreak: false, logTime: true },
     days: {},
   };
 }
@@ -113,19 +113,23 @@ export function applyPreset(t, id, today) {
   return true;
 }
 
+/** Does this tracker have a focus session (running, paused, or done and waiting)? @param {State} s @param {string} trackerId */
+export const hasFocusSession = (s, trackerId) => !!s.timer && s.timer.trackerId === trackerId;
+
 /**
- * After a tracker's focus timer was switched off (editor toggle or a preset):
- * end its running/paused session and keep the time focused so far as a
- * time-only entry (no +1), so nothing is lost and no hidden timer is left.
- * Returns the seconds saved, or null if that tracker had no session.
- * @param {State} s @param {Tracker} t @param {string} today @param {number} nowMs @param {string} nowIso
+ * Would this change switch off the focus timer of a tracker that has a session?
+ * Then it's refused: the user saves or discards the session first, in its popup,
+ * so nothing is lost or left running out of sight.
+ * @param {State} s @param {Tracker} t @param {{ fieldId?: string, value?: unknown, presetId?: string }} change
  */
-export function endTimerIfFocusOff(s, t, today, nowMs, nowIso) {
-  if (t.focus.enabled || !s.timer || s.timer.trackerId !== t.id) return null;
-  const sec = elapsedSec(s.timer, nowMs);
-  s.timer = null;
-  if (sec >= 1) addEntry(t, today, today, nowIso, { sec, timeOnly: true });
-  return sec;
+export function blocksFocusOff(s, t, change) {
+  if (!hasFocusSession(s, t.id)) return false;
+  if (change.fieldId === 'focusEnabled') return change.value === false;
+  if (change.presetId) {
+    const p = PRESETS.find((x) => x.id === change.presetId);
+    return !!p && !p.focus;
+  }
+  return false;
 }
 
 /**
@@ -221,6 +225,7 @@ function cleanEntry(e) {
   if (typeof e.at === 'string') out.at = e.at;
   if (Number.isInteger(e.cents) && e.cents >= 0) out.cents = Math.min(e.cents, MAX_CENTS);
   if (typeof e.sec === 'number' && e.sec > 0) out.sec = e.sec;
+  if (e.session === true) out.session = true;
   if (e.manual === true) out.manual = true;
   return out;
 }

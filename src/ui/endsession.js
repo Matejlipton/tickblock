@@ -1,18 +1,41 @@
-// END SESSION popover: stopping a focus session asks what to do with the time
-// so far — SAVE +1, DISCARD, or (small link) save the time only. It opens under
+// END SESSION popover: opens when you press ■, or by itself when time is up.
+// SAVE +1 adds +1 (with the session's time when LOG TIME is ticked), DISCARD
+// drops the session. The LOG TIME box is remembered per tracker. It sits under
 // the hourglass, small like the heatmap day popover. Esc or a click elsewhere
-// goes back to the timer. UI only: choices go out through handlers from actions.js.
+// closes it: a stopped session goes back to the timer, a finished one waits
+// (click the hourglass to reopen). UI only: choices go out through handlers.
 import { $ } from './dom.js';
 
-/** @typedef {{ onSave: () => void, onTimeOnly: () => void, onDiscard: () => void, onCancel: () => void }} EndHandlers */
+/**
+ * @typedef {{
+ *   onSave: () => void, onDiscard: () => void, onCancel: () => void,
+ *   onLogTime: (on: boolean) => void,
+ * }} EndHandlers
+ */
+
+const SVG = 'http://www.w3.org/2000/svg';
+/** A 5×5 pixel tick for the checkbox. */
+const TICK = ['00000', '00001', '00010', '10100', '01000'];
 
 const panel = $('endPanel');
 panel.innerHTML =
   '<div class="end-label"><span class="sq"></span><span class="end-title"></span></div>' +
   '<div class="end-row"><button class="end-save">SAVE +1</button><button class="end-discard">DISCARD</button></div>' +
-  '<button class="end-time">SAVE TIME ONLY</button>';
+  '<button class="end-log" role="checkbox" aria-checked="true" title="Remembered for this tracker">' +
+  '<span class="end-box"></span>LOG TIME</button>';
 const title = /** @type {HTMLElement} */ (panel.querySelector('.end-title'));
 const save = /** @type {HTMLButtonElement} */ (panel.querySelector('.end-save'));
+const log = /** @type {HTMLButtonElement} */ (panel.querySelector('.end-log'));
+const tick = document.createElementNS(SVG, 'svg');
+tick.setAttribute('viewBox', '0 0 5 5');
+tick.setAttribute('shape-rendering', 'crispEdges');
+TICK.forEach((row, r) => [...row].forEach((bit, c) => {
+  if (bit !== '1') return;
+  const px = document.createElementNS(SVG, 'rect');
+  for (const [k, v] of Object.entries({ x: c, y: r, width: 1, height: 1 })) px.setAttribute(k, String(v));
+  tick.append(px);
+}));
+/** @type {HTMLElement} */ (log.querySelector('.end-box')).append(tick);
 
 let open = false;
 /** @type {EndHandlers | null} */
@@ -23,21 +46,30 @@ export const isEndOpen = () => open;
 /** Time focused, short: "12 MIN", "40 SEC". @param {number} sec */
 export const focusedLabel = (sec) => (sec < 60 ? `${Math.round(sec)} SEC` : `${Math.round(sec / 60)} MIN`);
 
+/** @param {boolean} on */
+function showLogTime(on) {
+  log.setAttribute('aria-checked', String(on));
+  log.classList.toggle('on', on);
+}
+
 /**
  * Open under `anchor` (the hourglass), right edges lined up.
- * @param {EndHandlers} hs @param {{ sec: number, anchor: DOMRect }} info
+ * @param {EndHandlers} hs
+ * @param {{ sec: number, done: boolean, logTime: boolean, anchor: DOMRect }} info
  */
 export function openEnd(hs, info) {
   handlers = hs;
   open = true;
-  title.textContent = `${focusedLabel(info.sec)} FOCUSED`;
+  title.textContent = info.done ? `TIME'S UP · ${focusedLabel(info.sec)}` : `${focusedLabel(info.sec)} FOCUSED`;
+  showLogTime(info.logTime);
+  panel.classList.toggle('done', info.done);
   panel.style.right = `${innerWidth - info.anchor.right}px`;
   panel.style.top = `${info.anchor.bottom + 8}px`;
   panel.classList.add('open');
   requestAnimationFrame(() => save.focus());
 }
 
-/** Close without choosing (back to the timer). */
+/** Close without choosing. */
 export function cancelEnd() {
   if (!open) return;
   const h = handlers;
@@ -52,7 +84,7 @@ function close() {
   if (panel.contains(document.activeElement)) /** @type {HTMLElement} */ (document.activeElement).blur();
 }
 
-/** @param {keyof EndHandlers} which */
+/** @param {'onSave' | 'onDiscard'} which */
 const choose = (which) => () => {
   const h = handlers;
   close();
@@ -60,7 +92,11 @@ const choose = (which) => () => {
 };
 save.addEventListener('click', choose('onSave'));
 /** @type {HTMLElement} */ (panel.querySelector('.end-discard')).addEventListener('click', choose('onDiscard'));
-/** @type {HTMLElement} */ (panel.querySelector('.end-time')).addEventListener('click', choose('onTimeOnly'));
+log.addEventListener('click', () => {
+  const on = log.getAttribute('aria-checked') !== 'true';
+  showLogTime(on);
+  handlers?.onLogTime(on);
+});
 document.addEventListener('pointerdown', (e) => {
   if (open && e.target instanceof Node && !panel.contains(e.target)) cancelEnd();
 });

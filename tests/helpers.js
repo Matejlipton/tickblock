@@ -15,3 +15,12 @@ export function mkTracker(days = {}, { goal = 10, step = 1, name = 'Tasks', unit
   }
   return t;
 }
+
+/**
+ * A "time only" focus save as older versions wrote it (v: 0 with seconds). The app
+ * no longer makes these, but files may still hold them, so the readers are tested with them.
+ */
+export function addLegacyTimeOnly(t, key, sec, at = NOW) {
+  const day = t.days[key] || (t.days[key] = { goal: t.goal, events: [] });
+  day.events.push({ at, v: 0, sec });
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  MAX_SEC, MIN_SEC, adjustTimer, cleanTimer, elapsedSec, formatClock, formatDuration, fraction, isFinished, isPaused, pauseTimer,
+  MAX_SEC, MIN_SEC, adjustTimer, cleanTimer, elapsedSec, finishTimer, formatClock, formatDuration, fraction, isDone, isFinished, isPaused, pauseTimer,
   remainingSec, resumeTimer, startTimer,
 } from '../src/timer.js';
 import { NOW } from './helpers.js';
@@ -102,9 +102,28 @@ describe('focus timer', () => {
     assert.equal(formatClock(6300), '105:00');
   });
 
+  it("time's up holds the session at 0 (done) until SAVE or DISCARD, and survives a restart", () => {
+    const t = startTimer('a', 25, T0, NOW);
+    assert.equal(isDone(t), false);
+    pauseTimer(t, T0 + 5 * MIN);
+    assert.equal(isDone(t), false, 'paused with time left is not done');
+    resumeTimer(t, T0 + 6 * MIN);
+    finishTimer(t);
+    assert.equal(isDone(t), true);
+    assert.equal(isPaused(t), true);
+    assert.equal(isFinished(t, T0 + 99 * MIN), false, 'finishes only once');
+    assert.equal(remainingSec(t, 0), 0);
+    assert.equal(elapsedSec(t, 0), 1500);
+    assert.equal(fraction(t, 0), 1, 'all sand at the bottom');
+    const back = cleanTimer(JSON.parse(JSON.stringify(t)), ['a']);
+    assert.ok(back && isDone(back));
+  });
+
   it('formats focused time short enough for a stat tile', () => {
     assert.equal(formatDuration(0), '0m');
-    assert.equal(formatDuration(59), '0m');
+    assert.equal(formatDuration(45.7), '45s', 'a short session is never hidden as 0m');
+    assert.equal(formatDuration(59), '59s');
+    assert.equal(formatDuration(60), '1m');
     assert.equal(formatDuration(1500), '25m');
     assert.equal(formatDuration(3600), '1h');
     assert.equal(formatDuration(6000), '1h 40m');

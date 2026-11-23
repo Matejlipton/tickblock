@@ -134,7 +134,7 @@ export const FIELDS = [
   },
   {
     id: 'focusEnabled', section: 'focus', kind: 'toggle', label: 'FOCUS TIMER',
-    hint: 'An hourglass on the card. A finished session adds +1. Turning it off keeps logged time; a running session is saved as time, no +1.',
+    hint: 'An hourglass on the card. When time is up you pick SAVE +1 or DISCARD. Turning it off keeps logged time.',
     get: (t) => t.focus.enabled,
     set: (t, v) => {
       if (t.focus.enabled === v) return false;
@@ -150,6 +150,16 @@ export const FIELDS = [
     set: (t, v) => {
       if (t.focus.minutes === v) return false;
       t.focus.minutes = v;
+      return true;
+    },
+  },
+  {
+    id: 'focusLogTime', section: 'focus', kind: 'toggle', label: 'LOG TIME', visible: focusOn,
+    hint: 'SAVE +1 also records how long the session took. Same as the box in the stop popup.',
+    get: (t) => t.focus.logTime,
+    set: (t, v) => {
+      if (t.focus.logTime === v) return false;
+      t.focus.logTime = v;
       return true;
     },
   },
