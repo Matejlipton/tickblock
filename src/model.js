@@ -165,8 +165,12 @@ export function heatLevel(count, goal) {
 /** First day (a Monday) of a heatmap showing `weeks` weeks ending with this week. @param {string} today @param {number} weeks */
 export const heatmapStart = (today, weeks) => addDays(mondayOf(parseDayKey(today)), -(weeks - 1) * 7);
 
-/** The all-time milestone crossed going from `before` to `after`, if any. @param {number} before @param {number} after */
-export const milestoneCrossed = (before, after) => MILESTONES.find((m) => before < m && after >= m);
+/**
+ * The highest all-time milestone crossed going from `before` to `after`, if any
+ * (a big step like +250 ml can pass several at once).
+ * @param {number} before @param {number} after
+ */
+export const milestoneCrossed = (before, after) => MILESTONES.filter((m) => before < m && after >= m).at(-1);
 
 /* ---------- changing a tracker ---------- */
 

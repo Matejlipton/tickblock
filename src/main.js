@@ -25,6 +25,7 @@ $('importBtn').addEventListener('click', act.importHistory);
 $('folderBtn').addEventListener('click', act.openDataFolder);
 $('popMinus').addEventListener('click', () => act.editOpenDay(-1));
 $('popPlus').addEventListener('click', () => act.editOpenDay(+1));
+el.edit.addEventListener('click', () => act.openTrackerEditor());
 
 // A mouse click shouldn't leave a button focused, so Space/Enter keep meaning "+1".
 // Keyboard-activated clicks (detail 0) keep focus for people navigating with Tab.
@@ -43,6 +44,14 @@ tabStrip.addEventListener('click', (e) => {
 tabStrip.addEventListener('dblclick', (e) => {
   const tab = e.target instanceof Element ? e.target.closest('.tab') : null;
   if (tab instanceof HTMLElement && tab.dataset.id) act.startRename(tab.dataset.id);
+});
+// Right-click a tab: open the editor for that tracker.
+tabStrip.addEventListener('contextmenu', (e) => {
+  const tab = e.target instanceof Element ? e.target.closest('.tab') : null;
+  if (!(tab instanceof HTMLElement) || !tab.dataset.id) return;
+  e.preventDefault();
+  act.switchTracker(tab.dataset.id);
+  act.openTrackerEditor();
 });
 // A mouse wheel scrolls an overflowing strip sideways.
 tabStrip.addEventListener('wheel', (e) => {
@@ -63,7 +72,10 @@ document.addEventListener('click', (e) => {
 
 /* ---------- keyboard ---------- */
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closePopover(); return; }
+  if (e.key === 'Escape') {
+    if (act.isEditorOpen()) act.closeEditor(); else closePopover();
+    return;
+  }
   const t = e.target;
   const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
   if (typing) return;
@@ -72,15 +84,18 @@ document.addEventListener('keydown', (e) => {
   if (e.altKey || e.metaKey) return;
 
   const key = e.key.toLowerCase();
+  const editing = act.isEditorOpen();
   if (e.ctrlKey) {
+    // Switching tabs works while editing (the editor follows); counting shortcuts don't.
     if (key === 'tab') { e.preventDefault(); act.cycleTracker(e.shiftKey ? -1 : 1); return; } // repeat allowed: hold to flip
     if (e.repeat) return;
-    if (key === 'z' && !e.shiftKey) { e.preventDefault(); closePopover(); act.undoOne(); }
+    if (/^digit[1-9]$/.test(e.code.toLowerCase())) { e.preventDefault(); act.switchToIndex(Number(e.code.slice(-1)) - 1); }
     else if (key === 't') { e.preventDefault(); act.newTracker(); }
-    else if (/^digit[1-9]$/.test(e.code.toLowerCase())) { e.preventDefault(); act.switchToIndex(Number(e.code.slice(-1)) - 1); }
+    else if (key === 'e') { e.preventDefault(); if (editing) act.closeEditor(); else act.openTrackerEditor(); }
+    else if (key === 'z' && !e.shiftKey && !editing) { e.preventDefault(); closePopover(); act.undoOne(); }
     return;
   }
-  if (e.repeat) return;
+  if (e.repeat || editing) return;
   if (key === ' ' || key === 'enter' || key === '+' || key === '=') {
     e.preventDefault(); closePopover(); act.addOne();
   } else if (key === 'backspace' || key === '-') {

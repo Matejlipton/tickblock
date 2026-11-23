@@ -5,8 +5,8 @@ export const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id)
 
 export const el = {
   card: $('todayCard'), date: $('dateLabel'), bandRight: $('bandRight'),
-  count: $('count'), chip: $('goalChip'), message: $('message'), blocks: $('blocks'),
-  add: $('addBtn'), undo: /** @type {HTMLButtonElement} */ ($('undoBtn')),
+  count: $('count'), chip: $('goalChip'), unitLabel: $('unitLabel'), message: $('message'), blocks: $('blocks'),
+  add: $('addBtn'), addLabel: $('addLabel'), undo: /** @type {HTMLButtonElement} */ ($('undoBtn')), edit: $('editBtn'),
   streak: $('streak'), streakStat: $('streakStat'), streakSub: $('streakSub'),
   best: $('best'), week: $('week'), total: $('total'),
   heat: $('heatmap'), avg: $('avg'),

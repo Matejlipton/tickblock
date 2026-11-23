@@ -29,25 +29,30 @@
 
   <main>
     <section class="card today" id="todayCard">
-      <div class="band"><span class="sq"></span><span id="dateLabel">TODAY</span><span class="band-right" id="bandRight"></span></div>
+      <div class="band">
+        <span class="sq"></span><span id="dateLabel">TODAY</span><span class="band-right" id="bandRight"></span>
+        <button class="band-btn" id="editBtn" title="Edit tracker (Ctrl+E)" aria-label="Edit tracker">
+          <svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/><path d="M5 2.5v3M10 6.5v3M6.5 10.5v3" stroke-width="2.2"/></svg>
+        </button>
+      </div>
       <div class="today-body" id="todayBody">
         <div class="count-row">
           <div class="count" id="count">0</div>
           <div class="count-meta">
             <span class="chip" id="goalChip">/ 10</span>
-            <span class="unit">DONE</span>
+            <span class="unit" id="unitLabel">TASKS</span>
           </div>
         </div>
         <p class="message" id="message">&nbsp;</p>
         <div class="blocks" id="blocks"></div>
         <div class="actions">
           <button class="btn-add" id="addBtn">
-            <span>+1 TASK DONE</span>
+            <span id="addLabel">+1 TASKS</span>
             <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>
           </button>
           <button class="btn-ghost" id="undoBtn" title="Undo last (Backspace)">UNDO</button>
         </div>
-        <div class="hint">SPACE = +1 &nbsp;·&nbsp; BACKSPACE = UNDO</div>
+        <div class="hint">SPACE = ADD &nbsp;·&nbsp; BACKSPACE = UNDO &nbsp;·&nbsp; CTRL+E = EDIT</div>
       </div>
     </section>
 
@@ -93,6 +98,8 @@
       <button id="popPlus" aria-label="Add one">+</button>
     </div>
   </div>
+
+  <section class="sheet" id="editor" role="dialog" aria-modal="true" aria-label="Edit tracker"></section>
 
   <div id="flash"></div>
   <canvas id="fx"></canvas>

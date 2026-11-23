@@ -1,5 +1,6 @@
 // What every button / shortcut does: change state, save, redraw, give feedback.
 import { api } from './api.js';
+import { applyField } from './fields.js';
 import { fx, floater, sfx, toast } from './fx/juice.js';
 import { mergeRows, mergeState, parseImport, toCsv, toJson } from './io.js';
 import {
@@ -7,8 +8,9 @@ import {
   removeLastEntry, setGoal, streakInfo, total,
 } from './model.js';
 import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
-import { addTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
+import { addTracker, applyPreset, deleteTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
 import { $, el, retrigger } from './ui/dom.js';
+import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
 import { closePopover, popoverKey } from './ui/popover.js';
 import { render } from './ui/render.js';
 import { beginRename, tabIndex } from './ui/tabs.js';
@@ -91,6 +93,7 @@ export function switchTracker(id) {
   persist();
   closePopover();
   render();
+  refreshEditor(); // an open editor follows the active tracker
   slideCard(to > from);
   sfx.switch(to);
 }
@@ -108,7 +111,7 @@ export function switchToIndex(index) {
   if (t) switchTracker(t.id);
 }
 
-/** "+" tab / Ctrl+T: add a tracker in the next free colour, select it, and start renaming it. */
+/** "+" tab / Ctrl+T: add a tracker in the next free colour, select it, and open the editor on its name. */
 export function newTracker() {
   const before = tabIndex(activeTracker(store.state).id);
   const t = addTracker(store.state, nowIso());
@@ -117,8 +120,68 @@ export function newTracker() {
   render();
   slideCard(tabIndex(t.id) > before);
   sfx.goal();
-  toast('New tracker · type a name, Enter to save');
-  startRename(t.id);
+  openTrackerEditor({ focus: 'name' });
+}
+
+/* ---------- tracker editor (always edits the active tracker) ---------- */
+
+/** @type {import('./ui/editor.js').Handlers} */
+const editorHandlers = {
+  onField: editField,
+  onPreset: pickPreset,
+  onDelete: deleteActiveTracker,
+  onClose: () => render(),
+};
+
+/** Gear button / right-click a tab / Ctrl+E. @param {{ focus?: string }} [opts] */
+export function openTrackerEditor(opts = {}) {
+  closePopover();
+  openEditor(editorHandlers, opts);
+}
+
+export { closeEditor, isEditorOpen };
+
+/** One edit from the editor: validate + apply via fields.js, then save and redraw. @param {string} fieldId @param {unknown} value */
+export function editField(fieldId, value) {
+  const t = activeTracker(store.state);
+  const changed = applyField(t, fieldId, value, { today: store.today });
+  if (changed) {
+    persist();
+    render();
+    if (fieldId === 'color') sfx.switch(tabIndex(t.id));
+  }
+  refreshEditor(); // also snaps the control back if the value was rejected or clamped
+}
+
+/** @param {string} presetId */
+export function pickPreset(presetId) {
+  const t = activeTracker(store.state);
+  if (!applyPreset(t, presetId, store.today)) return;
+  persist();
+  render();
+  refreshEditor();
+  sfx.add(3);
+}
+
+/** Delete the active tracker after backing up the file (the editor already asked to confirm). */
+export async function deleteActiveTracker() {
+  const t = activeTracker(store.state);
+  try {
+    await backupNow('pre-delete');
+  } catch (e) {
+    reportFailure('Backup before delete')(e);
+    return;
+  }
+  if (!deleteTracker(store.state, t.id)) {
+    toast('Your only tracker can’t be deleted', 'amber');
+    return;
+  }
+  closeEditor();
+  persist();
+  render();
+  slideCard(false);
+  sfx.undo();
+  toast(`Deleted ${t.name} · backup saved`, 'white');
 }
 
 /** Begin inline renaming of a tab. @param {string} id */
@@ -128,6 +191,7 @@ export function startRename(id) {
     if (!t || !rename(t, name)) return;
     persist();
     render();
+    refreshEditor();
   });
 }
 

@@ -101,6 +101,7 @@ describe('reading a tracker', () => {
     assert.equal(milestoneCrossed(24, 26), 25);
     assert.equal(milestoneCrossed(10, 11), undefined);
     assert.equal(milestoneCrossed(240, 490), 250);
+    assert.equal(milestoneCrossed(0, 250), 250); // one +250 step passes 10, 25, 50, 100 and 250: announce 250
   });
 });
 

@@ -1,7 +1,7 @@
 // @ts-check
 // Creating trackers and whole states, and cleaning up data loaded from disk.
 // Pure (no DOM / I/O); tested in tests/trackers.test.js.
-import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, isDayKey } from './model.js';
+import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, isDayKey, setGoal } from './model.js';
 
 /** @typedef {import('./model.js').State} State @typedef {import('./model.js').Tracker} Tracker */
 
@@ -79,6 +79,42 @@ export function renameTracker(t, name) {
   const clean = name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
   if (!clean || clean === t.name) return false;
   t.name = clean;
+  return true;
+}
+
+/**
+ * Starting setups offered for a new tracker. Each just sets unit / step / goal.
+ * Phase 2 adds "paid" (money), Phase 3 "focus" — new entries here, nothing else.
+ */
+export const PRESETS = [
+  { id: 'simple', label: 'SIMPLE', hint: '10 TASKS', values: { unit: 'tasks', step: 1, goal: 10 } },
+  { id: 'habit', label: 'HABIT', hint: '8 GLASSES', values: { unit: 'glasses', step: 1, goal: 8 } },
+  { id: 'water', label: 'WATER', hint: '2000 ML · +250', values: { unit: 'ml', step: 250, goal: 2000 } },
+];
+
+/** Apply a preset's unit, step and goal. Returns false for an unknown preset. @param {Tracker} t @param {string} id @param {string} today */
+export function applyPreset(t, id, today) {
+  const p = PRESETS.find((x) => x.id === id);
+  if (!p) return false;
+  t.unit = p.values.unit;
+  t.step = p.values.step;
+  setGoal(t, p.values.goal, today);
+  return true;
+}
+
+/**
+ * Remove a tracker and its history. Refuses to remove the last visible one.
+ * If it was active, the tab to its right (or else its left) becomes active.
+ * @param {State} s @param {string} id
+ */
+export function deleteTracker(s, id) {
+  const visible = visibleTrackers(s);
+  const vi = visible.findIndex((t) => t.id === id);
+  if (vi < 0 || visible.length <= 1) return false;
+  s.trackers = s.trackers.filter((t) => t.id !== id);
+  if (s.settings.activeTrackerId === id) {
+    s.settings.activeTrackerId = (visible[vi + 1] || visible[vi - 1]).id;
+  }
   return true;
 }
 

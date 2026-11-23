@@ -1,9 +1,55 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { goalOf } from '../src/model.js';
 import {
-  addTracker, createTracker, newState, newTrackerId, nextColor, nextTrackerName, normalizeState, renameTracker, visibleTrackers,
+  PRESETS, addTracker, applyPreset, createTracker, deleteTracker, newState, newTrackerId, nextColor, nextTrackerName,
+  normalizeState, renameTracker, visibleTrackers,
 } from '../src/trackers.js';
-import { NOW } from './helpers.js';
+import { NOW, mkTracker } from './helpers.js';
+
+describe('presets', () => {
+  it('set unit, step and goal (today follows the goal)', () => {
+    const t = mkTracker({ '2026-11-22': 1 });
+    assert.equal(applyPreset(t, 'water', '2026-11-22'), true);
+    assert.deepEqual([t.unit, t.step, t.goal, goalOf(t, '2026-11-22')], ['ml', 250, 2000, 2000]);
+    assert.equal(applyPreset(t, 'nope', '2026-11-22'), false);
+  });
+
+  it('have unique ids and sensible values', () => {
+    assert.equal(new Set(PRESETS.map((p) => p.id)).size, PRESETS.length);
+    for (const p of PRESETS) assert.ok(p.values.step >= 1 && p.values.goal >= p.values.step, p.id);
+  });
+});
+
+describe('deleting', () => {
+  it('removes the tracker and moves the active tab to its neighbour', () => {
+    const s = newState(NOW);
+    const [a] = s.trackers;
+    const b = addTracker(s, NOW);
+    const c = addTracker(s, NOW);
+    s.settings.activeTrackerId = b.id;
+    assert.equal(deleteTracker(s, b.id), true);
+    assert.deepEqual(s.trackers.map((t) => t.id), [a.id, c.id]);
+    assert.equal(s.settings.activeTrackerId, c.id); // the one to the right
+    assert.equal(deleteTracker(s, c.id), true);
+    assert.equal(s.settings.activeTrackerId, a.id); // nothing to the right: the left one
+  });
+
+  it('keeps the active tab when deleting another one', () => {
+    const s = newState(NOW);
+    const b = addTracker(s, NOW);
+    s.settings.activeTrackerId = s.trackers[0].id;
+    deleteTracker(s, b.id);
+    assert.equal(s.settings.activeTrackerId, s.trackers[0].id);
+  });
+
+  it('refuses to delete the last tracker or an unknown id', () => {
+    const s = newState(NOW);
+    assert.equal(deleteTracker(s, s.trackers[0].id), false);
+    assert.equal(deleteTracker(s, 'nope'), false);
+    assert.equal(s.trackers.length, 1);
+  });
+});
 
 describe('tabs', () => {
   it('lists non-archived trackers in order', () => {

@@ -21,6 +21,8 @@ export function renderCard(opts) {
   el.count.textContent = String(count);
   el.count.style.fontSize = count >= 1000 ? '64px' : count >= 100 ? '80px' : '';
   el.chip.textContent = goal === null ? 'NO GOAL' : `/ ${goal}`;
+  el.unitLabel.textContent = t.unit.toUpperCase();
+  el.addLabel.textContent = `+${t.step} ${t.unit}`.toUpperCase();
   el.message.innerHTML = messageFor(t, today);
   el.undo.disabled = count === 0;
 
