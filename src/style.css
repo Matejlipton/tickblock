@@ -480,25 +480,23 @@ footer {
 .amount-add:active { transform: scale(.94); }
 
 /* ---------- focus timer: pixel hourglass + time (ui/focus.js) ---------- */
-/* The glass: 11 × 13 pixels of 6 px. --hg (height) = the count row's 78 px band, so the
-   glass and the pixel count share their top and bottom edges; --hg-w = its width. */
-.focus { --hg: 78px; --hg-w: 66px; margin-left: auto; flex: none; display: flex; align-items: flex-end; gap: 12px; height: var(--hg); }
+/* One unit at the right of the count row: the glass (11 × 13 pixels of 4 px = 44 × 52)
+   with the time (3 × 5 digits of 4 px = 20 tall) right under it, 6 px apart:
+   52 + 6 + 20 = the row's 78 px band, so the glass top is level with the count's top
+   and the time's bottom with its bottom (and the unit's). */
+.focus { --hg: 52px; --hg-w: 44px; margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 78px; }
 .focus svg { stroke: none; } /* pixels are filled squares; the global svg rule strokes line icons */
 
-/* The time sits left of the glass in a fixed-width column, so nothing moves
-   when ‹ › appear on pause (they only turn visible; their space is always kept).
-   80 px = ‹ PAUSED ›, the widest row that shows the arrows. */
-.ft { width: 80px; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+/* The time under the glass with ‹ › either side; the arrows only turn visible on
+   pause (their space is always kept), so nothing moves. */
+.ft { display: flex; align-items: center; gap: 3px; height: 20px; }
 .ft.shake { animation: shake .32s; }
-/* Pixel digits (ui/focus.js draws them as 4 px squares, like the glass's 5 px). */
+/* Pixel digits (ui/focus.js draws them as 4 px squares, the glass's grid). */
 .ft-clock { display: flex; justify-content: center; }
 .ft-digits { display: block; overflow: visible; }
 .ft-digits .on { fill: var(--text); transition: fill .2s; }
 .ft-digits .off { fill: #1a1a1a; }
 .focus.running .ft-digits { filter: drop-shadow(0 0 3px rgba(255, 255, 255, .25)); }
-.ft-row { display: flex; align-items: center; justify-content: center; gap: 3px; height: 16px; }
-/* letter-spacing leaves a gap after the last letter; pull it back so the word is truly centred */
-.ft-label { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; margin-right: -.1em; color: var(--accent); white-space: nowrap; }
 .ft-arrow {
   visibility: hidden; width: 16px; height: 16px; display: grid; place-items: center;
   font-family: var(--mono); font-size: 14px; line-height: 1; color: var(--accent); border: 1px solid transparent;
@@ -510,7 +508,6 @@ footer {
 .focus.paused .ft-clock { animation: ftBlink 1.2s steps(1) infinite; }
 @keyframes ftBlink { 50% { opacity: .3; } }
 .focus.idle .ft-digits .on, .focus.busy .ft-digits .on { fill: var(--muted); }
-.focus.idle .ft-label, .focus.busy .ft-label { color: var(--dim); }
 /* Done: time is up and the session waits for SAVE +1 / DISCARD. */
 .focus.done .ft-digits .on { fill: var(--accent); }
 .focus.done .hg-sand { animation: hgWait 1.6s ease-in-out infinite; }
@@ -544,24 +541,23 @@ footer {
 
 /* Hover / keyboard focus: the glass dims and the buttons fade in over it. */
 .hg-ctrl {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 5px;
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px;
   opacity: 0; transition: opacity .15s;
 }
 .hg-wrap:hover .hg-ctrl, .hg-wrap:has(:focus-visible) .hg-ctrl { opacity: 1; }
 .hg-wrap:hover .hg, .hg-wrap:has(:focus-visible) .hg { opacity: .2; }
 .hg-btn {
-  width: 28px; height: 28px; display: grid; place-items: center;
+  width: 20px; height: 20px; display: grid; place-items: center;
   background: #000; border: 1px solid var(--accent);
   transition: transform .12s var(--pop), background .15s;
 }
 .hg-btn:hover { background: color-mix(in srgb, var(--accent) 20%, #000); }
 .hg-btn:active { transform: scale(.88); }
-.hg-btn .icon { width: 12px; height: 12px; }
+.hg-btn .icon { width: 10px; height: 10px; }
 .hg-btn .icon .on { fill: var(--accent); }
-.hg-btn.stop .icon { width: 10px; height: 10px; }
 .hg-btn.stop .icon .on { fill: var(--text); }
 .focus.idle .hg-btn:first-child, .focus.busy .hg-btn:first-child, .focus.done .hg-btn:first-child { width: var(--hg-w); height: var(--hg); border-color: transparent; background: transparent; }
-.focus.idle .hg-btn .icon, .focus.busy .hg-btn .icon, .focus.done .hg-btn .icon { width: 22px; height: 22px; filter: drop-shadow(0 0 5px var(--accent)); }
+.focus.idle .hg-btn .icon, .focus.busy .hg-btn .icon, .focus.done .hg-btn .icon { width: 20px; height: 20px; filter: drop-shadow(0 0 5px var(--accent)); }
 
 /* ---------- end session popover (ui/endsession.js) ---------- */
 /* Small, like the heatmap day popover: dark panel under the hourglass. SAVE is an

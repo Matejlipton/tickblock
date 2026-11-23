@@ -1,8 +1,9 @@
 // The focus timer on the card: a pixel hourglass (solid square pixels, like the
 // blocks and heatmap) whose sand shows exactly how far the session is, with the
-// time beside it. Controls appear on hover: ▶ when idle, ❚❚ / ■ while running,
-// ▶ / ■ while paused (and ‹ › beside PAUSED to change the time left), and a tick
-// when time is up (DONE) to open the SAVE +1 / DISCARD popup again.
+// time right under it — one unit on the same 4 px grid. Controls appear on hover:
+// ▶ when idle, ❚❚ / ■ while running, ▶ / ■ while paused (and ‹ › either side of
+// the time to change what's left), and a tick when time is up (DONE) to open the
+// SAVE +1 / DISCARD popup again. The state shows as colour / blink, not a word.
 // Read-only: it draws store.state; clicks are wired in main.js via `data-act`.
 import { activeTracker } from '../model.js';
 import { CENTER, COLS, GRID, NECK_ROW, ROWS, fallRows, sandCells } from '../sand.js';
@@ -43,21 +44,18 @@ function pixelIcon(rows) {
 /* ---------- build once ---------- */
 const root = $('focus');
 root.innerHTML =
-  '<div class="ft">' +
-  '<div class="ft-clock" role="timer"></div>' +
-  '<div class="ft-row">' +
-  '<button class="ft-arrow" data-act="less" aria-label="One minute less" title="−1 min (←)">‹</button>' +
-  '<span class="ft-label"></span>' +
-  '<button class="ft-arrow" data-act="more" aria-label="One minute more" title="+1 min (→)">›</button>' +
-  '</div></div>' +
   '<div class="hg-wrap">' +
   '<div class="hg-ctrl">' +
   '<button class="hg-btn" data-act="primary"></button>' +
   '<button class="hg-btn stop" data-act="stop" aria-label="Stop focus session" title="Stop"></button>' +
-  '</div></div>';
+  '</div></div>' +
+  '<div class="ft">' +
+  '<button class="ft-arrow" data-act="less" aria-label="One minute less" title="−1 min (←)">‹</button>' +
+  '<div class="ft-clock" role="timer"></div>' +
+  '<button class="ft-arrow" data-act="more" aria-label="One minute more" title="+1 min (→)">›</button>' +
+  '</div>';
 const timeCol = /** @type {HTMLElement} */ (root.querySelector('.ft'));
 const clock = /** @type {HTMLElement} */ (root.querySelector('.ft-clock'));
-const label = /** @type {HTMLElement} */ (root.querySelector('.ft-label'));
 const wrap = /** @type {HTMLElement} */ (root.querySelector('.hg-wrap'));
 const primary = /** @type {HTMLButtonElement} */ (root.querySelector('[data-act="primary"]'));
 const stopBtn = /** @type {HTMLButtonElement} */ (root.querySelector('[data-act="stop"]'));
@@ -158,7 +156,7 @@ export function renderFocus() {
   for (const m of ['idle', 'running', 'paused', 'done', 'busy']) root.classList.toggle(m, v.mode === m);
   drawSand(v.mode === 'busy' ? 0 : v.f);
   drawClock(v.text);
-  label.textContent = LABELS[v.mode];
+  clock.title = LABELS[v.mode];
   if (v.mode === 'running') setPrimary('pause', 'Pause');
   else if (v.mode === 'paused') setPrimary('play', 'Resume');
   else if (v.mode === 'done') setPrimary('check', 'Save or discard the session');
