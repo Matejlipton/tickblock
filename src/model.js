@@ -148,6 +148,12 @@ export function progress(t, today) {
   return { count, goal, done: count >= goal, pct: Math.round((count / goal) * 100) };
 }
 
+/** What a tab shows: pct is capped at 100 (null with no goal); done = goal reached. @param {Tracker} t @param {string} today */
+export function tabProgress(t, today) {
+  const { count, goal, done, pct } = progress(t, today);
+  return { count, goal, done, pct: pct === null ? null : Math.min(100, pct) };
+}
+
 /** Heatmap shade 0–4: none, under half, under goal, goal, 150%+. With no goal: any entry = 3. @param {number} count @param {number | null} goal */
 export function heatLevel(count, goal) {
   if (count === 0) return 0;

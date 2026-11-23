@@ -6,17 +6,21 @@ import { el } from './dom.js';
 import { renderHeatmap } from './heatmap.js';
 import { refreshPopover } from './popover.js';
 import { renderStats } from './stats.js';
+import { renderTabs } from './tabs.js';
+import { applyAccent } from './theme.js';
 
 /** @param {{ bump?: boolean }} [opts] bump = animate numbers that changed */
 export function render(opts = {}) {
+  const t = activeTracker(store.state);
+  applyAccent(t.color);
+  renderTabs();
   renderCard(opts);
   renderStats(opts);
   renderHeatmap();
   refreshPopover();
 
   const { settings } = store.state;
-  const goal = activeTracker(store.state).goal;
-  el.goalVal.textContent = goal === null ? '—' : String(goal);
+  el.goalVal.textContent = t.goal === null ? '—' : String(t.goal);
   el.soundBtn.classList.toggle('off', !settings.sound);
   el.soundLbl.textContent = settings.sound ? 'SOUND' : 'MUTED';
   el.pin.classList.toggle('on', settings.pinned);

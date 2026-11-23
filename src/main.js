@@ -6,6 +6,7 @@ import { celebrateOnce, loadState, onStoreError, store } from './store.js';
 import { $, el } from './ui/dom.js';
 import { closePopover, openPopover } from './ui/popover.js';
 import { render } from './ui/render.js';
+import { tabAddButton, tabStrip } from './ui/tabs.js';
 
 setSoundSource(() => store.state.settings.sound);
 onStoreError((msg) => toast(msg, 'amber'));
@@ -32,6 +33,22 @@ document.addEventListener('click', (e) => {
   if (button && e.detail > 0) button.blur();
 });
 
+/* ---------- tab strip ---------- */
+tabStrip.addEventListener('click', (e) => {
+  if (!(e.target instanceof Element)) return;
+  if (e.target.closest('.tab-add') === tabAddButton) { act.newTracker(); return; }
+  const tab = e.target.closest('.tab');
+  if (tab instanceof HTMLElement && tab.dataset.id) act.switchTracker(tab.dataset.id);
+});
+tabStrip.addEventListener('dblclick', (e) => {
+  const tab = e.target instanceof Element ? e.target.closest('.tab') : null;
+  if (tab instanceof HTMLElement && tab.dataset.id) act.startRename(tab.dataset.id);
+});
+// A mouse wheel scrolls an overflowing strip sideways.
+tabStrip.addEventListener('wheel', (e) => {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabStrip.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
+
 /* ---------- heatmap popover ---------- */
 el.heat.addEventListener('click', (e) => {
   const cell = e.target instanceof Element ? e.target.closest('.cell') : null;
@@ -52,13 +69,18 @@ document.addEventListener('keydown', (e) => {
   if (typing) return;
   // A button focused with Tab: let Enter/Space press that button.
   if ((e.key === 'Enter' || e.key === ' ') && t instanceof HTMLButtonElement) return;
-  if (e.repeat || e.altKey || e.metaKey) return;
+  if (e.altKey || e.metaKey) return;
 
   const key = e.key.toLowerCase();
   if (e.ctrlKey) {
+    if (key === 'tab') { e.preventDefault(); act.cycleTracker(e.shiftKey ? -1 : 1); return; } // repeat allowed: hold to flip
+    if (e.repeat) return;
     if (key === 'z' && !e.shiftKey) { e.preventDefault(); closePopover(); act.undoOne(); }
+    else if (key === 't') { e.preventDefault(); act.newTracker(); }
+    else if (/^digit[1-9]$/.test(e.code.toLowerCase())) { e.preventDefault(); act.switchToIndex(Number(e.code.slice(-1)) - 1); }
     return;
   }
+  if (e.repeat) return;
   if (key === ' ' || key === 'enter' || key === '+' || key === '=') {
     e.preventDefault(); closePopover(); act.addOne();
   } else if (key === 'backspace' || key === '-') {

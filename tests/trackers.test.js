@@ -1,7 +1,48 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createTracker, newState, newTrackerId, normalizeState } from '../src/trackers.js';
+import {
+  addTracker, createTracker, newState, newTrackerId, nextColor, nextTrackerName, normalizeState, renameTracker, visibleTrackers,
+} from '../src/trackers.js';
 import { NOW } from './helpers.js';
+
+describe('tabs', () => {
+  it('lists non-archived trackers in order', () => {
+    const s = newState(NOW);
+    const b = addTracker(s, NOW);
+    const c = addTracker(s, NOW);
+    b.archived = true;
+    assert.deepEqual(visibleTrackers(s).map((t) => t.id), [s.trackers[0].id, c.id]);
+  });
+
+  it('adds trackers with the next free colour and name, and selects them', () => {
+    const s = newState(NOW);
+    const b = addTracker(s, NOW);
+    assert.deepEqual([b.name, b.color, s.settings.activeTrackerId], ['Tracker 2', 'cyan', b.id]);
+    const c = addTracker(s, NOW);
+    assert.deepEqual([c.name, c.color], ['Tracker 3', 'magenta']);
+    renameTracker(b, 'Water');
+    assert.equal(nextTrackerName(s), 'Tracker 2');
+  });
+
+  it('reuses colours freed by archiving, then cycles', () => {
+    const s = newState(NOW);
+    for (let i = 0; i < 5; i++) addTracker(s, NOW);
+    assert.deepEqual(s.trackers.map((t) => t.color), ['green', 'cyan', 'magenta', 'orange', 'amber', 'white']);
+    assert.equal(nextColor(s), 'green');
+    s.trackers[2].archived = true;
+    assert.equal(nextColor(s), 'magenta');
+  });
+
+  it('renames with tidy whitespace, a length cap, and no blank names', () => {
+    const t = createTracker({ name: 'Tasks' }, NOW);
+    assert.equal(renameTracker(t, '  Paid   work  '), true);
+    assert.equal(t.name, 'Paid work');
+    assert.equal(renameTracker(t, '   '), false);
+    assert.equal(renameTracker(t, 'Paid work'), false);
+    renameTracker(t, 'x'.repeat(40));
+    assert.equal(t.name.length, 24);
+  });
+});
 
 describe('creating', () => {
   it('makes readable, unique ids', () => {

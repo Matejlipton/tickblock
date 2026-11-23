@@ -2,6 +2,7 @@
 
 A tiny Windows app that counts the tasks you finish each day (studies, tickets, reps, pages, anything) — black, bold, neon, with confetti when you hit your goal.
 
+- **Several trackers** as tabs (e.g. Studies, Water, Reading); each tab shows today's progress and a ✔ when its goal is hit. Switch with a click, `Ctrl+1…9` or `Ctrl+Tab`; **+** (`Ctrl+T`) adds one, double-click a tab to rename it. The whole app takes the active tracker's colour.
 - **+1 button** (or `Space` / `Enter`) for each finished task, **Undo** (or `Backspace`) for mistakes
 - **Daily goal** with a block progress bar; the card lights up green when you hit it
 - **Streak** of days you hit your goal, **best day**, **this week**, **all-time total**
@@ -77,6 +78,7 @@ npm run build      # -> src-tauri\target\release\tickblock.exe
 
 - `src/` — the UI as plain ES modules (no bundler): `model.js` holds the pure logic, `trackers.js` creating and cleaning up data, `io.js` export/import, `store.js` saving, `actions.js` what buttons do, `ui/` the drawing, `fx/` the effects. Opening `src/` in a normal browser works too (it falls back to `localStorage`), which is handy for design tweaks.
 - `tests/` — unit tests for the pure modules.
+- `scripts/preview.py` — serves `src/` without caching, for previewing the UI in a browser.
 - `src-tauri/src/main.rs` — a small storage layer: reads/writes the file as text, backups, damaged-file recovery, file dialogs, single-instance lock.
 - `scripts/make_icon.py` → `app-icon.png`, then `npm run icon` regenerates `src-tauri/icons/`.
 

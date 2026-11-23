@@ -100,6 +100,11 @@ export const sfx = (() => {
       if (!soundOn()) return;
       tone(330, 0, 0.12, 'triangle', 0.06, 1.3);
     },
+    /** Soft blip when switching trackers; pitch follows the tab position. */
+    switch(index = 0) {
+      if (!soundOn()) return;
+      tone(note(SCALE[index % SCALE.length] - 5), 0, 0.07, 'triangle', 0.035, 1.1);
+    },
     goal() {
       if (!soundOn()) return;
       [0, 4, 7, 12, 16].forEach((s, i) => tone(note(s), i * 0.07, 0.22, 'square', 0.05));

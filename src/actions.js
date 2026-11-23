@@ -7,9 +7,11 @@ import {
   removeLastEntry, setGoal, streakInfo, total,
 } from './model.js';
 import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
-import { el, retrigger } from './ui/dom.js';
-import { popoverKey } from './ui/popover.js';
+import { addTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
+import { $, el, retrigger } from './ui/dom.js';
+import { closePopover, popoverKey } from './ui/popover.js';
 import { render } from './ui/render.js';
+import { beginRename, tabIndex } from './ui/tabs.js';
 
 const nowIso = () => new Date().toISOString();
 
@@ -69,6 +71,64 @@ export function undoOne() {
   render();
   retrigger(el.count, 'drop');
   sfx.undo();
+}
+
+/* ---------- trackers / tabs ---------- */
+
+/** Slide the card in from the right (moving to a later tab) or the left. @param {boolean} fromRight */
+function slideCard(fromRight) {
+  const body = $('todayBody');
+  body.classList.remove('swap-l', 'swap-r');
+  retrigger(body, fromRight ? 'swap-r' : 'swap-l');
+}
+
+/** Show another tracker; the card slides in from that tab's side. @param {string} id */
+export function switchTracker(id) {
+  const from = tabIndex(activeTracker(store.state).id);
+  const to = tabIndex(id);
+  if (to < 0 || to === from) return;
+  store.state.settings.activeTrackerId = id;
+  persist();
+  closePopover();
+  render();
+  slideCard(to > from);
+  sfx.switch(to);
+}
+
+/** Next / previous tab, wrapping around (Ctrl+Tab / Ctrl+Shift+Tab). @param {number} delta */
+export function cycleTracker(delta) {
+  const list = visibleTrackers(store.state);
+  const i = tabIndex(activeTracker(store.state).id);
+  switchTracker(list[(i + delta + list.length) % list.length].id);
+}
+
+/** Ctrl+1…9. @param {number} index zero-based */
+export function switchToIndex(index) {
+  const t = visibleTrackers(store.state)[index];
+  if (t) switchTracker(t.id);
+}
+
+/** "+" tab / Ctrl+T: add a tracker in the next free colour, select it, and start renaming it. */
+export function newTracker() {
+  const before = tabIndex(activeTracker(store.state).id);
+  const t = addTracker(store.state, nowIso());
+  persist();
+  closePopover();
+  render();
+  slideCard(tabIndex(t.id) > before);
+  sfx.goal();
+  toast('New tracker · type a name, Enter to save');
+  startRename(t.id);
+}
+
+/** Begin inline renaming of a tab. @param {string} id */
+export function startRename(id) {
+  beginRename(id, (name) => {
+    const t = store.state.trackers.find((x) => x.id === id);
+    if (!t || !rename(t, name)) return;
+    persist();
+    render();
+  });
 }
 
 /** +1 / −1 on the day open in the heatmap popover. @param {number} delta */

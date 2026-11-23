@@ -49,6 +49,39 @@ export function newState(nowIso) {
   };
 }
 
+/** Trackers shown as tabs (not archived), in order. @param {State} s */
+export const visibleTrackers = (s) => s.trackers.filter((t) => !t.archived);
+
+/** First colour no visible tracker uses yet; cycles once all are taken. @param {State} s */
+export function nextColor(s) {
+  const used = new Set(visibleTrackers(s).map((t) => t.color));
+  return COLORS.find((c) => !used.has(c)) || COLORS[visibleTrackers(s).length % COLORS.length];
+}
+
+/** "Tracker 2", "Tracker 3"… — the first name not taken (case-insensitive). @param {State} s */
+export function nextTrackerName(s) {
+  const taken = new Set(s.trackers.map((t) => t.name.toLowerCase()));
+  for (let n = 2; ; n++) if (!taken.has(`tracker ${n}`)) return `Tracker ${n}`;
+}
+
+/** Add a tracker with the next free colour and name, and make it active. @param {State} s @param {string} nowIso */
+export function addTracker(s, nowIso) {
+  const t = createTracker({ name: nextTrackerName(s), color: nextColor(s) }, nowIso, s.trackers.map((x) => x.id));
+  s.trackers.push(t);
+  s.settings.activeTrackerId = t.id;
+  return t;
+}
+
+export const NAME_MAX = 24;
+
+/** Rename (trimmed, spaces collapsed, max NAME_MAX). Blank keeps the old name. Returns whether it changed. @param {Tracker} t @param {string} name */
+export function renameTracker(t, name) {
+  const clean = name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
+  if (!clean || clean === t.name) return false;
+  t.name = clean;
+  return true;
+}
+
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const num = (x, fallback) => (typeof x === 'number' && Number.isFinite(x) ? x : fallback);
 const goalValue = (g) => (g === null ? null : typeof g === 'number' && Number.isFinite(g) ? Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.round(g))) : undefined);

@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import {
   activeTracker, addDays, addEntry, averageLastDays, bestExcept, countOf, dayKey, dayLabel, entriesOf,
   goalMet, goalOf, heatLevel, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
-  progress, removeLastEntry, setGoal, streakInfo, total, weekTotal,
+  progress, removeLastEntry, setGoal, streakInfo, tabProgress, total, weekTotal,
 } from '../src/model.js';
 import { createTracker, newState } from '../src/trackers.js';
 import { NOW, mkTracker } from './helpers.js';
@@ -77,6 +77,12 @@ describe('reading a tracker', () => {
     const t = mkTracker({ '2026-11-15': 100, '2026-11-16': 1, '2026-11-19': 2, '2026-11-22': 3, '2026-11-23': 100 });
     assert.equal(weekTotal(t, T), 6);
     assert.equal(averageLastDays(mkTracker({ [T]: 7, '2026-11-16': 7, '2026-11-15': 99 }), T, 7), 2);
+  });
+
+  it('gives tabs a capped percentage and a done flag', () => {
+    assert.deepEqual(tabProgress(mkTracker({ [T]: 6 }), T), { count: 6, goal: 10, done: false, pct: 60 });
+    assert.deepEqual(tabProgress(mkTracker({ [T]: 25 }), T), { count: 25, goal: 10, done: true, pct: 100 });
+    assert.deepEqual(tabProgress(mkTracker({ [T]: 2 }, { goal: null }), T), { count: 2, goal: null, done: false, pct: null });
   });
 
   it('shades the heatmap; no goal means any entry is full colour', () => {
