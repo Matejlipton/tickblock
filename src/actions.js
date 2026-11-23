@@ -10,7 +10,7 @@ import {
 import { formatMoney } from './money.js';
 import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
 import {
-  ADJUST_SEC, adjustTimer, elapsedSec, finishTimer, isDone, isFinished, isPaused, pauseTimer, resumeTimer, startTimer,
+  ADJUST_SEC, adjustTimer, elapsedSec, finishTimer, isDone, isFinished, isPaused, pauseTimer, resumeTimer, startTimer, timerSnapshot,
 } from './timer.js';
 import { addTracker, applyPreset, blocksFocusOff, deleteTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
 import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
@@ -260,6 +260,7 @@ function finishFocus(whileClosed = false) {
   render();
   kickHourglass();
   sfx.chime();
+  syncTaskbar();
   if (whileClosed) toast('Session finished while the app was closed', 'white');
   promptDone(switched);
 }
@@ -273,18 +274,50 @@ function promptDone(afterSlide) {
   askStopFocus({ afterSlide });
 }
 
-/** Every few hundred ms: notice time running out, else redraw the sand + tab (cheap). */
+/**
+ * Every few hundred ms (and when the Rust side says time's up): notice time running
+ * out, else redraw the sand + tab (cheap).
+ */
 export function tickFocus() {
+  if (!store.loaded) return;
+  syncTaskbar(); // also with no session, so SAVE / DISCARD clear the taskbar
   const tm = store.state.timer;
-  if (!tm || !store.loaded) return;
+  if (!tm) return;
   if (isFinished(tm, nowMs())) { finishFocus(); return; }
   renderFocus();
   renderTabTimer();
 }
 
+let sentSnapshot = '';
+let syncFailed = false;
+/**
+ * Tell the Rust side (taskbar title + bar, finishing while minimized) about the session,
+ * only when it changed: a running session's snapshot stays the same as time passes.
+ */
+function syncTaskbar() {
+  const tm = store.state.timer;
+  const snap = JSON.stringify(timerSnapshot(tm, timerTracker()?.name ?? ''));
+  if (snap === sentSnapshot) return;
+  sentSnapshot = snap;
+  api.timerSync(JSON.parse(snap)).catch((e) => {
+    sentSnapshot = ''; // try again next tick, but only say so once
+    if (!syncFailed) { syncFailed = true; reportFailure('Taskbar timer')(e); }
+  });
+}
+
+/**
+ * The Rust side keeps time while the window is minimized (page timers slow down then):
+ * when it says time's up, run the tick now. Its warnings (e.g. no notification) are toasts.
+ */
+export function listenForTimer() {
+  api.onTimerFinished(tickFocus).catch(reportFailure('Timer events'));
+  api.onTimerWarning((msg) => toast(msg, 'amber')).catch(reportFailure('Timer events'));
+}
+
 /** On launch: a session that ran out while the app was closed, or was left waiting, asks SAVE +1 / DISCARD. */
 export function finishFocusOnBoot() {
   const tm = store.state.timer;
+  syncTaskbar();
   if (!tm) return;
   if (isFinished(tm, nowMs())) { finishFocus(true); return; }
   const t = timerTracker();

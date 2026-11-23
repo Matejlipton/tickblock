@@ -167,6 +167,7 @@ addEventListener('focus', checkDay);
     render();
     for (const note of notes) toast(note, 'amber');
     act.finishFocusOnBoot();
+    act.listenForTimer();
   } catch (e) {
     render();
     toast(`COULDN'T LOAD HISTORY: ${e}`, 'amber');

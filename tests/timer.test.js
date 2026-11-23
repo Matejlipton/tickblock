@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   MAX_SEC, MIN_SEC, adjustTimer, cleanTimer, elapsedSec, finishTimer, formatClock, formatDuration, fraction, isDone, isFinished, isPaused, pauseTimer,
-  remainingSec, resumeTimer, startTimer,
+  remainingSec, resumeTimer, startTimer, timerSnapshot,
 } from '../src/timer.js';
 import { NOW } from './helpers.js';
 
@@ -143,5 +143,34 @@ describe('focus timer', () => {
     assert.equal(paused?.pausedRemainingSec, 1500, 'never more left than planned');
     const { plannedSec, ...older } = ok; // saved before plannedSec existed
     assert.equal(cleanTimer(older, ['a'])?.plannedSec, 1500);
+  });
+});
+
+describe('taskbar snapshot', () => {
+  it('is idle without a session', () => {
+    assert.deepEqual(timerSnapshot(null), { kind: 'idle', endsAt: null, remainingSec: 0, scaleSec: 0, durationSec: 0, trackerName: '' });
+  });
+
+  it('carries endsAt while running and stays the same as time passes', () => {
+    const t = startTimer('a', 25, T0, NOW);
+    const s = timerSnapshot(t, 'Studies');
+    assert.deepEqual(s, { kind: 'running', endsAt: T0 + 25 * MIN, remainingSec: 0, scaleSec: 1500, durationSec: 1500, trackerName: 'Studies' });
+  });
+
+  it('carries the time left while paused, on the sand scale after ‹ ›', () => {
+    const t = startTimer('a', 25, T0, NOW);
+    pauseTimer(t, T0 + 10 * MIN);
+    assert.equal(timerSnapshot(t).kind, 'paused');
+    assert.equal(timerSnapshot(t).remainingSec, 900);
+    adjustTimer(t, -60);
+    assert.equal(timerSnapshot(t).scaleSec, 1500, 'cutting time keeps the scale');
+    adjustTimer(t, 60 * 30);
+    assert.equal(timerSnapshot(t).scaleSec, t.durationSec, 'added time stretches it');
+  });
+
+  it('is done once time is up (paused at 0)', () => {
+    const t = startTimer('a', 25, T0, NOW);
+    finishTimer(t);
+    assert.deepEqual([timerSnapshot(t).kind, timerSnapshot(t).remainingSec], ['done', 0]);
   });
 });

@@ -2,7 +2,7 @@
 // src/ is opened in a normal browser (handy for design work).
 // The backend only moves text around; all data rules live in the JS modules.
 
-function tauriApi(core) {
+function tauriApi(core, events) {
   const call = (cmd, args) => core.invoke(cmd, args);
   return {
     isPreview: false,
@@ -20,6 +20,12 @@ function tauriApi(core) {
     setPinned: (on) => call('set_pinned', { on }),
     minimize: () => call('win_minimize'),
     close: () => call('win_close'),
+    /** Mirror the focus timer onto the taskbar (title + progress bar). @param {import('./timer.js').Snapshot} snapshot */
+    timerSync: (snapshot) => call('timer_sync', { snapshot }),
+    /** Time's up, noticed by the Rust side (it keeps time while the window is minimized). @param {() => void} cb */
+    onTimerFinished: (cb) => events.listen('focus-finished', () => cb()),
+    /** Something the Rust side couldn't do (e.g. show a notification). @param {(msg: string) => void} cb */
+    onTimerWarning: (cb) => events.listen('focus-warning', (/** @type {{ payload: string }} */ e) => cb(e.payload)),
   };
 }
 
@@ -38,8 +44,11 @@ function previewApi() {
     setPinned: async () => {},
     minimize: async () => {},
     close: async () => {},
+    timerSync: async () => {},
+    onTimerFinished: async () => {},
+    onTimerWarning: async () => {},
   };
 }
 
 const core = window.__TAURI__ && window.__TAURI__.core;
-export const api = core ? tauriApi(core) : previewApi();
+export const api = core ? tauriApi(core, window.__TAURI__.event) : previewApi();

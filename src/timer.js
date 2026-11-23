@@ -93,6 +93,30 @@ export function adjustTimer(t, deltaSec) {
   return true;
 }
 
+/**
+ * @typedef {{ kind: 'idle' | 'running' | 'paused' | 'done', endsAt: number | null, remainingSec: number,
+ *   scaleSec: number, durationSec: number, trackerName: string }} Snapshot
+ */
+
+/**
+ * What the taskbar side (src-tauri/src/focus.rs) needs: it shows the time left and the
+ * sand's share on the taskbar, and ends a running session on time while minimized.
+ * Stays the same while a session runs (time left comes from `endsAt`), so it only
+ * changes when the session does. @param {Timer | null} t @param {string} [trackerName]
+ * @returns {Snapshot}
+ */
+export function timerSnapshot(t, trackerName = '') {
+  if (!t) return { kind: 'idle', endsAt: null, remainingSec: 0, scaleSec: 0, durationSec: 0, trackerName: '' };
+  return {
+    kind: isDone(t) ? 'done' : isPaused(t) ? 'paused' : 'running',
+    endsAt: t.endsAt,
+    remainingSec: t.endsAt === null ? Math.max(0, t.pausedRemainingSec ?? 0) : 0,
+    scaleSec: Math.max(t.plannedSec ?? t.durationSec, t.durationSec), // same scale as fraction()
+    durationSec: t.durationSec,
+    trackerName,
+  };
+}
+
 /** "24:37" (minutes can go past 59: "105:00"). Rounds up, so 0:00 only shows at the end. @param {number} sec */
 export function formatClock(sec) {
   const s = Math.max(0, Math.ceil(sec - 1e-6));

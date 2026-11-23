@@ -26,8 +26,16 @@
     }
   },
   "bundle": {
-    "active": false,
-    "targets": "all",
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "publisher": "Tickblock",
+    "shortDescription": "Daily task counter",
+    "longDescription": "A small desktop counter for tasks done each day, with goals, streaks and a focus timer.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -1,7 +1,10 @@
 // Tickblock — Rust side: a small, safe storage layer. It reads and writes the
 // history file as text, keeps backups, recovers a damaged file, shows file
 // dialogs and controls the window. All rules about trackers live in JS (src/).
+// focus.rs mirrors the focus timer onto the taskbar and ends it on time in the background.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod focus;
 
 use serde::Serialize;
 use std::fs;
@@ -277,10 +280,12 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let dir = app.path().document_dir()?.join(DATA_FOLDER);
             fs::create_dir_all(dir.join("backups"))?;
             app.manage(Store { dir, read_only: AtomicBool::new(false) });
+            app.manage(focus::start(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -292,7 +297,8 @@ fn main() {
             open_data_folder,
             set_pinned,
             win_minimize,
-            win_close
+            win_close,
+            focus::timer_sync
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tickblock");

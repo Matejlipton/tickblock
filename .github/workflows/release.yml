@@ -1,0 +1,48 @@
+# Pushing a version tag (e.g. `git tag v1.1.0 && git push --tags`) builds the Windows
+# installers (setup .exe + .msi) and attaches them to a DRAFT release. Nothing is public
+# until the draft is published by hand. The tag must match the version in tauri.conf.json.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # create the draft release and upload the installers
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:rust
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Tickblock ${{ github.ref_name }}
+          releaseBody: |
+            Windows installers:
+            - **Tickblock_…_x64-setup.exe**: installs for you only, no admin needed (recommended).
+            - **Tickblock_…_x64_en-US.msi**: installs for all users (asks for admin).
+
+            Not code-signed: Windows may show "Windows protected your PC" the first time.
+            Click **More info → Run anyway**. Your data stays in Documents\Tickblock Data.
+          releaseDraft: true
+          prerelease: false
