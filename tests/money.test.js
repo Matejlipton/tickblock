@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { MAX_CENTS, centsToInput, currencySymbol, formatMoney, isCurrency, parseMoney } from '../src/money.js';
+import { MAX_CENTS, centsToInput, currencySymbol, formatMoney, formatMoneyShort, isCurrency, parseMoney } from '../src/money.js';
 
 describe('money', () => {
   it('formats cents in the tracker currency', () => {
@@ -10,6 +10,12 @@ describe('money', () => {
     assert.equal(formatMoney(123456, 'USD'), '$1,234.56');
     assert.equal(formatMoney(5, 'XYZ'), '$0.05'); // unknown currency falls back to USD
     assert.equal(centsToInput(150), '1.50');
+  });
+
+  it('shortens big amounts for small tiles', () => {
+    const cases = [[975, '£9.75'], [12345, '£123.45'], [99999, '£999.99'], [123456, '£1,235'], [999999, '£10,000'],
+      [1234567, '£12.3k'], [9999999, '£99.9k'], [12345678, '£123k'], [0, '£0.00']];
+    for (const [cents, text] of cases) assert.equal(formatMoneyShort(cents, 'GBP'), text, String(cents));
   });
 
   it('reads typed amounts with either decimal mark', () => {

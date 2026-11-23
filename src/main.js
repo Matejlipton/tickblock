@@ -73,7 +73,9 @@ document.addEventListener('click', (e) => {
 /* ---------- keyboard ---------- */
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (act.isEditorOpen()) act.closeEditor(); else closePopover();
+    if (act.isAmountOpen()) act.closeAmount();
+    else if (act.isEditorOpen()) act.closeEditor();
+    else closePopover();
     return;
   }
   const t = e.target;

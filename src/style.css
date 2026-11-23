@@ -238,7 +238,8 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 .stat .v { font-size: 28px; font-weight: 500; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .stat .sub { font-family: var(--mono); font-size: 9px; letter-spacing: .08em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat .v.tick { animation: bump .42s var(--pop); }
-.stat .v.long { font-size: 21px; } /* 5+ digits must fit a quarter of the window */
+.stat .v.long { font-size: 21px; } /* 5+ characters must fit a quarter of the window */
+.stat .v.longer { font-size: 17px; } /* 7+ (e.g. £123.45) */
 #streakStat.alive { border-color: var(--orange); box-shadow: 0 0 24px -10px rgba(255, 106, 26, .8); }
 #streakStat.alive .v { color: var(--orange); }
 #streakStat.at-risk .sub { color: var(--orange); }
@@ -351,7 +352,7 @@ footer {
 .f-swatch:hover { transform: scale(1.12); }
 .f-swatch.on { outline: 2px solid var(--text); outline-offset: 2px; box-shadow: 0 0 16px -2px var(--c); }
 
-.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.presets { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .preset {
   padding: 8px 10px; text-align: left; border: 1px solid var(--line-2); background: var(--panel);
   font-family: var(--mono); letter-spacing: .08em; transition: border-color .15s, transform .12s var(--pop);
@@ -369,6 +370,35 @@ footer {
 .btn-delete.armed { background: var(--danger); color: #fff; animation: shake .32s; }
 .btn-delete:disabled { opacity: .3; cursor: default; }
 @keyframes shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+
+/* ---------- "ask each time" amount box (ui/amount.js) ---------- */
+.amount {
+  position: fixed; z-index: 65; display: none; padding: 10px;
+  background: var(--panel-2); border: 1px solid var(--accent); font-family: var(--mono);
+  box-shadow: 0 16px 40px -10px #000, 0 0 26px -10px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.amount.open { display: block; animation: popIn .2s var(--pop); }
+.amount.shake { animation: shake .32s; }
+.amount-label { font-size: 10px; letter-spacing: .1em; color: var(--muted); margin-bottom: 8px; }
+.amount-row { display: flex; align-items: stretch; height: 40px; }
+.amount-symbol {
+  min-width: 34px; display: grid; place-items: center; flex: none;
+  border: 1px solid var(--line-2); border-right: 0; background: var(--panel); color: var(--accent); font-size: 15px;
+}
+.amount-input {
+  flex: 1; min-width: 0; padding: 0 10px; outline: none;
+  background: var(--panel); border: 1px solid var(--line-2); color: var(--text);
+  font-family: var(--sans); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: border-color .15s;
+}
+.amount-input:focus { border-color: var(--accent); }
+.amount-add {
+  margin-left: 8px; padding: 0 16px; border-radius: 4px; background: var(--accent); color: #000;
+  font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em;
+  transition: transform .12s var(--pop), filter .15s;
+}
+.amount-add:hover { filter: brightness(1.1); }
+.amount-add:active { transform: scale(.94); }
 
 /* ---------- popover ---------- */
 .popover {

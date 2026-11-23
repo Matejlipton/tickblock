@@ -27,6 +27,20 @@ export function formatMoney(cents, code) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100);
 }
 
+/**
+ * Compact amount for small tiles: "£9.75", "£123.45", "£1,235" (no pence from 1,000),
+ * "£12.3k" from 10,000, "£123k" from 100,000.
+ * @param {number} cents @param {string} code
+ */
+export function formatMoneyShort(cents, code) {
+  const currency = isCurrency(code) ? code : 'USD';
+  const units = cents / 100;
+  if (units < 1000) return formatMoney(cents, currency);
+  if (units < 10000) return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(units);
+  const k = units / 1000;
+  return `${currencySymbol(currency)}${k < 100 ? (Math.floor(k * 10) / 10).toString() : Math.floor(k).toString()}k`;
+}
+
 /** Plain "1.75" for an input field. @param {number} cents */
 export const centsToInput = (cents) => (cents / 100).toFixed(2);
 

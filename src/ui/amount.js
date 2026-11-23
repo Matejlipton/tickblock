@@ -1,0 +1,78 @@
+// "Ask each time" amount box: on a money tracker that asks for every +1, the
+// +1 button opens this box above itself, pre-filled with the last amount.
+// Enter / ADD (or the +1 button again) records it, Esc or a click elsewhere
+// cancels. UI only: the result goes out through handlers from actions.js.
+import { centsToInput, currencySymbol, parseMoney } from '../money.js';
+import { $, el, retrigger } from './dom.js';
+
+/** @typedef {{ onSubmit: (cents: number) => void, onCancel?: () => void }} AmountHandlers */
+
+const box = $('amount');
+box.innerHTML =
+  '<div class="amount-label">HOW MUCH FOR THIS ONE?</div>' +
+  '<div class="amount-row"><span class="amount-symbol"></span>' +
+  '<input class="amount-input" inputmode="decimal" spellcheck="false" aria-label="amount for this +1">' +
+  '<button class="amount-add">ADD</button></div>';
+const symbol = /** @type {HTMLElement} */ (box.querySelector('.amount-symbol'));
+const input = /** @type {HTMLInputElement} */ (box.querySelector('.amount-input'));
+const addBtn = /** @type {HTMLElement} */ (box.querySelector('.amount-add'));
+
+let open = false;
+/** @type {AmountHandlers | null} */
+let handlers = null;
+
+export const isAmountOpen = () => open;
+
+/** @param {AmountHandlers} hs @param {{ cents: number, currency: string }} prefill */
+export function openAmount(hs, prefill) {
+  handlers = hs;
+  open = true;
+  symbol.textContent = currencySymbol(prefill.currency);
+  input.value = centsToInput(prefill.cents);
+  const r = el.add.getBoundingClientRect();
+  box.style.left = `${r.left}px`;
+  box.style.width = `${r.width}px`;
+  box.style.bottom = `${innerHeight - r.top + 8}px`;
+  box.classList.add('open');
+  requestAnimationFrame(() => { input.focus(); input.select(); });
+}
+
+export function closeAmount() {
+  if (!open) return;
+  open = false;
+  handlers = null;
+  box.classList.remove('open', 'shake');
+  if (box.contains(document.activeElement)) /** @type {HTMLElement} */ (document.activeElement).blur();
+}
+
+/** Record what's typed; a value that isn't an amount shakes the box and keeps it open. */
+export function submitAmount() {
+  const cents = parseMoney(input.value);
+  if (cents === undefined) {
+    retrigger(box, 'shake');
+    input.focus();
+    input.select();
+    return;
+  }
+  const h = handlers;
+  closeAmount();
+  h?.onSubmit(cents);
+}
+
+function cancel() {
+  const h = handlers;
+  closeAmount();
+  h?.onCancel?.();
+}
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submitAmount(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+});
+addBtn.addEventListener('click', submitAmount);
+// A click anywhere else cancels — except the +1 button, which accepts the amount instead.
+document.addEventListener('pointerdown', (e) => {
+  if (!open || !(e.target instanceof Node)) return;
+  if (box.contains(e.target) || el.add.contains(e.target)) return;
+  cancel();
+});

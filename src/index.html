@@ -58,9 +58,9 @@
 
     <section class="stats">
       <div class="stat" id="streakStat"><div class="lbl"><span class="sq orange"></span>STREAK</div><div class="v" id="streak">0</div><div class="sub" id="streakSub">DAYS</div></div>
-      <div class="stat"><div class="lbl"><span class="sq magenta"></span>BEST</div><div class="v" id="best">0</div><div class="sub">ONE DAY</div></div>
-      <div class="stat"><div class="lbl"><span class="sq cyan"></span>WEEK</div><div class="v" id="week">0</div><div class="sub">MON–SUN</div></div>
-      <div class="stat"><div class="lbl"><span class="sq green"></span>TOTAL</div><div class="v" id="total">0</div><div class="sub">ALL TIME</div></div>
+      <div class="stat"><div class="lbl"><span class="sq magenta"></span><span id="bestLbl">BEST</span></div><div class="v" id="best">0</div><div class="sub" id="bestSub">ONE DAY</div></div>
+      <div class="stat"><div class="lbl"><span class="sq cyan"></span><span id="weekLbl">WEEK</span></div><div class="v" id="week">0</div><div class="sub" id="weekSub">MON–SUN</div></div>
+      <div class="stat"><div class="lbl"><span class="sq green"></span><span id="totalLbl">TOTAL</span></div><div class="v" id="total">0</div><div class="sub" id="totalSub">ALL TIME</div></div>
     </section>
 
     <section class="card history">
@@ -100,6 +100,7 @@
   </div>
 
   <section class="sheet" id="editor" role="dialog" aria-modal="true" aria-label="Edit tracker"></section>
+  <div class="amount" id="amount" role="dialog" aria-label="Amount for this +1"></div>
 
   <div id="flash"></div>
   <canvas id="fx"></canvas>

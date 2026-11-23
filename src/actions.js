@@ -4,11 +4,13 @@ import { applyField } from './fields.js';
 import { fx, floater, sfx, toast } from './fx/juice.js';
 import { mergeRows, mergeState, parseImport, toCsv, toJson } from './io.js';
 import {
-  activeTracker, addEntry, bestExcept, countOf, entriesOf, milestoneCrossed, progress,
+  activeTracker, addEntry, bestExcept, countOf, entriesOf, lastAmount, milestoneCrossed, progress,
   removeLastEntry, setGoal, streakInfo, total,
 } from './model.js';
+import { formatMoney } from './money.js';
 import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
 import { addTracker, applyPreset, deleteTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
+import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
 import { $, el, retrigger } from './ui/dom.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
 import { closePopover, popoverKey } from './ui/popover.js';
@@ -20,13 +22,35 @@ const nowIso = () => new Date().toISOString();
 /** Turn a failed backend call into a visible toast instead of a silent error. @param {string} what */
 const reportFailure = (what) => (/** @type {unknown} */ e) => toast(`${what} failed: ${e}`, 'amber');
 
+/**
+ * +1 button / Space / Enter. On a money tracker that asks each time, this opens
+ * the amount box (and, while it's open, accepts the amount typed there).
+ */
 export function addOne() {
+  const t = activeTracker(store.state);
+  if (isAmountOpen()) { submitAmount(); return; }
+  if (t.money.enabled && t.money.askEachTime) {
+    closeOverlays();
+    openAmount({ onSubmit: (cents) => commitAdd({ cents }) }, { cents: lastAmount(t), currency: t.money.currency });
+    return;
+  }
+  commitAdd();
+}
+
+/** Close the small overlays that belong to the current card (amount box, day popover). */
+function closeOverlays() {
+  closeAmount();
+  closePopover();
+}
+
+/** Log one entry on today (with `cents` when an amount was typed), save, redraw, celebrate. @param {{ cents?: number }} [opts] */
+function commitAdd(opts = {}) {
   const { today } = store;
   const t = activeTracker(store.state);
   const prevBest = bestExcept(t, today);
   const prevTotal = total(t);
   const prevCount = countOf(t, today);
-  addEntry(t, today, today, nowIso());
+  const entry = addEntry(t, today, today, nowIso(), opts);
   persist();
   const { count: n, goal } = progress(t, today);
 
@@ -38,8 +62,10 @@ export function addOne() {
   const r = el.add.getBoundingClientRect();
   const cx = r.left + r.width * (0.3 + Math.random() * 0.4);
   fx.burst(cx, r.top + 6, 16);
-  floater(`+${t.step}`, cx, r.top - 4);
+  const paid = entry.cents !== undefined;
+  floater(paid ? `+${formatMoney(/** @type {number} */ (entry.cents), t.money.currency)}` : `+${t.step}`, cx, r.top - 4);
   sfx.add(entriesOf(t, today));
+  if (paid && entry.cents) sfx.coin();
 
   // "Crossed" rather than "equal", so a step bigger than 1 can't jump past the moment.
   // Goal and personal best can land on the same click; celebrate both.
@@ -92,7 +118,7 @@ export function switchTracker(id) {
   if (to < 0 || to === from) return;
   store.state.settings.activeTrackerId = id;
   persist();
-  closePopover();
+  closeOverlays();
   render();
   refreshEditor(); // an open editor follows the active tracker
   slideCard(to > from);
@@ -117,7 +143,7 @@ export function newTracker() {
   const before = tabIndex(activeTracker(store.state).id);
   const t = addTracker(store.state, nowIso());
   persist();
-  closePopover();
+  closeOverlays();
   render();
   slideCard(tabIndex(t.id) > before);
   sfx.goal();
@@ -136,9 +162,11 @@ const editorHandlers = {
 
 /** Gear button / right-click a tab / Ctrl+E. @param {{ focus?: string }} [opts] */
 export function openTrackerEditor(opts = {}) {
-  closePopover();
+  closeOverlays();
   openEditor(editorHandlers, opts);
 }
+
+export { closeAmount, isAmountOpen };
 
 export { closeEditor, isEditorOpen };
 
@@ -146,6 +174,7 @@ export { closeEditor, isEditorOpen };
 export function editField(fieldId, value) {
   const t = activeTracker(store.state);
   const changed = applyField(t, fieldId, value, { today: store.today });
+  if (changed && fieldId === 'currency') store.state.settings.currency = t.money.currency; // new trackers start with it
   if (changed) {
     persist();
     render();

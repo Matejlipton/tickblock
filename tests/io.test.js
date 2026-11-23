@@ -18,8 +18,20 @@ describe('export', () => {
     const b = mkTracker({ '2026-11-21': 2 }, { name: 'Say "hi", ok', goal: null });
     assert.equal(
       toCsv(stateWith(a, b)),
-      'tracker,date,count,goal\nTasks,2026-11-20,1,10\nTasks,2026-11-21,3,10\n"Say ""hi"", ok",2026-11-21,2,\n',
+      'tracker,date,count,goal,earned,currency\nTasks,2026-11-20,1,10,,\nTasks,2026-11-21,3,10,,\n"Say ""hi"", ok",2026-11-21,2,,,\n',
     );
+  });
+
+  it('adds earnings per day for money trackers, and reads them back in', () => {
+    const t = mkTracker({}, { name: 'Paid' });
+    t.money = { enabled: true, rateCents: 150, currency: 'GBP', askEachTime: false };
+    t.days['2026-11-21'] = { goal: 10, events: [{ v: 1, cents: 150 }, { v: 1, cents: 25 }] };
+    const csv = toCsv(stateWith(t));
+    assert.equal(csv, 'tracker,date,count,goal,earned,currency\nPaid,2026-11-21,2,10,1.75,GBP\n');
+    assert.deepEqual(parseCsv(csv), [{ date: '2026-11-21', count: 2, tracker: 'Paid', cents: 175 }]);
+    const fresh = stateWith(mkTracker({}, { name: 'Paid' }));
+    mergeRows(fresh, parseCsv(csv), NOW);
+    assert.equal(fresh.trackers[0].days['2026-11-21'].events[0].cents, 175);
   });
 
   it('round-trips through JSON import', () => {

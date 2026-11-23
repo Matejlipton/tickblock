@@ -100,6 +100,12 @@ export const sfx = (() => {
       if (!soundOn()) return;
       tone(330, 0, 0.12, 'triangle', 0.06, 1.3);
     },
+    /** Little "coin" on a +1 that earned money: two quick high notes. */
+    coin() {
+      if (!soundOn()) return;
+      tone(note(23), 0.05, 0.08, 'square', 0.035, 1);
+      tone(note(28), 0.11, 0.22, 'square', 0.035, 1);
+    },
     /** Soft blip when switching trackers; pitch follows the tab position. */
     switch(index = 0) {
       if (!soundOn()) return;

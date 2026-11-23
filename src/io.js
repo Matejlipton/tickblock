@@ -1,22 +1,30 @@
 // @ts-check
 // Export / import formats and merging. Pure; tested in tests/io.test.js.
 // The Rust side only shows the file dialogs and reads/writes the text.
-import { activeTracker, countOf, isDayKey } from './model.js';
+import { activeTracker, countOf, earnedOn, isDayKey } from './model.js';
+import { centsToInput, parseMoney } from './money.js';
 import { createTracker, normalizeState } from './trackers.js';
 
 /** @typedef {import('./model.js').State} State @typedef {import('./model.js').Tracker} Tracker */
-/** @typedef {{ date: string, count: number, tracker?: string }} CsvRow */
+/** @typedef {{ date: string, count: number, tracker?: string, cents?: number }} CsvRow */
 
 /** Full backup: the whole state. @param {State} s */
 export const toJson = (s) => JSON.stringify(s, null, 2);
 
-/** Spreadsheet export: one row per tracker per day. @param {State} s */
+/**
+ * Spreadsheet export: one row per tracker per day. `earned` is the day's total
+ * (e.g. 1.75) in the tracker's `currency`; both are blank for trackers that
+ * have never recorded money.
+ * @param {State} s
+ */
 export function toCsv(s) {
-  const lines = ['tracker,date,count,goal'];
+  const lines = ['tracker,date,count,goal,earned,currency'];
   for (const t of s.trackers) {
+    const hasMoney = t.money.enabled || Object.values(t.days).some((d) => d.events.some((e) => e.cents !== undefined));
     for (const key of Object.keys(t.days).sort()) {
       const goal = t.days[key].goal;
-      lines.push([csvField(t.name), key, countOf(t, key), goal === null ? '' : goal].join(','));
+      const earned = hasMoney ? centsToInput(earnedOn(t, key)) : '';
+      lines.push([csvField(t.name), key, countOf(t, key), goal === null ? '' : goal, earned, hasMoney ? t.money.currency : ''].join(','));
     }
   }
   return `${lines.join('\n')}\n`;
@@ -57,8 +65,8 @@ export function parseCsv(text) {
   const head = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
   const hasHeader = head.includes('date');
   const col = hasHeader
-    ? { date: head.indexOf('date'), count: head.indexOf('count'), tracker: head.indexOf('tracker') }
-    : { date: 0, count: 1, tracker: -1 };
+    ? { date: head.indexOf('date'), count: head.indexOf('count'), tracker: head.indexOf('tracker'), earned: head.indexOf('earned') }
+    : { date: 0, count: 1, tracker: -1, earned: -1 };
   /** @type {CsvRow[]} */
   const rows = [];
   for (const line of hasHeader ? lines.slice(1) : lines) {
@@ -69,6 +77,8 @@ export function parseCsv(text) {
     /** @type {CsvRow} */
     const row = { date, count };
     if (col.tracker >= 0 && f[col.tracker]) row.tracker = f[col.tracker];
+    const cents = col.earned >= 0 && f[col.earned] ? parseMoney(f[col.earned]) : undefined;
+    if (cents !== undefined) row.cents = cents;
     rows.push(row);
   }
   return rows;
@@ -141,7 +151,10 @@ export function mergeRows(s, rows, nowIso) {
     const existing = countOf(t, row.date);
     if (existing >= row.count) continue;
     const goal = t.days[row.date] ? t.days[row.date].goal : t.goal;
-    t.days[row.date] = { goal, events: [{ v: row.count, manual: true }] };
+    /** @type {import('./model.js').Entry} */
+    const entry = { v: row.count, manual: true };
+    if (row.cents !== undefined) entry.cents = row.cents;
+    t.days[row.date] = { goal, events: [entry] };
     if (existing === 0) added++; else updated++;
   }
   return { added, updated, newTrackers };

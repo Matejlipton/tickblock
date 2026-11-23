@@ -4,6 +4,7 @@ A tiny Windows app that counts the tasks you finish each day (studies, tickets, 
 
 - **Several trackers** as tabs (e.g. Studies, Water, Reading); tabs are all the same width — hover one and it widens to show its full name and today's count; each tab shows today's progress as a line; when its goal is hit the tab flashes and pops, then rests striped and dimmed so unfinished trackers stand out. Switch with a click, `Ctrl+1…9` or `Ctrl+Tab`; **+** (`Ctrl+T`) adds one, double-click a tab to rename it. The whole app takes the active tracker's colour.
 - **Tracker editor** (gear on the card, right-click a tab, or `Ctrl+E`): name, colour, daily goal or no goal, unit and step (e.g. +250 ml), presets for new trackers, and delete (two clicks, backup first). Changes apply instantly.
+- **Earnings** per tracker ($ / £ / €): a fixed amount per +1, or **ask each time** (a small box pre-filled with the last amount). Money trackers show TODAY / WEEK / TOTAL earnings, a `+£1.75` pop and a coin sound; the **Paid work** preset sets it up.
 - **+1 button** (or `Space` / `Enter`) for each finished task, **Undo** (or `Backspace`) for mistakes
 - **Daily goal** with a block progress bar; the card lights up green when you hit it
 - **Streak** of days you hit your goal, **best day**, **this week**, **all-time total**
@@ -38,7 +39,7 @@ The **DATA** button opens this folder.
 
 **Back up / move to a new PC:** copy `history.json` (or use **EXPORT**). On the new PC, use **IMPORT** — it *merges*: trackers are matched (by id, then by name), new days are added, and for days in both files the higher total wins, so an import never lowers a number.
 
-**EXPORT** can save JSON (full backup) or CSV (`tracker,date,count,goal`, opens in Excel / Google Sheets). **IMPORT** accepts either. A CSV can also be just `date,count` rows like `2026-11-22,14`, which go into the tracker you're on; rows naming an unknown tracker create it.
+**EXPORT** can save JSON (full backup) or CSV (`tracker,date,count,goal,earned,currency`, opens in Excel / Google Sheets). **IMPORT** accepts either. A CSV can also be just `date,count` rows like `2026-11-22,14`, which go into the tracker you're on; rows naming an unknown tracker create it.
 
 While the app is in development, a history file in an older format isn't converted: it's saved to `backups\` and a fresh history starts.
 

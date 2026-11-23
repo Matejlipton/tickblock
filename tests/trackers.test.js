@@ -15,6 +15,14 @@ describe('presets', () => {
     assert.equal(applyPreset(t, 'nope', '2026-11-22'), false);
   });
 
+  it('Paid work turns earnings and "ask each time" on; other presets turn them off', () => {
+    const t = mkTracker();
+    applyPreset(t, 'paid', '2026-11-22');
+    assert.deepEqual([t.money.enabled, t.money.askEachTime, t.unit, t.goal], [true, true, 'tasks', 10]);
+    applyPreset(t, 'habit', '2026-11-22');
+    assert.deepEqual([t.money.enabled, t.money.askEachTime], [false, false]);
+  });
+
   it('have unique ids and sensible values', () => {
     assert.equal(new Set(PRESETS.map((p) => p.id)).size, PRESETS.length);
     for (const p of PRESETS) assert.ok(p.values.step >= 1 && p.values.goal >= p.values.step, p.id);
@@ -68,6 +76,12 @@ describe('tabs', () => {
     assert.deepEqual([c.name, c.color], ['Tracker 3', 'magenta']);
     renameTracker(b, 'Water');
     assert.equal(nextTrackerName(s), 'Tracker 2');
+  });
+
+  it('new trackers start in the default currency from settings', () => {
+    const s = newState(NOW);
+    s.settings.currency = 'GBP';
+    assert.equal(addTracker(s, NOW).money.currency, 'GBP');
   });
 
   it('reuses colours freed by archiving, then cycles', () => {

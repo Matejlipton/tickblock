@@ -68,6 +68,7 @@ export function nextTrackerName(s) {
 /** Add a tracker with the next free colour and name, and make it active. @param {State} s @param {string} nowIso */
 export function addTracker(s, nowIso) {
   const t = createTracker({ name: nextTrackerName(s), color: nextColor(s) }, nowIso, s.trackers.map((x) => x.id));
+  t.money.currency = s.settings.currency; // the currency last picked in the editor
   s.trackers.push(t);
   s.settings.activeTrackerId = t.id;
   return t;
@@ -84,22 +85,27 @@ export function renameTracker(t, name) {
 }
 
 /**
- * Starting setups offered for a new tracker. Each just sets unit / step / goal.
- * Phase 2 adds "paid" (money), Phase 3 "focus" — new entries here, nothing else.
+ * Starting setups offered for a new tracker: unit / step / goal, and whether
+ * earnings are on. Applying a preset always gives the same setup (presets
+ * without `money` switch earnings off). Phase 3 adds "focus" — a new entry here.
+ * @type {{ id: string, label: string, hint: string, values: { unit: string, step: number, goal: number }, money?: { enabled: boolean, askEachTime: boolean } }[]}
  */
 export const PRESETS = [
   { id: 'simple', label: 'SIMPLE', hint: '10 TASKS', values: { unit: 'tasks', step: 1, goal: 10 } },
+  { id: 'paid', label: 'PAID WORK', hint: 'ASK AMOUNT EACH +1', values: { unit: 'tasks', step: 1, goal: 10 }, money: { enabled: true, askEachTime: true } },
   { id: 'habit', label: 'HABIT', hint: '8 GLASSES', values: { unit: 'glasses', step: 1, goal: 8 } },
   { id: 'water', label: 'WATER', hint: '2000 ML · +250', values: { unit: 'ml', step: 250, goal: 2000 } },
 ];
 
-/** Apply a preset's unit, step and goal. Returns false for an unknown preset. @param {Tracker} t @param {string} id @param {string} today */
+/** Apply a preset's unit, step, goal and earnings switches. Returns false for an unknown preset. @param {Tracker} t @param {string} id @param {string} today */
 export function applyPreset(t, id, today) {
   const p = PRESETS.find((x) => x.id === id);
   if (!p) return false;
   t.unit = p.values.unit;
   t.step = p.values.step;
   setGoal(t, p.values.goal, today);
+  t.money.enabled = p.money?.enabled ?? false;
+  t.money.askEachTime = p.money?.askEachTime ?? false;
   return true;
 }
 
