@@ -105,7 +105,12 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 .tab.done:not(.active) .tab-line { display: none; }
 .tab.done:not(.active):hover .tab-name,
 .tab.done:not(.active):hover .tab-val { opacity: .85; }
-/* -- done look: variant -- */
+/* -- done look: STRIPED (diagonal stripes in the tracker colour) -- */
+.tab.done:not(.active) {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 26%, transparent) 0 6px, transparent 6px 12px), var(--panel);
+  border-color: color-mix(in srgb, var(--c) 45%, transparent);
+}
+.tab.active.done { background: repeating-linear-gradient(135deg, rgba(0, 0, 0, .16) 0 6px, transparent 6px 12px), var(--c); }
 /* -- end done look -- */
 
 /* The moment a goal is hit: white flash over the tab + a pop. */
