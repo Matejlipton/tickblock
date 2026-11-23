@@ -120,6 +120,35 @@ export const sfx = (() => {
       if (!soundOn()) return;
       [7, 12, 19].forEach((s, i) => tone(note(s), i * 0.06, 0.18, 'triangle', 0.06));
     },
+    /** Focus timer: start / resume = two rising blips. */
+    focusStart() {
+      if (!soundOn()) return;
+      tone(note(0), 0, 0.09, 'square', 0.04);
+      tone(note(7), 0.08, 0.16, 'square', 0.04);
+    },
+    /** Pause = the same two blips falling. */
+    focusPause() {
+      if (!soundOn()) return;
+      tone(note(7), 0, 0.09, 'square', 0.035);
+      tone(note(0), 0.08, 0.14, 'triangle', 0.04);
+    },
+    /** ◀ ▶ while paused: a tiny tick, higher for more time. @param {number} dir */
+    tick(dir) {
+      if (!soundOn()) return;
+      tone(note(dir > 0 ? 12 : 5), 0, 0.05, 'square', 0.03, 1);
+    },
+    /** Session finished: a soft bell chord that rings out. */
+    chime() {
+      if (!soundOn()) return;
+      [12, 19, 24, 28].forEach((s, i) => tone(note(s), i * 0.11, 1.1, 'sine', 0.07, 1));
+      tone(note(36), 0.5, 0.9, 'triangle', 0.03, 1);
+    },
+    /** The hourglass turning over. */
+    flip() {
+      if (!soundOn()) return;
+      tone(note(-5), 0, 0.12, 'triangle', 0.05, 1.6);
+      tone(note(2), 0.12, 0.1, 'triangle', 0.04, 0.7);
+    },
   };
 })();
 

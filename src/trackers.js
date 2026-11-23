@@ -3,6 +3,7 @@
 // Pure (no DOM / I/O); tested in tests/trackers.test.js.
 import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, isDayKey, setGoal } from './model.js';
 import { MAX_CENTS, isCurrency } from './money.js';
+import { cleanTimer } from './timer.js';
 
 /** @typedef {import('./model.js').State} State @typedef {import('./model.js').Tracker} Tracker */
 
@@ -87,17 +88,18 @@ export function renameTracker(t, name) {
 /**
  * Starting setups offered for a new tracker: unit / step / goal, and whether
  * earnings are on. Applying a preset always gives the same setup (presets
- * without `money` switch earnings off). Phase 3 adds "focus" — a new entry here.
- * @type {{ id: string, label: string, hint: string, values: { unit: string, step: number, goal: number }, money?: { enabled: boolean, askEachTime: boolean } }[]}
+ * without `money` switch earnings off, and without `focus` the focus timer).
+ * @type {{ id: string, label: string, hint: string, values: { unit: string, step: number, goal: number }, money?: { enabled: boolean, askEachTime: boolean }, focus?: { minutes: number } }[]}
  */
 export const PRESETS = [
   { id: 'simple', label: 'SIMPLE', hint: '10 TASKS', values: { unit: 'tasks', step: 1, goal: 10 } },
   { id: 'paid', label: 'PAID WORK', hint: 'ASK AMOUNT EACH +1', values: { unit: 'tasks', step: 1, goal: 10 }, money: { enabled: true, askEachTime: true } },
   { id: 'habit', label: 'HABIT', hint: '8 GLASSES', values: { unit: 'glasses', step: 1, goal: 8 } },
   { id: 'water', label: 'WATER', hint: '2000 ML · +250', values: { unit: 'ml', step: 250, goal: 2000 } },
+  { id: 'focus', label: 'FOCUS', hint: '4 × 25 MIN', values: { unit: 'sessions', step: 1, goal: 4 }, focus: { minutes: 25 } },
 ];
 
-/** Apply a preset's unit, step, goal and earnings switches. Returns false for an unknown preset. @param {Tracker} t @param {string} id @param {string} today */
+/** Apply a preset's unit, step, goal, earnings and focus switches. Returns false for an unknown preset. @param {Tracker} t @param {string} id @param {string} today */
 export function applyPreset(t, id, today) {
   const p = PRESETS.find((x) => x.id === id);
   if (!p) return false;
@@ -106,6 +108,8 @@ export function applyPreset(t, id, today) {
   setGoal(t, p.values.goal, today);
   t.money.enabled = p.money?.enabled ?? false;
   t.money.askEachTime = p.money?.askEachTime ?? false;
+  t.focus.enabled = !!p.focus;
+  if (p.focus) t.focus.minutes = p.focus.minutes;
   return true;
 }
 
@@ -119,6 +123,7 @@ export function deleteTracker(s, id) {
   const vi = visible.findIndex((t) => t.id === id);
   if (vi < 0 || visible.length <= 1) return false;
   s.trackers = s.trackers.filter((t) => t.id !== id);
+  if (s.timer?.trackerId === id) s.timer = null;
   if (s.settings.activeTrackerId === id) {
     s.settings.activeTrackerId = (visible[vi + 1] || visible[vi - 1]).id;
   }
@@ -155,6 +160,7 @@ export function normalizeState(raw, nowIso) {
     if (!isCurrency(base.money.currency)) base.money.currency = 'USD';
     base.money.rateCents = Math.min(MAX_CENTS, Math.max(0, Math.round(base.money.rateCents) || 0));
     if (isObj(rt.focus)) Object.assign(base.focus, pick(rt.focus, base.focus));
+    base.focus.minutes = Math.max(1, Math.min(180, Math.round(base.focus.minutes) || 25));
     if (isObj(rt.days)) {
       for (const [key, rd] of Object.entries(rt.days)) {
         if (!isDayKey(key) || !isObj(rd) || !Array.isArray(rd.events)) continue;
@@ -178,7 +184,7 @@ export function normalizeState(raw, nowIso) {
       currency: typeof rs.currency === 'string' ? rs.currency : 'USD',
     },
     trackers,
-    timer: isObj(raw.timer) ? raw.timer : null,
+    timer: cleanTimer(raw.timer, trackers.map((t) => t.id)),
   };
   if (!trackers.some((t) => t.id === state.settings.activeTrackerId && !t.archived)) {
     state.settings.activeTrackerId = (trackers.find((t) => !t.archived) || trackers[0]).id;

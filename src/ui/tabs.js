@@ -5,6 +5,7 @@
 // Read-only: clicks are wired in main.js; renaming calls back with the new name.
 import { activeTracker, tabProgress } from '../model.js';
 import { store } from '../store.js';
+import { formatClock, isPaused, remainingSec } from '../timer.js';
 import { NAME_MAX, visibleTrackers } from '../trackers.js';
 import { $, retrigger } from './dom.js';
 import { hexOf } from './theme.js';
@@ -25,7 +26,7 @@ function makeTab(id) {
   b.className = 'tab';
   b.setAttribute('role', 'tab');
   b.dataset.id = id;
-  b.innerHTML = '<span class="sq"></span><span class="tab-name"></span><span class="tab-val"></span><i class="tab-line"></i>';
+  b.innerHTML = '<span class="sq"></span><span class="tab-name"></span><span class="tab-time"></span><span class="tab-val"></span><i class="tab-line"></i>';
   // Once a hovered tab has finished widening, make sure it isn't cut off at the strip's edge.
   b.addEventListener('transitionend', (e) => {
     if (e.propertyName === 'width' && b.matches(':hover, :focus-visible')) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
@@ -60,11 +61,33 @@ export function renderTabs() {
     /** @type {HTMLElement} */ (b.querySelector('.tab-line')).style.width = `${pct ?? 0}%`;
   });
   if (strip.lastElementChild !== addBtn) strip.appendChild(addBtn);
+  renderTabTimer();
 
   if (active.id !== lastActive) {
     lastActive = active.id;
     tabs.get(active.id)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }
+}
+
+let timingId = '';
+
+/** "▶ 12:04" / "❚❚ 12:04" on the running session's tab, and in the window title. Cheap: called every tick. */
+export function renderTabTimer(nowMs = Date.now()) {
+  const timer = store.state.timer;
+  const id = timer ? timer.trackerId : '';
+  if (timingId && timingId !== id) tabs.get(timingId)?.classList.remove('timing', 'paused');
+  timingId = id;
+  if (!timer) { document.title = 'Tickblock'; return; }
+  const b = tabs.get(id);
+  const clock = formatClock(remainingSec(timer, nowMs));
+  const paused = isPaused(timer);
+  const text = `${paused ? '❚❚' : '▶'} ${clock}`;
+  document.title = `${text} · Tickblock`;
+  if (!b) return;
+  b.classList.add('timing');
+  b.classList.toggle('paused', paused);
+  const span = /** @type {HTMLElement} */ (b.querySelector('.tab-time'));
+  if (span.textContent !== text) span.textContent = text;
 }
 
 /** Goal just hit: flash the tab white and pop it (CSS `.tab.hit`). @param {string} id */

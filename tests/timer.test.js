@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  MAX_SEC, MIN_SEC, adjustTimer, cleanTimer, elapsedSec, formatClock, fraction, isFinished, isPaused, pauseTimer,
+  remainingSec, resumeTimer, startTimer,
+} from '../src/timer.js';
+import { NOW } from './helpers.js';
+
+const T0 = 1_000_000;
+const MIN = 60_000;
+
+describe('focus timer', () => {
+  it('starts running with the time left taken from endsAt', () => {
+    const t = startTimer('a', 25, T0, NOW);
+    assert.equal(t.durationSec, 1500);
+    assert.equal(isPaused(t), false);
+    assert.equal(remainingSec(t, T0), 1500);
+    assert.equal(remainingSec(t, T0 + 10 * MIN), 900);
+    assert.equal(elapsedSec(t, T0 + 10 * MIN), 600);
+    assert.equal(fraction(t, T0 + 10 * MIN), 0.4);
+    assert.equal(isFinished(t, T0 + 25 * MIN - 1), false);
+    assert.equal(isFinished(t, T0 + 25 * MIN), true);
+    assert.equal(remainingSec(t, T0 + 99 * MIN), 0);
+    assert.equal(fraction(t, T0 + 99 * MIN), 1);
+  });
+
+  it('clamps the length to 1…180 minutes', () => {
+    assert.equal(startTimer('a', 0, T0, NOW).durationSec, MIN_SEC);
+    assert.equal(startTimer('a', 999, T0, NOW).durationSec, MAX_SEC);
+  });
+
+  it('pause freezes the time left; resume carries on from it; pauses are not focused time', () => {
+    const t = startTimer('a', 25, T0, NOW);
+    assert.equal(pauseTimer(t, T0 + 5 * MIN), true);
+    assert.equal(pauseTimer(t, T0 + 6 * MIN), false);
+    assert.equal(isPaused(t), true);
+    assert.equal(remainingSec(t, T0 + 60 * MIN), 1200);
+    assert.equal(isFinished(t, T0 + 60 * MIN), false, 'a paused timer never finishes');
+    assert.equal(resumeTimer(t, T0 + 60 * MIN), true);
+    assert.equal(resumeTimer(t, T0 + 60 * MIN), false);
+    assert.equal(remainingSec(t, T0 + 70 * MIN), 600);
+    assert.equal(elapsedSec(t, T0 + 70 * MIN), 900);
+  });
+
+  it('◀ ▶ change the time left only while paused, and keep focused time', () => {
+    const t = startTimer('a', 25, T0, NOW);
+    assert.equal(adjustTimer(t, 60), false, 'running');
+    pauseTimer(t, T0 + 5 * MIN);
+    assert.equal(adjustTimer(t, 60), true);
+    assert.equal(remainingSec(t, 0), 1260);
+    assert.equal(t.durationSec, 1560);
+    assert.equal(elapsedSec(t, 0), 300);
+    adjustTimer(t, -60);
+    adjustTimer(t, -60);
+    assert.equal(remainingSec(t, 0), 1140);
+    assert.equal(elapsedSec(t, 0), 300);
+  });
+
+  it('◀ stops at one minute, ▶ at three hours, and never pushes the wrong way', () => {
+    const t = startTimer('a', 2, T0, NOW);
+    pauseTimer(t, T0 + 30_000); // 1:30 left
+    assert.equal(adjustTimer(t, -60), true);
+    assert.equal(remainingSec(t, 0), 60);
+    assert.equal(adjustTimer(t, -60), false);
+    const late = startTimer('a', 1, T0, NOW);
+    pauseTimer(late, T0 + 20_000); // 0:40 left
+    assert.equal(adjustTimer(late, -60), false, 'does not jump up to 1:00');
+    const long = startTimer('a', 180, T0, NOW);
+    pauseTimer(long, T0);
+    assert.equal(adjustTimer(long, 60), false);
+  });
+
+  it('formats mm:ss, rounding up', () => {
+    assert.equal(formatClock(1500), '25:00');
+    assert.equal(formatClock(1476.2), '24:37');
+    assert.equal(formatClock(0.4), '00:01');
+    assert.equal(formatClock(0), '00:00');
+    assert.equal(formatClock(6300), '105:00');
+  });
+
+  it('cleans a timer read from disk', () => {
+    const ok = startTimer('a', 25, T0, NOW);
+    assert.deepEqual(cleanTimer(JSON.parse(JSON.stringify(ok)), ['a']), ok);
+    assert.equal(cleanTimer(ok, ['b']), null, 'tracker gone');
+    assert.equal(cleanTimer({ ...ok, endsAt: null }, ['a']), null, 'neither running nor paused');
+    assert.equal(cleanTimer({ ...ok, pausedRemainingSec: 10 }, ['a']), null, 'both');
+    assert.equal(cleanTimer({ ...ok, durationSec: 0 }, ['a']), null);
+    assert.equal(cleanTimer('x', ['a']), null);
+    const paused = cleanTimer({ ...ok, endsAt: null, pausedRemainingSec: 9999 }, ['a']);
+    assert.equal(paused?.pausedRemainingSec, 1500, 'never more left than planned');
+  });
+});

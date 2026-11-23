@@ -29,16 +29,20 @@ export const KINDS = ['text', 'number', 'color', 'toggle', 'choice', 'money'];
 
 /** Show a field only while the tracker's money feature is on. @param {Tracker} t */
 const moneyOn = (t) => t.money.enabled;
+/** …or its focus timer. @param {Tracker} t */
+const focusOn = (t) => t.focus.enabled;
 
 export const UNIT_MAX = 12;
 export const STEP_MAX = 10000;
+export const FOCUS_MAX_MIN = 180;
 
-/** Editor sections, in display order. Phase 3 adds `focus` here. */
+/** Editor sections, in display order. */
 export const SECTIONS = [
   { id: 'basics', title: 'BASICS' },
   { id: 'goal', title: 'GOAL' },
   { id: 'counting', title: 'COUNTING' },
   { id: 'money', title: 'MONEY' },
+  { id: 'focus', title: 'FOCUS' },
 ];
 
 /** @type {Field[]} */
@@ -125,6 +129,27 @@ export const FIELDS = [
     set: (t, v) => {
       if (t.money.askEachTime === v) return false;
       t.money.askEachTime = v;
+      return true;
+    },
+  },
+  {
+    id: 'focusEnabled', section: 'focus', kind: 'toggle', label: 'FOCUS TIMER',
+    hint: 'An hourglass on the card. A finished session adds +1.',
+    get: (t) => t.focus.enabled,
+    set: (t, v) => {
+      if (t.focus.enabled === v) return false;
+      t.focus.enabled = v;
+      return true;
+    },
+  },
+  {
+    id: 'focusMinutes', section: 'focus', kind: 'number', label: 'MINUTES', visible: focusOn,
+    hint: 'Click the hourglass (or F) to start. Paused: ◀ ▶ change the time.',
+    min: 1, max: FOCUS_MAX_MIN, stepBy: () => 5,
+    get: (t) => t.focus.minutes,
+    set: (t, v) => {
+      if (t.focus.minutes === v) return false;
+      t.focus.minutes = v;
       return true;
     },
   },

@@ -18,7 +18,7 @@
  *   money: MoneySettings, focus: FocusSettings, days: Record<string, Day>
  * }} Tracker
  * @typedef {{ sound: boolean, pinned: boolean, activeTrackerId: string, currency: string }} Settings
- * @typedef {{ version: 2, settings: Settings, trackers: Tracker[], timer: null | object }} State
+ * @typedef {{ version: 2, settings: Settings, trackers: Tracker[], timer: null | import('./timer.js').Timer }} State
  */
 
 export const VERSION = 2;
@@ -212,16 +212,19 @@ function ensureDay(t, key) {
  * With money on, the entry also records what it earned: `opts.cents` (an amount
  * typed for this +1) or else the tracker's rate. Each entry keeps its own amount,
  * so changing the rate later never rewrites past earnings.
+ * A focus session adds `sec` (seconds focused); `timeOnly` logs just the time
+ * (`v: 0`, no earnings), so the minutes count but the task count doesn't.
  * @param {Tracker} t @param {string} key @param {string} today @param {string} nowIso
- * @param {{ manual?: boolean, cents?: number }} [opts]
+ * @param {{ manual?: boolean, cents?: number, sec?: number, timeOnly?: boolean }} [opts]
  * @returns {Entry}
  */
 export function addEntry(t, key, today, nowIso, opts = {}) {
   const day = ensureDay(t, key);
   if (key === today) day.goal = t.goal;
   /** @type {Entry} */
-  const entry = { at: nowIso, v: t.step };
-  if (t.money.enabled) entry.cents = Math.max(0, Math.round(opts.cents ?? t.money.rateCents));
+  const entry = { at: nowIso, v: opts.timeOnly ? 0 : t.step };
+  if (t.money.enabled && !opts.timeOnly) entry.cents = Math.max(0, Math.round(opts.cents ?? t.money.rateCents));
+  if (opts.sec && opts.sec > 0) entry.sec = Math.round(opts.sec);
   if (opts.manual) entry.manual = true;
   day.events.push(entry);
   return entry;

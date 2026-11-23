@@ -105,6 +105,14 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 @keyframes tabVal { from { opacity: 0; transform: translateX(-3px); } }
 .tab.active .tab-val { color: #000; opacity: .65; }
 .tab.renaming .tab-val { display: none; }
+/* The tab of a running focus session shows "▶ 12:04" instead of its name at rest. */
+.tab-time { display: none; font-variant-numeric: tabular-nums; }
+.tab.timing .tab-time { display: inline; }
+.tab.timing { width: max-content; } /* never cut the time off */
+.tab.timing .tab-val { display: none; }
+.tab.timing:not(:hover):not(:focus-visible) .tab-name { display: none; }
+.tab.timing:not(.paused) .tab-time { animation: tabPulse 2s ease-in-out infinite; }
+@keyframes tabPulse { 50% { opacity: .55; } }
 .tab-line {
   position: absolute; left: -1px; bottom: -1px; height: 2px; width: 0;
   background: var(--c); transition: width .45s var(--pop);
@@ -442,6 +450,99 @@ footer {
 }
 .amount-add:hover { filter: brightness(1.1); }
 .amount-add:active { transform: scale(.94); }
+
+/* ---------- focus timer: pixel hourglass + LCD (ui/focus.js) ---------- */
+.focus {
+  margin-left: auto; align-self: center; flex: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.hg-wrap { position: relative; width: 44px; height: 52px; }
+.focus svg { stroke: none; } /* dots are filled squares; the global svg rule strokes line icons */
+.hg {
+  width: 44px; height: 52px; display: block; overflow: visible;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 45%, transparent));
+  transition: opacity .2s;
+}
+.hg .fr { fill: #e6e6e6; }
+.hg .nk, .hg .s { fill: #1a1a1a; transition: fill .3s; }
+.hg .s.on { fill: var(--accent); }
+.hg .s.land { animation: grainLand .6s ease-out; }
+@keyframes grainLand { 0% { fill: #fff; } 100% { fill: var(--accent); } }
+/* One grain stepping down through the neck onto the mound, dot by dot. */
+.hg .grain { fill: var(--accent); opacity: 0; }
+.focus.running .hg .grain:not(.none) {
+  opacity: 1;
+  animation: grainFall calc(var(--steps, 6) * .11s) steps(var(--steps, 6)) infinite;
+}
+@keyframes grainFall { from { transform: translateY(0); } to { transform: translateY(calc(var(--steps, 6) * 1px)); } }
+.focus.idle .hg, .focus.busy .hg { opacity: .5; }
+.focus.busy .hg { opacity: .25; }
+.hg-wrap.kick { animation: hgKick .4s var(--pop); }
+@keyframes hgKick { 0% { transform: scale(1); } 35% { transform: scale(1.15) rotate(-6deg); } 100% { transform: scale(1); } }
+/* Finished: starts upside down (so the full bottom reads as a full top) and turns upright. */
+.hg-wrap.flip .hg { animation: hgFlip .8s var(--pop); }
+@keyframes hgFlip { from { transform: rotate(180deg) scale(1.1); } to { transform: rotate(0); } }
+
+/* Hover / keyboard focus: the glass dims and the controls fade in over it. */
+.hg-ctrl {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px;
+  opacity: 0; transition: opacity .15s;
+}
+.hg-wrap:hover .hg-ctrl, .hg-wrap:has(:focus-visible) .hg-ctrl { opacity: 1; }
+.hg-wrap:hover .hg, .hg-wrap:has(:focus-visible) .hg { opacity: .25; }
+.focus.idle .hg-ctrl .hg-btn:first-child, .focus.busy .hg-ctrl .hg-btn:first-child { width: 44px; height: 52px; border-color: transparent; background: transparent; }
+.hg-btn {
+  width: 20px; height: 22px; display: grid; place-items: center;
+  background: #000; border: 1px solid var(--accent); color: var(--accent);
+  transition: transform .12s var(--pop), background .15s;
+}
+.hg-btn:hover { background: color-mix(in srgb, var(--accent) 18%, #000); }
+.hg-btn:active { transform: scale(.88); }
+.hg-btn .icon { width: 12px; height: 12px; }
+.focus.idle .hg-btn .icon, .focus.busy .hg-btn .icon { width: 18px; height: 18px; filter: drop-shadow(0 0 4px var(--accent)); }
+.hg-btn .icon .on { fill: var(--accent); }
+.hg-btn.stop .icon .on { fill: var(--text); }
+
+.lcd-row { display: flex; align-items: center; gap: 4px; height: 12px; }
+.lcd { height: 12px; display: block; }
+.lcd .on { fill: var(--accent); }
+.lcd .off { fill: #161616; }
+.focus.running .lcd { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent)); }
+.focus.idle .lcd .on, .focus.busy .lcd .on { fill: var(--muted); }
+.focus.paused .lcd-wrap { animation: lcdBlink 1.2s steps(1) infinite; }
+@keyframes lcdBlink { 50% { opacity: .25; } }
+.lcd-wrap { display: block; }
+.lcd-wrap.shake { animation: shake .32s; }
+.lcd-arrow {
+  display: none; width: 14px; height: 16px; line-height: 14px;
+  font-family: var(--mono); font-size: 15px; color: var(--accent);
+  transition: transform .12s var(--pop);
+}
+.lcd-arrow:hover { color: var(--text); }
+.lcd-arrow:active { transform: scale(.8); }
+.focus.paused .lcd-arrow { display: block; }
+
+/* ---------- end session panel (ui/endsession.js) ---------- */
+.end-panel {
+  position: fixed; z-index: 65; display: none; padding: 12px;
+  background: var(--panel-2); border: 1px solid var(--accent); font-family: var(--mono);
+  box-shadow: 0 16px 40px -10px #000, 0 0 26px -10px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.end-panel.open { display: block; animation: popIn .2s var(--pop); }
+.end-label { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: .1em; color: var(--muted); margin-bottom: 10px; }
+.end-label .sq { background: var(--accent); }
+.end-row { display: flex; gap: 8px; }
+.end-save, .end-discard {
+  height: 40px; border-radius: 4px; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em;
+  transition: transform .12s var(--pop), filter .15s, background .15s;
+}
+.end-save { flex: 1; background: var(--accent); color: #000; }
+.end-save:hover { filter: brightness(1.1); }
+.end-discard { padding: 0 14px; border: 1px solid var(--line-2); color: var(--text); }
+.end-discard:hover { border-color: var(--danger); color: var(--danger); }
+.end-save:active, .end-discard:active { transform: scale(.95); }
+.end-time { margin-top: 8px; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.end-time:hover { color: var(--text); }
 
 /* ---------- popover ---------- */
 .popover {

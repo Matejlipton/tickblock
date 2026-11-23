@@ -3,6 +3,7 @@ import { messageFor } from '../copy.js';
 import { activeTracker, dayLabel, parseDayKey, progress } from '../model.js';
 import { store } from '../store.js';
 import { el, retrigger } from './dom.js';
+import { renderFocus } from './focus.js';
 
 const MAX_COLS = 15;
 const MAX_BLOCKS = 60; // 4 rows of 15
@@ -25,6 +26,10 @@ export function renderCard(opts) {
   el.addLabel.textContent = `+${t.step} ${t.unit}`.toUpperCase();
   el.message.innerHTML = messageFor(t, today);
   el.undo.disabled = count === 0;
+  el.hint.textContent = t.focus.enabled
+    ? 'SPACE = ADD · F = FOCUS · CTRL+E = EDIT'
+    : 'SPACE = ADD · BACKSPACE = UNDO · CTRL+E = EDIT';
+  renderFocus();
 
   // One block per step of the goal (e.g. goal 2000 ml in 250 ml steps = 8 blocks).
   const blocks = goal === null ? 0 : Math.min(Math.ceil(goal / t.step), MAX_BLOCKS);

@@ -175,6 +175,23 @@ describe('money', () => {
     assert.equal(earnedOn(t, T), 425);
   });
 
+  it('focus entries keep their seconds; time-only entries add no count and no money', () => {
+    const t = paid(150);
+    const full = addEntry(t, T, T, NOW, { sec: 1499.6 });
+    assert.deepEqual([full.v, full.sec, full.cents], [1, 1500, 150]);
+    const timeOnly = addEntry(t, T, T, NOW, { sec: 600, timeOnly: true });
+    assert.deepEqual(timeOnly, { at: NOW, v: 0, sec: 600 });
+    assert.equal(countOf(t, T), 1);
+    assert.equal(earnedOn(t, T), 150);
+    assert.equal('sec' in addEntry(t, T, T, NOW), false);
+  });
+
+  it('a time-only day does not keep a streak', () => {
+    const t = mkTracker({}, { goal: null });
+    addEntry(t, T, T, NOW, { sec: 600, timeOnly: true });
+    assert.equal(goalMet(t, T), false);
+  });
+
   it('keeps past amounts when the rate changes, and undo removes the amount', () => {
     const t = paid(150);
     addEntry(t, T, T, NOW);

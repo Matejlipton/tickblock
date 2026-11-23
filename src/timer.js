@@ -1,0 +1,107 @@
+// @ts-check
+// The focus timer (pomodoro) as plain data + pure functions. One timer at a time
+// lives in `state.timer`. Time left is always derived from `endsAt` (running) or
+// `pausedRemainingSec` (paused), never counted by ticks, so it stays right after
+// sleep, minimizing or a restart. No DOM, no I/O — tested in tests/timer.test.js.
+
+/**
+ * @typedef {{
+ *   trackerId: string, phase: 'work', startedAt: string,
+ *   durationSec: number,              // planned length; ◀ ▶ while paused change it
+ *   endsAt: number | null,            // ms timestamp while running, null while paused
+ *   pausedRemainingSec: number | null // seconds left while paused, null while running
+ * }} Timer
+ */
+
+export const MIN_SEC = 60;            // ◀ never takes the time left below a minute
+export const MAX_SEC = 180 * 60;      // ▶ never takes it above three hours
+export const ADJUST_SEC = 60;         // one ◀ / ▶ press
+
+/** A running timer of `minutes`. @param {string} trackerId @param {number} minutes @param {number} nowMs @param {string} nowIso @returns {Timer} */
+export function startTimer(trackerId, minutes, nowMs, nowIso) {
+  const durationSec = Math.max(MIN_SEC, Math.min(MAX_SEC, Math.round(minutes * 60)));
+  return { trackerId, phase: 'work', startedAt: nowIso, durationSec, endsAt: nowMs + durationSec * 1000, pausedRemainingSec: null };
+}
+
+/** @param {Timer} t */
+export const isPaused = (t) => t.endsAt === null;
+
+/** Seconds left (fractional), never below 0. @param {Timer} t @param {number} nowMs */
+export function remainingSec(t, nowMs) {
+  if (t.endsAt === null) return Math.max(0, t.pausedRemainingSec ?? 0);
+  return Math.max(0, (t.endsAt - nowMs) / 1000);
+}
+
+/** Whole seconds focused so far (pauses don't count). @param {Timer} t @param {number} nowMs */
+export const elapsedSec = (t, nowMs) => Math.max(0, Math.round(t.durationSec - remainingSec(t, nowMs)));
+
+/** How far through the session we are, 0…1 (drives the sand). @param {Timer} t @param {number} nowMs */
+export function fraction(t, nowMs) {
+  if (t.durationSec <= 0) return 1;
+  return Math.max(0, Math.min(1, 1 - remainingSec(t, nowMs) / t.durationSec));
+}
+
+/** A running timer whose time is up. @param {Timer} t @param {number} nowMs */
+export const isFinished = (t, nowMs) => t.endsAt !== null && nowMs >= t.endsAt;
+
+/** Freeze the time left. Returns whether it changed. @param {Timer} t @param {number} nowMs */
+export function pauseTimer(t, nowMs) {
+  if (t.endsAt === null) return false;
+  t.pausedRemainingSec = remainingSec(t, nowMs);
+  t.endsAt = null;
+  return true;
+}
+
+/** Carry on from the frozen time left. Returns whether it changed. @param {Timer} t @param {number} nowMs */
+export function resumeTimer(t, nowMs) {
+  if (t.endsAt !== null) return false;
+  t.endsAt = nowMs + (t.pausedRemainingSec ?? 0) * 1000;
+  t.pausedRemainingSec = null;
+  return true;
+}
+
+/**
+ * Add or take away time while paused (the planned length moves with it, so time
+ * already focused is unchanged). Stays within MIN_SEC…MAX_SEC, except that it
+ * never pushes the time left the "wrong" way (−1 at 0:40 does nothing).
+ * Returns whether it changed. @param {Timer} t @param {number} deltaSec
+ */
+export function adjustTimer(t, deltaSec) {
+  if (t.endsAt !== null || t.pausedRemainingSec === null) return false;
+  const rem = t.pausedRemainingSec;
+  const next = Math.max(Math.min(rem, MIN_SEC), Math.min(Math.max(rem, MAX_SEC), rem + deltaSec));
+  if (next === rem) return false;
+  t.durationSec += next - rem;
+  t.pausedRemainingSec = next;
+  return true;
+}
+
+/** "24:37" (minutes can go past 59: "105:00"). Rounds up, so 0:00 only shows at the end. @param {number} sec */
+export function formatClock(sec) {
+  const s = Math.max(0, Math.ceil(sec - 1e-6));
+  return `${Math.floor(s / 60)}`.padStart(2, '0') + ':' + `${s % 60}`.padStart(2, '0');
+}
+
+const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+
+/**
+ * A timer read from disk, or null if it's broken or its tracker is gone.
+ * @param {unknown} raw @param {Iterable<string>} trackerIds @returns {Timer | null}
+ */
+export function cleanTimer(raw, trackerIds) {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = /** @type {Record<string, unknown>} */ (raw);
+  if (typeof r.trackerId !== 'string' || !new Set(trackerIds).has(r.trackerId)) return null;
+  if (!isNum(r.durationSec) || r.durationSec <= 0) return null;
+  const running = isNum(r.endsAt);
+  const paused = isNum(r.pausedRemainingSec) && r.pausedRemainingSec >= 0;
+  if (running === paused) return null; // exactly one of the two
+  return {
+    trackerId: r.trackerId,
+    phase: 'work',
+    startedAt: typeof r.startedAt === 'string' ? r.startedAt : '',
+    durationSec: /** @type {number} */ (r.durationSec),
+    endsAt: running ? /** @type {number} */ (r.endsAt) : null,
+    pausedRemainingSec: paused ? Math.min(/** @type {number} */ (r.pausedRemainingSec), /** @type {number} */ (r.durationSec)) : null,
+  };
+}

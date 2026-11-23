@@ -14,7 +14,7 @@ export const el = {
   heat: $('heatmap'), avg: $('avg'),
   goalVal: $('goalVal'), soundBtn: $('soundBtn'), soundLbl: $('soundLbl'), pin: $('pinBtn'),
   pop: $('popover'), popDate: $('popDate'), popCount: $('popCount'),
-  flash: $('flash'),
+  flash: $('flash'), hint: $('hint'),
 };
 
 /** Restart a CSS animation class on an element. @param {Element} node @param {string} cls */

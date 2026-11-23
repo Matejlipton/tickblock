@@ -23,6 +23,15 @@ describe('presets', () => {
     assert.deepEqual([t.money.enabled, t.money.askEachTime], [false, false]);
   });
 
+  it('Focus turns the focus timer on with its minutes; other presets turn it off', () => {
+    const t = mkTracker();
+    t.focus.minutes = 50;
+    applyPreset(t, 'focus', '2026-11-22');
+    assert.deepEqual([t.focus.enabled, t.focus.minutes, t.unit, t.goal, t.money.enabled], [true, 25, 'sessions', 4, false]);
+    applyPreset(t, 'simple', '2026-11-22');
+    assert.equal(t.focus.enabled, false);
+  });
+
   it('have unique ids and sensible values', () => {
     assert.equal(new Set(PRESETS.map((p) => p.id)).size, PRESETS.length);
     for (const p of PRESETS) assert.ok(p.values.step >= 1 && p.values.goal >= p.values.step, p.id);
@@ -144,6 +153,17 @@ describe('normalizing loaded data', () => {
     s.trackers[0].days['2026-11-22'] = { goal: 10, events: [{ at: NOW, v: 1 }, { v: 2, manual: true }] };
     s.settings.sound = false;
     assert.deepEqual(normalizeState(JSON.parse(JSON.stringify(s)), NOW), s);
+  });
+
+  it('keeps a valid timer and drops one whose tracker is gone; deleting its tracker stops it', () => {
+    const s = newState(NOW);
+    const b = addTracker(s, NOW);
+    s.timer = { trackerId: b.id, phase: 'work', startedAt: NOW, durationSec: 1500, endsAt: null, pausedRemainingSec: 700 };
+    assert.deepEqual(normalizeState(JSON.parse(JSON.stringify(s)), NOW)?.timer, s.timer);
+    const orphan = { ...s, timer: { ...s.timer, trackerId: 'gone' } };
+    assert.equal(normalizeState(JSON.parse(JSON.stringify(orphan)), NOW)?.timer, null);
+    deleteTracker(s, b.id);
+    assert.equal(s.timer, null);
   });
 
   it('cleans money settings and amounts', () => {

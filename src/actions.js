@@ -9,13 +9,16 @@ import {
 } from './model.js';
 import { formatMoney } from './money.js';
 import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
+import { ADJUST_SEC, adjustTimer, elapsedSec, isFinished, isPaused, pauseTimer, resumeTimer, startTimer } from './timer.js';
 import { addTracker, applyPreset, deleteTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
 import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
 import { $, el, retrigger } from './ui/dom.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
+import { cancelEnd, focusedLabel, isEndOpen, openEnd } from './ui/endsession.js';
+import { flipHourglass, hourglassCenter, kickHourglass, renderFocus, shakeLcd } from './ui/focus.js';
 import { closePopover, popoverKey } from './ui/popover.js';
 import { render } from './ui/render.js';
-import { beginRename, flashTab, tabIndex } from './ui/tabs.js';
+import { beginRename, flashTab, renderTabTimer, tabIndex } from './ui/tabs.js';
 
 const nowIso = () => new Date().toISOString();
 
@@ -43,7 +46,10 @@ function closeOverlays() {
   closePopover();
 }
 
-/** Log one entry on today (with `cents` when an amount was typed), save, redraw, celebrate. @param {{ cents?: number }} [opts] */
+/**
+ * Log one entry on today (with `cents` when an amount was typed, `sec` for a focus
+ * session), save, redraw, celebrate. @param {{ cents?: number, sec?: number }} [opts]
+ */
 function commitAdd(opts = {}) {
   const { today } = store;
   const t = activeTracker(store.state);
@@ -101,6 +107,150 @@ export function undoOne() {
   retrigger(el.count, 'drop');
   sfx.undo();
 }
+
+/* ---------- focus timer (state in timer.js, hourglass in ui/focus.js) ---------- */
+
+const nowMs = () => Date.now();
+/** The tracker the running session belongs to. */
+const timerTracker = () => {
+  const tm = store.state.timer;
+  return tm ? store.state.trackers.find((t) => t.id === tm.trackerId) : undefined;
+};
+
+/** Hourglass click / F: start the tracker's default length, or pause / resume. */
+export function focusPrimary() {
+  const s = store.state;
+  const t = activeTracker(s);
+  if (!t.focus.enabled || isEndOpen()) return;
+  const tm = s.timer;
+  if (tm && tm.trackerId !== t.id) { // one timer at a time: go to it
+    const other = timerTracker();
+    if (other) { toast(`Focus running on ${other.name}`, 'white'); switchTracker(other.id); }
+    return;
+  }
+  closeOverlays();
+  if (tm && !isPaused(tm)) {
+    pauseTimer(tm, nowMs());
+    persist();
+    render();
+    sfx.focusPause();
+    return;
+  }
+  if (tm) resumeTimer(tm, nowMs());
+  else s.timer = startTimer(t.id, t.focus.minutes, nowMs(), nowIso());
+  persist();
+  render();
+  kickHourglass();
+  sfx.focusStart();
+}
+
+/** ‹ › / ← →: a minute less or more, only while paused. Returns whether it applied. @param {number} dir */
+export function adjustFocus(dir) {
+  const tm = store.state.timer;
+  if (!tm || tm.trackerId !== activeTracker(store.state).id || !isPaused(tm) || isEndOpen()) return false;
+  if (!adjustTimer(tm, dir * ADJUST_SEC)) { shakeLcd(); return false; }
+  persist();
+  renderFocus();
+  renderTabTimer();
+  sfx.tick(dir);
+  return true;
+}
+
+/** ■: pause and ask what to do with the time so far. Esc / a click elsewhere carries on as before. */
+export function askStopFocus() {
+  const tm = store.state.timer;
+  if (!tm || tm.trackerId !== activeTracker(store.state).id) return;
+  closeOverlays();
+  const wasRunning = !isPaused(tm);
+  pauseTimer(tm, nowMs());
+  persist();
+  render();
+  openEnd({
+    onSave: () => endFocus('save'),
+    onTimeOnly: () => endFocus('time'),
+    onDiscard: () => endFocus('discard'),
+    onCancel: () => {
+      if (!wasRunning || store.state.timer !== tm) return;
+      resumeTimer(tm, nowMs());
+      persist();
+      render();
+    },
+  }, { sec: elapsedSec(tm, nowMs()) });
+}
+
+/** @param {'save' | 'time' | 'discard'} mode */
+function endFocus(mode) {
+  const tm = store.state.timer;
+  if (!tm) return;
+  const t = timerTracker();
+  const sec = elapsedSec(tm, nowMs());
+  store.state.timer = null;
+  if (!t || mode === 'discard') {
+    persist();
+    render();
+    sfx.undo();
+    toast('Session discarded', 'white');
+  } else if (mode === 'time') {
+    saveTimeOnly(t, sec);
+  } else {
+    logFocus(sec);
+  }
+}
+
+/** Keep the minutes without a +1. @param {import('./model.js').Tracker} t @param {number} sec */
+function saveTimeOnly(t, sec) {
+  if (sec >= 1) addEntry(t, store.today, store.today, nowIso(), { sec, timeOnly: true });
+  persist();
+  render();
+  sfx.focusPause();
+  toast(sec >= 1 ? `${focusedLabel(sec)} focused · saved` : 'Nothing to save yet', 'white');
+}
+
+/** +1 with the session's time, the same way as the +1 button (so "ask each time" asks). @param {number} sec */
+function logFocus(sec) {
+  const t = activeTracker(store.state);
+  if (t.money.enabled && t.money.askEachTime) {
+    closeOverlays();
+    openAmount({ onSubmit: (cents) => commitAdd({ cents, sec }), onCancel: () => saveTimeOnly(t, sec) },
+      { cents: lastAmount(t), currency: t.money.currency });
+    return;
+  }
+  commitAdd({ sec });
+}
+
+/** Time's up: switch to the session's tracker, turn the hourglass over, chime, +1. @param {boolean} [whileClosed] */
+function finishFocus(whileClosed = false) {
+  const tm = store.state.timer;
+  const t = timerTracker();
+  if (!tm) return;
+  store.state.timer = null;
+  if (!t) { persist(); render(); return; }
+  if (activeTracker(store.state).id !== t.id) switchTracker(t.id);
+  render();
+  flipHourglass();
+  sfx.chime();
+  const c = hourglassCenter();
+  fx.confetti(c.x, c.y, 90);
+  logFocus(tm.durationSec);
+  toast(`${whileClosed ? 'Completed while closed' : '+1'} · ${focusedLabel(tm.durationSec)} focused`);
+}
+
+/** Every few hundred ms: finish a session that's up, else redraw the sand + tab (cheap). */
+export function tickFocus() {
+  const tm = store.state.timer;
+  if (!tm || !store.loaded) return;
+  if (isFinished(tm, nowMs())) { finishFocus(); return; }
+  renderFocus();
+  renderTabTimer();
+}
+
+/** On launch: a session that ran out while the app was closed counts. */
+export function finishFocusOnBoot() {
+  const tm = store.state.timer;
+  if (tm && isFinished(tm, nowMs())) finishFocus(true);
+}
+
+export { cancelEnd, isEndOpen };
 
 /* ---------- trackers / tabs ---------- */
 
@@ -175,6 +325,10 @@ export function editField(fieldId, value) {
   const t = activeTracker(store.state);
   const changed = applyField(t, fieldId, value, { today: store.today });
   if (changed && fieldId === 'currency') store.state.settings.currency = t.money.currency; // new trackers start with it
+  if (changed && fieldId === 'focusEnabled' && !t.focus.enabled && store.state.timer?.trackerId === t.id) {
+    store.state.timer = null; // no hourglass, no session
+    toast('Focus session discarded', 'white');
+  }
   if (changed) {
     persist();
     render();

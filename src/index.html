@@ -42,6 +42,7 @@
             <span class="chip" id="goalChip">/ 10</span>
             <span class="unit" id="unitLabel">TASKS</span>
           </div>
+          <div class="focus" id="focus" role="group" hidden></div>
         </div>
         <p class="message" id="message">&nbsp;</p>
         <div class="blocks" id="blocks"></div>
@@ -52,7 +53,7 @@
           </button>
           <button class="btn-ghost" id="undoBtn" title="Undo last (Backspace)">UNDO</button>
         </div>
-        <div class="hint">SPACE = ADD &nbsp;·&nbsp; BACKSPACE = UNDO &nbsp;·&nbsp; CTRL+E = EDIT</div>
+        <div class="hint" id="hint">SPACE = ADD &nbsp;·&nbsp; BACKSPACE = UNDO &nbsp;·&nbsp; CTRL+E = EDIT</div>
       </div>
     </section>
 
@@ -106,6 +107,7 @@
 
   <section class="sheet" id="editor" role="dialog" aria-modal="true" aria-label="Edit tracker"></section>
   <div class="amount" id="amount" role="dialog" aria-label="Amount for this +1"></div>
+  <div class="end-panel" id="endPanel" role="dialog" aria-label="End focus session"></div>
 
   <div id="flash"></div>
   <canvas id="fx"></canvas>

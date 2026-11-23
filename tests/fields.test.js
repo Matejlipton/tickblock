@@ -125,3 +125,19 @@ describe('applying edits', () => {
     assert.equal(applyField(t, 'step', 'abc', ctx), false);
   });
 });
+
+describe('focus fields', () => {
+  it('minutes show only while the focus timer is on, and are clamped to 1…180', () => {
+    const t = mkTracker();
+    assert.deepEqual(fieldsIn('focus', t).map((f) => f.id), ['focusEnabled']);
+    assert.equal(applyField(t, 'focusEnabled', true, ctx), true);
+    assert.deepEqual(fieldsIn('focus', t).map((f) => f.id), ['focusEnabled', 'focusMinutes']);
+    assert.equal(applyField(t, 'focusMinutes', '50', ctx), true);
+    assert.equal(t.focus.minutes, 50);
+    applyField(t, 'focusMinutes', 0, ctx);
+    assert.equal(t.focus.minutes, 1);
+    applyField(t, 'focusMinutes', 999, ctx);
+    assert.equal(t.focus.minutes, 180);
+    assert.equal(applyField(t, 'focusMinutes', 180, ctx), false);
+  });
+});
