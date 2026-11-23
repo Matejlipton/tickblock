@@ -86,8 +86,8 @@ describe('reading a tracker', () => {
     assert.deepEqual(tabProgress(mkTracker({ [T]: 2 }, { goal: null }), T), { count: 2, goal: null, done: false, pct: null });
   });
 
-  it('fills a heatmap day as a checkerboard: corners + centre diagonally, then the edges', () => {
-    assert.deepEqual(checkerOrder(3), [[0, 0], [0, 2], [1, 1], [2, 0], [2, 2], [0, 1], [1, 0], [1, 2], [2, 1]]);
+  it('fills a heatmap day as a checkerboard: corners + centre diagonally, then the edges bottom-up', () => {
+    assert.deepEqual(checkerOrder(3), [[0, 0], [0, 2], [1, 1], [2, 0], [2, 2], [2, 1], [1, 0], [1, 2], [0, 1]]);
     const four = checkerOrder(4);
     assert.equal(four.length, 16);
     assert.ok(four.slice(0, 8).every(([r, c]) => (r + c) % 2 === 0), 'first half is one chessboard colour');

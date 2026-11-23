@@ -251,7 +251,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 /* A day square = 3×3 mini-grid (ui/heatmap.js). Lit minis show progress in
    checkerboard order; goal hit = solid; 150%+ = solid "super" colour. */
 .cell {
-  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 1px;
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 0; /* lit minis touch */
   aspect-ratio: 1; background: #161616; transition: transform .12s var(--pop), background-color .25s;
 }
 .cell b { display: block; min-width: 0; min-height: 0; background: transparent; transition: background-color .2s; }
@@ -269,7 +269,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 .cell.future { visibility: hidden; pointer-events: none; }
 .legend { display: flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: 9px; letter-spacing: .08em; color: var(--dim); }
 .legend-cells { display: flex; gap: 4px; }
-.legend .cell { width: 12px; height: 12px; gap: .5px; }
+.legend .cell { width: 12px; height: 12px; }
 .legend span:first-child { margin-right: 2px; }
 .legend-tip { margin-left: auto; }
 

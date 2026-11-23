@@ -1,5 +1,5 @@
 // 18-week history grid (columns = weeks Mon–Sun) plus the 7-day average.
-// Each day is a 3×3 mini-grid that fills in checkerboard order with that day's
+// Each day is a 3×3 mini-grid (no gaps) that fills in checkerboard order with that day's
 // progress (model.js checkerOrder / dayFill); a day that hit its goal is solid,
 // 150%+ is solid in the "super" colour.
 import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill, dayKey, dayLabel, goalOf, heatmapStart } from '../model.js';

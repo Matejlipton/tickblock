@@ -157,16 +157,21 @@ export function tabProgress(t, today) {
 /**
  * Order in which a heatmap day's n×n mini-grid fills, as [row, col]: first the
  * "dark" squares of a chessboard (row + col even) swept diagonally from the
- * top-left, then the opposite squares the same way, until it's full.
- * For 3×3: corners + centre first (an X), then the four edges.
+ * top-left, then the opposite squares from the bottom row up (left to right
+ * within a row), until it's full.
+ * For 3×3: corners + centre first (an X), then bottom edge, middle sides, top edge.
  * @param {number} n
  * @returns {[number, number][]}
  */
 export function checkerOrder(n) {
   /** @type {[number, number][]} */
-  const cells = [];
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) cells.push([r, c]);
-  return cells.sort((a, b) => ((a[0] + a[1]) % 2) - ((b[0] + b[1]) % 2) || (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]);
+  const even = [];
+  /** @type {[number, number][]} */
+  const odd = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) ((r + c) % 2 ? odd : even).push([r, c]);
+  even.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]);
+  odd.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  return [...even, ...odd];
 }
 
 /**
