@@ -61,10 +61,15 @@ Needs Node.js, Rust (MSVC toolchain) and WebView2 (built into Windows 11).
 
 ```powershell
 npm install
-npm run dev      # live app window
-npm run build    # -> src-tauri\target\release\tickblock.exe
+npm test           # JS unit tests (no extra dependencies)
+npm run test:rust  # Rust unit tests
+npm run dev        # live app window
+npm run build      # -> src-tauri\target\release\tickblock.exe
 ```
 
-- `src/` — the UI (`index.html`, `style.css`, `app.js`). Opening it in a normal browser works too (it falls back to `localStorage`), which is handy for design tweaks.
-- `src-tauri/src/main.rs` — saving, backups, import/export.
+- `src/` — the UI as plain ES modules (no bundler): `model.js` holds the pure logic, `store.js` saving, `actions.js` what buttons do, `ui/` the drawing, `fx/` the effects. Opening `src/` in a normal browser works too (it falls back to `localStorage`), which is handy for design tweaks.
+- `tests/` — unit tests for the pure modules.
+- `src-tauri/src/main.rs` — saving, backups, import/export, single-instance lock.
 - `scripts/make_icon.py` → `app-icon.png`, then `npm run icon` regenerates `src-tauri/icons/`.
+
+Plans and to-dos live in [ROADMAP.md](ROADMAP.md); the code conventions are in [CLAUDE.md](CLAUDE.md).
