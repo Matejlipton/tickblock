@@ -2,8 +2,8 @@
 // SAVE +1 adds +1 (with the session's time when LOG TIME is ticked), DISCARD
 // drops the session. The LOG TIME box is remembered per tracker. It sits under
 // the hourglass, small like the heatmap day popover. Esc or a click elsewhere
-// closes it: a stopped session goes back to the timer, a finished one waits
-// (click the hourglass to reopen). UI only: choices go out through handlers.
+// just closes it: the session stays paused (a finished one stays done) until
+// ■ / the hourglass opens it again. UI only: choices go out through handlers.
 import { $ } from './dom.js';
 
 /**

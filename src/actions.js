@@ -170,7 +170,8 @@ export function adjustFocus(dir) {
 
 /**
  * ■ (or the tick once time is up): pause and ask SAVE +1 / DISCARD. Esc or a click
- * elsewhere closes the popup: a running session carries on, a finished one waits.
+ * elsewhere just closes the popup: the session stays paused (or, once time is up,
+ * done) — like after ❚❚ — and ■ / the tick opens it again.
  * @param {{ afterSlide?: boolean }} [opts] afterSlide = the card is sliding in after a
  *   tab switch; open once it has settled, so the popup lands under the hourglass
  */
@@ -179,7 +180,6 @@ export function askStopFocus(opts = {}) {
   const t = activeTracker(store.state);
   if (!tm || tm.trackerId !== t.id || isEndOpen()) return;
   closeOverlays();
-  const wasRunning = !isPaused(tm);
   pauseTimer(tm, nowMs()); // past its end this leaves 0 left = done
   persist();
   render();
@@ -189,12 +189,7 @@ export function askStopFocus(opts = {}) {
       onSave: saveFocus,
       onDiscard: discardFocus,
       onLogTime: (on) => { if (applyField(t, 'focusLogTime', on, { today: store.today })) persist(); }, // remembered per tracker
-      onCancel: () => {
-        if (!wasRunning || store.state.timer !== tm || isDone(tm)) return;
-        resumeTimer(tm, nowMs());
-        persist();
-        render();
-      },
+      onCancel: () => {}, // closing it leaves the session paused (see above)
     }, { sec: elapsedSec(tm, nowMs()), done: isDone(tm), logTime: t.focus.logTime, anchor: hourglassRect() });
   };
   if (opts.afterSlide && !reduceMotion) setTimeout(show, 340);
