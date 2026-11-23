@@ -1,8 +1,15 @@
-// The four stat tiles. Streak always; then best day / this week / all-time —
-// as counts, or as earnings (TODAY / WEEK / TOTAL) on a tracker with money on.
-import { activeTracker, bestExcept, earnedOn, earnedTotal, earnedWeek, streakInfo, total, weekTotal } from '../model.js';
+// The four stat tiles. Streak always; the other three follow the tracker's features:
+//   counter          BEST · WEEK · TOTAL (counts)
+//   money            TODAY · WEEK · TOTAL (earned)
+//   focus            TODAY · WEEK (focused time) · SESSIONS
+//   money + focus    TODAY (earned) · FOCUS (today) · PER HOUR (earned per focused hour)
+import {
+  activeTracker, bestExcept, centsPerHour, earnedOn, earnedTotal, earnedWeek, focusSecOn, focusSecWeek, sessionsTotal,
+  streakInfo, total, weekTotal,
+} from '../model.js';
 import { formatMoneyShort } from '../money.js';
 import { store } from '../store.js';
+import { formatDuration } from '../timer.js';
 import { el, retrigger } from './dom.js';
 
 /** @param {{ bump?: boolean }} opts */
@@ -17,7 +24,23 @@ export function renderStats(opts) {
   el.streakStat.classList.toggle('at-risk', atRisk);
   el.streakSub.textContent = atRisk ? 'AT RISK' : streak === 1 ? 'DAY' : 'DAYS';
 
-  if (t.money.enabled) {
+  if (t.money.enabled && t.focus.enabled) {
+    const cur = t.money.currency;
+    const rate = centsPerHour(t);
+    tile(el.bestLbl, el.bestSub, 'TODAY', 'EARNED');
+    tile(el.weekLbl, el.weekSub, 'FOCUS', 'TODAY');
+    tile(el.totalLbl, el.totalSub, 'PER HOUR', 'FOCUSED');
+    setStat(el.best, formatMoneyShort(earnedOn(t, today), cur), opts.bump);
+    setStat(el.week, formatDuration(focusSecOn(t, today)), opts.bump);
+    setStat(el.total, rate === null ? '—' : formatMoneyShort(rate, cur), opts.bump);
+  } else if (t.focus.enabled) {
+    tile(el.bestLbl, el.bestSub, 'TODAY', 'FOCUSED');
+    tile(el.weekLbl, el.weekSub, 'WEEK', 'FOCUSED');
+    tile(el.totalLbl, el.totalSub, 'SESSIONS', 'ALL TIME');
+    setStat(el.best, formatDuration(focusSecOn(t, today)), opts.bump);
+    setStat(el.week, formatDuration(focusSecWeek(t, today)), opts.bump);
+    setStat(el.total, sessionsTotal(t), opts.bump);
+  } else if (t.money.enabled) {
     const cur = t.money.currency;
     tile(el.bestLbl, el.bestSub, 'TODAY', 'EARNED');
     tile(el.weekLbl, el.weekSub, 'WEEK', 'MON–SUN');

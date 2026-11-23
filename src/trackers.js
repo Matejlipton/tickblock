@@ -1,9 +1,9 @@
 // @ts-check
 // Creating trackers and whole states, and cleaning up data loaded from disk.
 // Pure (no DOM / I/O); tested in tests/trackers.test.js.
-import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, isDayKey, setGoal } from './model.js';
+import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, addEntry, isDayKey, setGoal } from './model.js';
 import { MAX_CENTS, isCurrency } from './money.js';
-import { cleanTimer } from './timer.js';
+import { cleanTimer, elapsedSec } from './timer.js';
 
 /** @typedef {import('./model.js').State} State @typedef {import('./model.js').Tracker} Tracker */
 
@@ -114,6 +114,21 @@ export function applyPreset(t, id, today) {
 }
 
 /**
+ * After a tracker's focus timer was switched off (editor toggle or a preset):
+ * end its running/paused session and keep the time focused so far as a
+ * time-only entry (no +1), so nothing is lost and no hidden timer is left.
+ * Returns the seconds saved, or null if that tracker had no session.
+ * @param {State} s @param {Tracker} t @param {string} today @param {number} nowMs @param {string} nowIso
+ */
+export function endTimerIfFocusOff(s, t, today, nowMs, nowIso) {
+  if (t.focus.enabled || !s.timer || s.timer.trackerId !== t.id) return null;
+  const sec = elapsedSec(s.timer, nowMs);
+  s.timer = null;
+  if (sec >= 1) addEntry(t, today, today, nowIso, { sec, timeOnly: true });
+  return sec;
+}
+
+/**
  * Remove a tracker and its history. Refuses to remove the last visible one.
  * If it was active, the tab to its right (or else its left) becomes active.
  * @param {State} s @param {string} id
@@ -184,7 +199,8 @@ export function normalizeState(raw, nowIso) {
       currency: typeof rs.currency === 'string' ? rs.currency : 'USD',
     },
     trackers,
-    timer: cleanTimer(raw.timer, trackers.map((t) => t.id)),
+    // a session only belongs to a tracker that still has its focus timer on
+    timer: cleanTimer(raw.timer, trackers.filter((t) => t.focus.enabled && !t.archived).map((t) => t.id)),
   };
   if (!trackers.some((t) => t.id === state.settings.activeTrackerId && !t.archived)) {
     state.settings.activeTrackerId = (trackers.find((t) => !t.archived) || trackers[0]).id;

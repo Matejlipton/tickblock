@@ -134,7 +134,7 @@ export const FIELDS = [
   },
   {
     id: 'focusEnabled', section: 'focus', kind: 'toggle', label: 'FOCUS TIMER',
-    hint: 'An hourglass on the card. A finished session adds +1.',
+    hint: 'An hourglass on the card. A finished session adds +1. Turning it off keeps logged time; a running session is saved as time, no +1.',
     get: (t) => t.focus.enabled,
     set: (t, v) => {
       if (t.focus.enabled === v) return false;

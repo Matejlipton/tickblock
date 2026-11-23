@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { goalOf } from '../src/model.js';
 import {
-  PRESETS, addTracker, applyPreset, createTracker, deleteTracker, newState, newTrackerId, nextColor, nextTrackerName,
+  PRESETS, addTracker, applyPreset, createTracker, deleteTracker, endTimerIfFocusOff, newState, newTrackerId, nextColor, nextTrackerName,
   normalizeState, renameTracker, visibleTrackers,
 } from '../src/trackers.js';
 import { NOW, mkTracker } from './helpers.js';
@@ -158,10 +158,14 @@ describe('normalizing loaded data', () => {
   it('keeps a valid timer and drops one whose tracker is gone; deleting its tracker stops it', () => {
     const s = newState(NOW);
     const b = addTracker(s, NOW);
+    b.focus.enabled = true;
     s.timer = { trackerId: b.id, phase: 'work', startedAt: NOW, durationSec: 1500, plannedSec: 1500, endsAt: null, pausedRemainingSec: 700 };
     assert.deepEqual(normalizeState(JSON.parse(JSON.stringify(s)), NOW)?.timer, s.timer);
     const orphan = { ...s, timer: { ...s.timer, trackerId: 'gone' } };
     assert.equal(normalizeState(JSON.parse(JSON.stringify(orphan)), NOW)?.timer, null);
+    const focusOff = JSON.parse(JSON.stringify(s));
+    focusOff.trackers[1].focus.enabled = false; // e.g. a hand-edited file
+    assert.equal(normalizeState(focusOff, NOW)?.timer, null, 'no hidden session on a tracker without the timer');
     deleteTracker(s, b.id);
     assert.equal(s.timer, null);
   });
@@ -200,5 +204,49 @@ describe('normalizing loaded data', () => {
     assert.notEqual(dup.id, 'a');
     assert.equal(s.settings.activeTrackerId, 'a');
     assert.equal(s.settings.sound, true);
+  });
+});
+
+describe('turning the focus timer off', () => {
+  const T = '2026-11-22';
+  const T0 = 1_000_000;
+  const setup = () => {
+    const s = newState(NOW);
+    const t = s.trackers[0];
+    applyPreset(t, 'focus', T);
+    s.timer = { trackerId: t.id, phase: 'work', startedAt: NOW, durationSec: 1500, plannedSec: 1500, endsAt: T0 + 900_000, pausedRemainingSec: null };
+    return { s, t };
+  };
+
+  it('ends the session and keeps the time focused so far, without a +1', () => {
+    const { s, t } = setup();
+    t.focus.enabled = false;
+    assert.equal(endTimerIfFocusOff(s, t, T, T0, NOW), 600);
+    assert.equal(s.timer, null);
+    assert.deepEqual(t.days[T].events, [{ at: NOW, v: 0, sec: 600 }]);
+  });
+
+  it('a preset without focus does the same', () => {
+    const { s, t } = setup();
+    applyPreset(t, 'simple', T);
+    assert.equal(endTimerIfFocusOff(s, t, T, T0, NOW), 600);
+    assert.equal(s.timer, null);
+  });
+
+  it('leaves everything alone while focus is still on, or the session is on another tracker', () => {
+    const { s, t } = setup();
+    assert.equal(endTimerIfFocusOff(s, t, T, T0, NOW), null);
+    assert.ok(s.timer);
+    const other = addTracker(s, NOW);
+    assert.equal(endTimerIfFocusOff(s, other, T, T0, NOW), null);
+    assert.ok(s.timer);
+  });
+
+  it('saves nothing for a session ended in its first second', () => {
+    const fresh = setup();
+    fresh.s.timer.endsAt = T0 + 1_500_000; // nothing elapsed yet
+    fresh.t.focus.enabled = false;
+    assert.equal(endTimerIfFocusOff(fresh.s, fresh.t, T, T0, NOW), 0);
+    assert.equal(T in fresh.t.days, false);
   });
 });

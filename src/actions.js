@@ -10,7 +10,7 @@ import {
 import { formatMoney } from './money.js';
 import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
 import { ADJUST_SEC, adjustTimer, elapsedSec, isFinished, isPaused, pauseTimer, resumeTimer, startTimer } from './timer.js';
-import { addTracker, applyPreset, deleteTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
+import { addTracker, applyPreset, deleteTracker, endTimerIfFocusOff, renameTracker as rename, visibleTrackers } from './trackers.js';
 import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
 import { $, el, retrigger } from './ui/dom.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
@@ -325,10 +325,7 @@ export function editField(fieldId, value) {
   const t = activeTracker(store.state);
   const changed = applyField(t, fieldId, value, { today: store.today });
   if (changed && fieldId === 'currency') store.state.settings.currency = t.money.currency; // new trackers start with it
-  if (changed && fieldId === 'focusEnabled' && !t.focus.enabled && store.state.timer?.trackerId === t.id) {
-    store.state.timer = null; // no hourglass, no session
-    toast('Focus session discarded', 'white');
-  }
+  if (changed) focusSwitchedOff(t);
   if (changed) {
     persist();
     render();
@@ -337,10 +334,23 @@ export function editField(fieldId, value) {
   refreshEditor(); // also snaps the control back if the value was rejected or clamped
 }
 
+/**
+ * If that change turned the tracker's focus timer off mid-session, end the
+ * session and keep its time (no +1). Caller saves + redraws.
+ * @param {import('./model.js').Tracker} t
+ */
+function focusSwitchedOff(t) {
+  if (isEndOpen()) cancelEnd();
+  const sec = endTimerIfFocusOff(store.state, t, store.today, nowMs(), nowIso());
+  if (sec === null) return;
+  toast(sec >= 1 ? `Focus off · ${focusedLabel(sec)} kept, no +1` : 'Focus off · session ended', 'white');
+}
+
 /** @param {string} presetId */
 export function pickPreset(presetId) {
   const t = activeTracker(store.state);
   if (!applyPreset(t, presetId, store.today)) return;
+  focusSwitchedOff(t); // a preset without focus turns the timer off
   persist();
   render();
   refreshEditor();

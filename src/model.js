@@ -259,11 +259,57 @@ export function lastAmount(t) {
   return t.money.rateCents;
 }
 
-/** Undo: remove a day's last entry (and the day once empty). Returns it, or null if there was none. @param {Tracker} t @param {string} key */
+/* ---------- focus time (seconds on entries from focus sessions) ---------- */
+
+/** @param {Day | undefined} day */
+const secOfDay = (day) => (day ? day.events.reduce((sum, e) => sum + (e.sec || 0), 0) : 0);
+
+/** Seconds focused on one day (sessions saved with +1 and "time only"). @param {Tracker} t @param {string} key */
+export const focusSecOn = (t, key) => secOfDay(t.days[key]);
+
+/** Seconds focused in the Monday–Sunday week containing `today`. @param {Tracker} t @param {string} today */
+export function focusSecWeek(t, today) {
+  const mon = mondayOf(parseDayKey(today));
+  let sum = 0;
+  for (let i = 0; i < 7; i++) sum += focusSecOn(t, dayKey(addDays(mon, i)));
+  return sum;
+}
+
+/** Focus sessions ever logged as a +1 (time-only saves aren't sessions). @param {Tracker} t */
+export const sessionsTotal = (t) =>
+  Object.values(t.days).reduce((n, d) => n + d.events.filter((e) => e.sec && e.v > 0).length, 0);
+
+/**
+ * Earnings per hour of focus, in cents, from focus sessions only (a manual +1
+ * has no time, so it would inflate the rate). null before any focused time.
+ * @param {Tracker} t
+ */
+export function centsPerHour(t) {
+  let cents = 0;
+  let sec = 0;
+  for (const d of Object.values(t.days)) {
+    for (const e of d.events) {
+      if (!e.sec) continue;
+      sec += e.sec;
+      cents += e.cents || 0;
+    }
+  }
+  return sec > 0 ? Math.round((cents * 3600) / sec) : null;
+}
+
+/**
+ * Undo: remove a day's last entry that counted (v > 0), and the day once empty.
+ * Time-only focus saves (v: 0) are skipped: undo follows the count you can see,
+ * and they may be invisible (focus turned off). Returns it, or null if none.
+ * @param {Tracker} t @param {string} key
+ */
 export function removeLastEntry(t, key) {
   const day = t.days[key];
-  if (!day || day.events.length === 0) return null;
-  const removed = /** @type {Entry} */ (day.events.pop());
+  if (!day) return null;
+  let i = day.events.length - 1;
+  while (i >= 0 && !(day.events[i].v > 0)) i--;
+  if (i < 0) return null;
+  const [removed] = day.events.splice(i, 1);
   if (day.events.length === 0) delete t.days[key];
   return removed;
 }

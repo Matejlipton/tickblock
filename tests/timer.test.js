@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  MAX_SEC, MIN_SEC, adjustTimer, cleanTimer, elapsedSec, formatClock, fraction, isFinished, isPaused, pauseTimer,
+  MAX_SEC, MIN_SEC, adjustTimer, cleanTimer, elapsedSec, formatClock, formatDuration, fraction, isFinished, isPaused, pauseTimer,
   remainingSec, resumeTimer, startTimer,
 } from '../src/timer.js';
 import { NOW } from './helpers.js';
@@ -100,6 +100,16 @@ describe('focus timer', () => {
     assert.equal(formatClock(0.4), '00:01');
     assert.equal(formatClock(0), '00:00');
     assert.equal(formatClock(6300), '105:00');
+  });
+
+  it('formats focused time short enough for a stat tile', () => {
+    assert.equal(formatDuration(0), '0m');
+    assert.equal(formatDuration(59), '0m');
+    assert.equal(formatDuration(1500), '25m');
+    assert.equal(formatDuration(3600), '1h');
+    assert.equal(formatDuration(6000), '1h 40m');
+    assert.equal(formatDuration(99 * 3600 + 59 * 60), '99h 59m');
+    assert.equal(formatDuration(142.5 * 3600), '142h');
   });
 
   it('cleans a timer read from disk', () => {

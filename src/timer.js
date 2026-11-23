@@ -90,6 +90,16 @@ export function formatClock(sec) {
   return `${Math.floor(s / 60)}`.padStart(2, '0') + ':' + `${s % 60}`.padStart(2, '0');
 }
 
+/** Focused time, short, for a stat tile: "0m", "25m", "1h 40m", "3h", "142h" (minutes rounded down). @param {number} sec */
+export function formatDuration(sec) {
+  const m = Math.floor(Math.max(0, sec) / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  if (h >= 100 || rest === 0) return `${h}h`;
+  return `${h}h ${rest}m`;
+}
+
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
 
 /**

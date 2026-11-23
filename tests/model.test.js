@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  activeTracker, addDays, addEntry, averageLastDays, bestExcept, countOf, dayKey, dayLabel, earnedOn, earnedTotal, earnedWeek,
-  entriesOf, lastAmount,
+  activeTracker, addDays, addEntry, averageLastDays, bestExcept, centsPerHour, countOf, dayKey, dayLabel, earnedOn, earnedTotal, earnedWeek,
+  entriesOf, focusSecOn, focusSecWeek, lastAmount, sessionsTotal,
   checkerOrder, dayFill, goalMet, goalOf, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
   progress, removeLastEntry, setGoal, streakInfo, tabProgress, total, weekTotal,
 } from '../src/model.js';
@@ -236,7 +236,10 @@ describe('changing a tracker', () => {
     const t = mkTracker();
     addEntry(t, T, T, 'a');
     addEntry(t, T, T, 'b');
-    assert.equal(removeLastEntry(t, T).at, 'b');
+    addEntry(t, T, T, 'time', { sec: 600, timeOnly: true });
+    assert.equal(removeLastEntry(t, T).at, 'b', 'undo skips a time-only save');
+    assert.deepEqual(t.days[T].events.map((e) => e.at), ['a', 'time']);
+    t.days[T].events.pop();
     assert.deepEqual(t.days[T].events, [{ at: 'a', v: 1 }]);
     removeLastEntry(t, T);
     assert.equal(T in t.days, false);
@@ -275,5 +278,50 @@ describe('changing a tracker', () => {
     assert.equal(setGoal(t, 0, T), 1);
     assert.equal(setGoal(t, 1e9, T), 100000);
     assert.equal(setGoal(t, 7.6, T), 8);
+  });
+});
+
+describe('focus time', () => {
+  // T (2026-11-22) is a Sunday: its week runs Mon 16 … Sun 22.
+  const focused = () => {
+    const t = mkTracker();
+    addEntry(t, T, T, NOW, { sec: 1500 });
+    addEntry(t, T, T, NOW, { sec: 600, timeOnly: true });
+    addEntry(t, T, T, NOW); // a manual +1 has no time
+    addEntry(t, '2026-11-16', T, NOW, { sec: 1500 });
+    addEntry(t, '2026-11-15', T, NOW, { sec: 3000 }); // the week before
+    return t;
+  };
+
+  it('sums seconds per day and per Monday–Sunday week, time-only saves included', () => {
+    const t = focused();
+    assert.equal(focusSecOn(t, T), 2100);
+    assert.equal(focusSecOn(t, '2026-11-20'), 0);
+    assert.equal(focusSecWeek(t, T), 3600);
+  });
+
+  it('counts sessions logged as +1, not time-only saves or manual +1s', () => {
+    assert.equal(sessionsTotal(focused()), 3);
+    assert.equal(sessionsTotal(mkTracker({ [T]: 5 })), 0);
+  });
+
+  it('earnings per focused hour come from focus sessions only', () => {
+    const t = mkTracker();
+    t.money.enabled = true;
+    t.money.rateCents = 500;
+    assert.equal(centsPerHour(t), null, 'no focused time yet');
+    addEntry(t, T, T, NOW, { sec: 1800 });            // £5 in 30 min
+    addEntry(t, T, T, NOW);                           // £5 with no time: ignored
+    addEntry(t, T, T, NOW, { sec: 1800, timeOnly: true }); // 30 min, no money
+    assert.equal(centsPerHour(t), 500, '£5 over 1 h');
+  });
+});
+
+describe('undo and time-only saves', () => {
+  it('has nothing to undo on a day with only time-only saves (the count is 0)', () => {
+    const t = mkTracker();
+    addEntry(t, T, T, NOW, { sec: 600, timeOnly: true });
+    assert.equal(removeLastEntry(t, T), null);
+    assert.equal(t.days[T].events.length, 1, 'the saved time stays');
   });
 });
