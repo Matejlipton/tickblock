@@ -1,6 +1,6 @@
 [package]
 name = "tickblock"
-version = "1.0.0"
+version = "0.1.0"
 description = "Daily task counter"
 edition = "2021"
 
