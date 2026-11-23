@@ -35,7 +35,7 @@ export function createTracker(opts, nowIso, takenIds = []) {
     step: opts.step && opts.step > 0 ? opts.step : 1,
     goal: opts.goal === undefined ? 10 : opts.goal,
     money: { enabled: false, rateCents: 0, currency: 'USD', askEachTime: false },
-    focus: { enabled: false, minutes: 25, breakMinutes: 5, autoBreak: false, logTime: true },
+    focus: { enabled: false, minutes: 25, logTime: true },
     days: {},
   };
 }

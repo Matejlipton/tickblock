@@ -250,4 +250,11 @@ describe('focus entries on load', () => {
     delete older.trackers[0].focus.logTime;
     assert.equal(normalizeState(older, NOW)?.trackers[0].focus.logTime, true);
   });
+
+  it('drop the old break fields (there is no break timer)', () => {
+    const s = newState(NOW);
+    const raw = JSON.parse(JSON.stringify(s));
+    raw.trackers[0].focus = { enabled: true, minutes: 30, breakMinutes: 5, autoBreak: true, logTime: false };
+    assert.deepEqual(normalizeState(raw, NOW)?.trackers[0].focus, { enabled: true, minutes: 30, logTime: false });
+  });
 });

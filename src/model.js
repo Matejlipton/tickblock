@@ -13,7 +13,7 @@
  *   Older files may hold time-only entries (v: 0 with sec); they're read but no longer made.
  * @typedef {{ goal: number | null, events: Entry[] }} Day   goal = the goal that applied that day
  * @typedef {{ enabled: boolean, rateCents: number, currency: string, askEachTime: boolean }} MoneySettings
- * @typedef {{ enabled: boolean, minutes: number, breakMinutes: number, autoBreak: boolean, logTime: boolean }} FocusSettings
+ * @typedef {{ enabled: boolean, minutes: number, logTime: boolean }} FocusSettings
  *   logTime = SAVE +1 also records the session's length (the box in the END SESSION popup; remembered per tracker)
  * @typedef {{
  *   id: string, name: string, color: string, archived: boolean, createdAt: string,
