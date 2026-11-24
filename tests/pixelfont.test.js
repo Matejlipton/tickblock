@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BIG, SMALL, fitPixel, layout } from '../src/pixelfont.js';
-import { ROWS } from '../src/sand.js';
 
 const DIGITS = '0123456789'.split('');
 
@@ -21,8 +20,13 @@ describe('pixel fonts', () => {
     });
   }
 
-  it('BIG is exactly as tall as the hourglass, so they share top and bottom', () => {
-    assert.equal(BIG[0].length, ROWS);
+  it('BIG is 13 pixels tall: 13 × 6 px = the count row 78 px band', () => {
+    assert.equal(BIG[0].length * 6, 78);
+  });
+
+  it('SMALL has the letters the focus well needs, at 5 rows', () => {
+    for (const ch of ['h', 'm', 's', '/', ' ']) assert.equal(SMALL[ch].length, 5, ch);
+    assert.equal(layout('1h 40m', SMALL).cols, 3 + 1 + 3 + 1 + 1 + 1 + 3 + 1 + 3 + 1 + 3);
   });
 
   it('lays glyphs out with one blank column between them', () => {

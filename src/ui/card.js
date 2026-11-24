@@ -1,4 +1,4 @@
-// The "today" card: date band, big number, focus hourglass, loading bar, undo state.
+// The "today" card: date band, big number, focus ▶, loading bar, undo state.
 import { activeTracker, barLit, dayLabel, parseDayKey, progress } from '../model.js';
 import { store } from '../store.js';
 import { BIG, fitPixel, layout } from '../pixelfont.js';
@@ -14,8 +14,8 @@ const BAR_INSET = 4; // 2 px frame + 2 px padding on each side
 const STAGGER_MS = 8; // newly lit stripes light up left to right
 let lastOn = -1;
 
-// The big count is drawn in BIG pixel digits on the hourglass's 6 px grid, so a
-// 13-pixel digit is exactly as tall as the glass.
+// The big count is drawn in BIG pixel digits on a 6 px grid, so a 13-pixel digit
+// fills the count row's 78 px band, like the focus ▶ + time beside it.
 const COUNT_PX = 6;
 const UNIT_ROOM = 66; // "SESSIONS"
 const countSvg = pixelSvg('count-digits');

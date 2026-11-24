@@ -1,9 +1,9 @@
 // END SESSION popover: opens when you press ■, or by itself when time is up.
 // SAVE +1 adds +1 (with the session's time when LOG TIME is ticked), DISCARD
 // drops the session. The LOG TIME box is remembered per tracker. It sits under
-// the hourglass, small like the heatmap day popover. Esc or a click elsewhere
-// just closes it: the session stays paused (a finished one stays done) until
-// ■ / the hourglass opens it again. UI only: choices go out through handlers.
+// the time on top of the focus well, small like the heatmap day popover. Esc or a
+// click elsewhere just closes it: the session stays paused (a finished one stays
+// done) until ■ / ✓ opens it again. UI only: choices go out through handlers.
 import { $ } from './dom.js';
 
 /**
@@ -53,7 +53,7 @@ function showLogTime(on) {
 }
 
 /**
- * Open under `anchor` (the hourglass), right edges lined up.
+ * Open centred under `anchor` (the well's time), kept inside the window.
  * @param {EndHandlers} hs
  * @param {{ sec: number, done: boolean, logTime: boolean, anchor: DOMRect }} info
  */
@@ -63,9 +63,11 @@ export function openEnd(hs, info) {
   title.textContent = info.done ? `TIME'S UP · ${focusedLabel(info.sec)}` : `${focusedLabel(info.sec)} FOCUSED`;
   showLogTime(info.logTime);
   panel.classList.toggle('done', info.done);
-  panel.style.right = `${innerWidth - info.anchor.right}px`;
   panel.style.top = `${info.anchor.bottom + 8}px`;
   panel.classList.add('open');
+  const w = panel.offsetWidth;
+  const left = info.anchor.left + info.anchor.width / 2 - w / 2;
+  panel.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - w - 8, left)))}px`;
   requestAnimationFrame(() => save.focus());
 }
 

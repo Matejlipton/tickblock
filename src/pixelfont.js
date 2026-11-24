@@ -1,6 +1,6 @@
 // @ts-check
 // Pixel digits for the card: the big count (BIG) and the focus timer (SMALL).
-// Both are the same square-pixel look as the blocks, heatmap and hourglass.
+// Both are the same square-pixel look as the blocks, heatmap and focus well.
 // Pure (no DOM) — drawn by ui/pixels.js, tested in tests/pixelfont.test.js.
 
 /** @typedef {Record<string, string[]>} Font one glyph per character, rows of '0' / '1' */
@@ -13,11 +13,15 @@ export const SMALL = {
   6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '001', '001', '001'],
   8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'],
   ':': ['0', '1', '0', '1', '0'],
+  // for the focus well's side numbers ("1h 40m", "16/42")
+  h: ['100', '100', '111', '101', '101'], m: ['000', '111', '111', '101', '101'],
+  s: ['000', '111', '100', '011', '111'],
+  '/': ['001', '001', '010', '100', '100'], ' ': ['0', '0', '0', '0', '0'],
 };
 
 // BIG: 7×13 with 2-pixel strokes, the SMALL shapes made chunky. Built from five
 // bands: top bar (2 rows), upper sides (3), middle bar (2), lower sides (4), bottom bar (2),
-// so 13 rows = the hourglass's 13 pixels and the two line up exactly.
+// so 13 rows of 6 px = the count row's 78 px band.
 const FULL = '1111111', LEFT = '1100000', RIGHT = '0000011', BOTH = '1100011';
 /** @param {string} t @param {string} u @param {string} m @param {string} l @param {string} b */
 const bands = (t, u, m, l, b) => [t, t, u, u, u, m, m, l, l, l, l, b, b];

@@ -1,6 +1,7 @@
 // Draws pixel-font text (src/pixelfont.js) into an <svg> as square pixels:
 // lit pixels get class "on", unlit pixels inside a digit "off" (shown faintly).
-// Used by the big count (ui/card.js) and the focus timer (ui/focus.js).
+// Used by the big count (ui/card.js), the focus start button (ui/focus.js) and the
+// focus well (ui/game.js). Also the small pixel icons for the focus buttons.
 import { layout } from '../pixelfont.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -39,4 +40,32 @@ export function drawPixels(svg, text, font, px) {
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.style.width = `${w * px}px`;
   svg.style.height = `${h * px}px`;
+}
+
+/** 5×5 pixel icons for the focus buttons. */
+export const ICONS = {
+  play: ['01000', '01100', '01110', '01100', '01000'],
+  pause: ['11011', '11011', '11011', '11011', '11011'],
+  stop: ['11111', '11111', '11111', '11111', '11111'],
+  check: ['00000', '00001', '00010', '10100', '01000'],
+};
+
+/** An icon from ICONS as an svg (lit pixels get class "on"). @param {string[]} rows */
+export function pixelIcon(rows) {
+  const s = document.createElementNS(SVG, 'svg');
+  s.setAttribute('viewBox', `0 0 ${rows[0].length} ${rows.length}`);
+  s.setAttribute('class', 'icon');
+  s.setAttribute('shape-rendering', 'crispEdges');
+  s.setAttribute('aria-hidden', 'true');
+  rows.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (ch !== '1') return;
+    const n = document.createElementNS(SVG, 'rect');
+    n.setAttribute('x', String(c));
+    n.setAttribute('y', String(r));
+    n.setAttribute('width', '1');
+    n.setAttribute('height', '1');
+    n.setAttribute('class', 'on');
+    s.append(n);
+  }));
+  return s;
 }

@@ -41,7 +41,7 @@ pub struct Snapshot {
     pub ends_at: Option<f64>,
     /// seconds left while paused (0 when done)
     pub remaining_sec: f64,
-    /// the sand's full scale in seconds, so the taskbar bar matches the hourglass
+    /// the focus well's full scale in seconds, so the taskbar bar matches the well
     pub scale_sec: f64,
     /// the session's length, for the notification
     pub duration_sec: f64,

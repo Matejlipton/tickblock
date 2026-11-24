@@ -8,6 +8,7 @@ import { closePopover, openPopover } from './ui/popover.js';
 import { render } from './ui/render.js';
 import { closeMenu, isMenuOpen } from './ui/menu.js';
 import { focusRoot } from './ui/focus.js';
+import { gameRoot } from './ui/game.js';
 import { tabAddButton, tabStrip } from './ui/tabs.js';
 
 setSoundSource(() => store.state.settings.sound);
@@ -36,30 +37,32 @@ document.addEventListener('click', (e) => {
   if (button && e.detail > 0) button.blur();
 });
 
-/* ---------- focus hourglass ---------- */
-focusRoot.addEventListener('click', (e) => {
-  const b = e.target instanceof Element ? e.target.closest('[data-act]') : null;
-  const what = b instanceof HTMLElement ? b.dataset.act : '';
-  if (what === 'primary') act.focusPrimary();
-  else if (what === 'stop') act.askStopFocus();
-  else if ((what === 'less' || what === 'more') && e.detail === 0) act.adjustFocus(what === 'more' ? 1 : -1); // keyboard
-  // The icon inside may have just been swapped, so the document-level blur below can't find this button.
-  if (b instanceof HTMLElement && e.detail > 0) b.blur();
-});
+/* ---------- focus: ▶ on the card, and the well's controls ---------- */
 // ‹ › change the time on press, and keep going while held.
 let holdTimer = 0;
 const stopHold = () => { clearTimeout(holdTimer); holdTimer = 0; };
-focusRoot.addEventListener('pointerdown', (e) => {
-  const b = e.target instanceof Element ? e.target.closest('.ft-arrow') : null;
-  if (!(b instanceof HTMLElement)) return;
-  const dir = b.dataset.act === 'more' ? 1 : -1;
-  if (!act.adjustFocus(dir)) return;
-  const repeat = (/** @type {number} */ delay) => { holdTimer = window.setTimeout(() => { if (act.adjustFocus(dir)) repeat(90); }, delay); };
-  repeat(420);
-});
+for (const root of [focusRoot, gameRoot]) {
+  root.addEventListener('click', (e) => {
+    const b = e.target instanceof Element ? e.target.closest('[data-act]') : null;
+    const what = b instanceof HTMLElement ? b.dataset.act : '';
+    if (what === 'primary') act.focusPrimary();
+    else if (what === 'stop') act.askStopFocus();
+    else if ((what === 'less' || what === 'more') && e.detail === 0) act.adjustFocus(what === 'more' ? 1 : -1); // keyboard
+    // The icon inside may have just been swapped, so the document-level blur below can't find this button.
+    if (b instanceof HTMLElement && e.detail > 0) b.blur();
+  });
+  root.addEventListener('pointerdown', (e) => {
+    const b = e.target instanceof Element ? e.target.closest('.ft-arrow') : null;
+    if (!(b instanceof HTMLElement)) return;
+    const dir = b.dataset.act === 'more' ? 1 : -1;
+    if (!act.adjustFocus(dir)) return;
+    const repeat = (/** @type {number} */ delay) => { holdTimer = window.setTimeout(() => { if (act.adjustFocus(dir)) repeat(90); }, delay); };
+    repeat(420);
+  });
+  root.addEventListener('pointerleave', stopHold);
+}
 addEventListener('pointerup', stopHold);
 addEventListener('pointercancel', stopHold);
-focusRoot.addEventListener('pointerleave', stopHold);
 setInterval(act.tickFocus, 250);
 
 /* ---------- tab strip ---------- */

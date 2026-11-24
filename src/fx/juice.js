@@ -143,7 +143,7 @@ export const sfx = (() => {
       [12, 19, 24, 28].forEach((s, i) => tone(note(s), i * 0.11, 1.1, 'sine', 0.07, 1));
       tone(note(36), 0.5, 0.9, 'triangle', 0.03, 1);
     },
-    /** The hourglass turning over. */
+    /** A finished session cleared away (the full well gives way to the heatmap). */
     flip() {
       if (!soundOn()) return;
       tone(note(-5), 0, 0.12, 'triangle', 0.05, 1.6);

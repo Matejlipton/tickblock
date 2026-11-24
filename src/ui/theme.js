@@ -16,9 +16,9 @@ export const hexOf = (color) => COLOR_HEX[color] || COLOR_HEX.green;
 let current = '';
 
 /**
- * Set the app accent. `--super` (150%+ heatmap days) and `--glass` (the hourglass
- * frame, white) stay distinct from it: on a white tracker the frame turns grey so
- * the white sand still shows. @param {string} color
+ * Set the app accent. `--super` (150%+ heatmap days) and `--glass` (the focus
+ * well's falling piece, white) stay distinct from it: on a white tracker it turns
+ * grey so it still stands out from the white blocks. @param {string} color
  */
 export function applyAccent(color) {
   if (color === current) return;

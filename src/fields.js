@@ -134,7 +134,7 @@ export const FIELDS = [
   },
   {
     id: 'focusEnabled', section: 'focus', kind: 'toggle', label: 'FOCUS TIMER',
-    hint: 'An hourglass on the card. When time is up you pick SAVE +1 or DISCARD. Turning it off keeps logged time.',
+    hint: 'A focus timer: blocks fill a well while you work. When time is up you pick SAVE +1 or DISCARD. Turning it off keeps logged time.',
     get: (t) => t.focus.enabled,
     set: (t, v) => {
       if (t.focus.enabled === v) return false;
@@ -144,7 +144,7 @@ export const FIELDS = [
   },
   {
     id: 'focusMinutes', section: 'focus', kind: 'number', label: 'MINUTES', visible: focusOn,
-    hint: 'Click the hourglass (or F) to start. Paused: ◀ ▶ change the time.',
+    hint: 'Click ▶ (or F) to start. Paused: ‹ › change the time.',
     min: 1, max: FOCUS_MAX_MIN, stepBy: () => 5,
     get: (t) => t.focus.minutes,
     set: (t, v) => {

@@ -8,7 +8,7 @@
  * @typedef {{
  *   trackerId: string, phase: 'work', startedAt: string,
  *   durationSec: number,              // length so far; ◀ ▶ while paused change it
- *   plannedSec?: number,              // the length it started with: the sand's full scale
+ *   plannedSec?: number,              // the length it started with: the focus well's full scale
  *   endsAt: number | null,            // ms timestamp while running, null while paused
  *   pausedRemainingSec: number | null // seconds left while paused, null while running
  * }} Timer
@@ -46,10 +46,10 @@ export function remainingSec(t, nowMs) {
 export const elapsedSec = (t, nowMs) => Math.max(0, Math.round(t.durationSec - remainingSec(t, nowMs)));
 
 /**
- * How much sand has run out, 0…1. The top always shows the time left against the
- * length the session started with, so taking time away (‹ while paused) visibly
- * removes sand: 25 min cut to 5 at the start = a fifth of the sand on top. Time
- * added beyond that length stretches the scale instead (the top can't overfill).
+ * How full the focus well is, 0…1: time left against the length the session
+ * started with, so taking time away (‹ while paused) visibly fills it: 25 min cut
+ * to 5 at the start = four fifths full. Time added beyond that length stretches
+ * the scale instead (the well can't go below empty).
  * @param {Timer} t @param {number} nowMs
  */
 export function fraction(t, nowMs) {
@@ -100,7 +100,7 @@ export function adjustTimer(t, deltaSec) {
 
 /**
  * What the taskbar side (src-tauri/src/focus.rs) needs: it shows the time left and the
- * sand's share on the taskbar, and ends a running session on time while minimized.
+ * well's fill on the taskbar, and ends a running session on time while minimized.
  * Stays the same while a session runs (time left comes from `endsAt`), so it only
  * changes when the session does. @param {Timer | null} t @param {string} [trackerName]
  * @returns {Snapshot}

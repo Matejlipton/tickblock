@@ -17,7 +17,8 @@ import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount
 import { $, el, retrigger } from './ui/dom.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
 import { cancelEnd, focusedLabel, isEndOpen, openEnd } from './ui/endsession.js';
-import { flipHourglass, hourglassCenter, hourglassRect, kickHourglass, renderFocus, shakeTime } from './ui/focus.js';
+import { renderFocus } from './ui/focus.js';
+import { gameCenter, gameTimeRect, kickGame, shakeGameTime } from './ui/game.js';
 import { closePopover, popoverKey } from './ui/popover.js';
 import { render } from './ui/render.js';
 import { beginRename, flashTab, renderTabTimer, tabIndex } from './ui/tabs.js';
@@ -111,7 +112,7 @@ export function undoOne() {
   sfx.undo();
 }
 
-/* ---------- focus timer (state in timer.js, hourglass in ui/focus.js) ---------- */
+/* ---------- focus timer (state in timer.js, the well in ui/game.js, ▶ in ui/focus.js) ---------- */
 // A session ends only through the END SESSION popup: SAVE +1 (with its time when
 // the tracker's LOG TIME box is ticked) or DISCARD. When time runs out the
 // session holds at 0 ("done") and the popup opens by itself.
@@ -123,7 +124,7 @@ const timerTracker = () => {
   return tm ? store.state.trackers.find((t) => t.id === tm.trackerId) : undefined;
 };
 
-/** Hourglass click / F: start the default length, pause / resume, or (time's up) reopen SAVE / DISCARD. */
+/** ▶ / ❚❚ / ✓ or F: start the default length, pause / resume, or (time's up) reopen SAVE / DISCARD. */
 export function focusPrimary() {
   const s = store.state;
   const t = activeTracker(s);
@@ -152,7 +153,7 @@ export function focusPrimary() {
   else s.timer = startTimer(t.id, t.focus.minutes, nowMs(), nowIso());
   persist();
   render();
-  kickHourglass();
+  kickGame();
   sfx.focusStart();
 }
 
@@ -160,7 +161,7 @@ export function focusPrimary() {
 export function adjustFocus(dir) {
   const tm = store.state.timer;
   if (!tm || tm.trackerId !== activeTracker(store.state).id || !isPaused(tm) || isDone(tm) || isEndOpen()) return false;
-  if (!adjustTimer(tm, dir * ADJUST_SEC)) { shakeTime(); return false; }
+  if (!adjustTimer(tm, dir * ADJUST_SEC)) { shakeGameTime(); return false; }
   persist();
   renderFocus();
   renderTabTimer();
@@ -173,7 +174,7 @@ export function adjustFocus(dir) {
  * elsewhere just closes the popup: the session stays paused (or, once time is up,
  * done) — like after ❚❚ — and ■ / the tick opens it again.
  * @param {{ afterSlide?: boolean }} [opts] afterSlide = the card is sliding in after a
- *   tab switch; open once it has settled, so the popup lands under the hourglass
+ *   tab switch; open once it has settled, so the popup lands under the well's time
  */
 export function askStopFocus(opts = {}) {
   const tm = store.state.timer;
@@ -190,7 +191,7 @@ export function askStopFocus(opts = {}) {
       onDiscard: discardFocus,
       onLogTime: (on) => { if (applyField(t, 'focusLogTime', on, { today: store.today })) persist(); }, // remembered per tracker
       onCancel: () => {}, // closing it leaves the session paused (see above)
-    }, { sec: elapsedSec(tm, nowMs()), done: isDone(tm), logTime: t.focus.logTime, anchor: hourglassRect() });
+    }, { sec: elapsedSec(tm, nowMs()), done: isDone(tm), logTime: t.focus.logTime, anchor: gameTimeRect() });
   };
   if (opts.afterSlide && !reduceMotion) setTimeout(show, 340);
   else show();
@@ -234,12 +235,11 @@ function discardFocus() {
   toast('Session discarded', 'white');
 }
 
-/** A finished session was dealt with: the glass turns over, ready for the next one. @param {boolean} saved */
+/** A finished session was dealt with: the full well gives way to the heatmap again. @param {boolean} saved */
 function turnOver(saved) {
-  flipHourglass();
   sfx.flip();
   if (saved) {
-    const c = hourglassCenter();
+    const c = gameCenter();
     fx.confetti(c.x, c.y, 70);
   }
 }
@@ -258,17 +258,17 @@ function finishFocus(whileClosed = false) {
   const switched = activeTracker(store.state).id !== t.id;
   if (switched) switchTracker(t.id);
   render();
-  kickHourglass();
+  kickGame();
   sfx.chime();
   syncTaskbar();
   if (whileClosed) toast('Session finished while the app was closed', 'white');
   promptDone(switched);
 }
 
-/** Open SAVE / DISCARD for a finished session, unless the editor or the amount box is in use (then the glass waits, pulsing). @param {boolean} afterSlide */
+/** Open SAVE / DISCARD for a finished session, unless the editor or the amount box is in use (then the full well waits, pulsing). @param {boolean} afterSlide */
 function promptDone(afterSlide) {
   if (isEditorOpen() || isAmountOpen()) {
-    toast("Time's up · click the hourglass to save", 'white');
+    toast("Time's up · press F to save or discard", 'white');
     return;
   }
   askStopFocus({ afterSlide });
@@ -276,7 +276,7 @@ function promptDone(afterSlide) {
 
 /**
  * Every few hundred ms (and when the Rust side says time's up): notice time running
- * out, else redraw the sand + tab (cheap).
+ * out, else redraw the well + tab (cheap).
  */
 export function tickFocus() {
   if (!store.loaded) return;

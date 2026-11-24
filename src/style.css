@@ -188,7 +188,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 .today-body.swap-r { animation: swapR .32s var(--pop); }
 @keyframes swapL { from { opacity: 0; transform: translateX(-18px); } }
 @keyframes swapR { from { opacity: 0; transform: translateX(18px); } }
-/* The count row snaps to two shared lines: a 78 px band (= the hourglass, 13 pixels
+/* The count row snaps to two shared lines: a 78 px band (= the focus ▶ + time, 13 pixels
    of 6 px) with 20 px above (14 body padding + 6) and 20 px below (8 + the 12 gap).
    The pixel count and the glass fill it top to bottom; the chip / unit and the
    clock / label are matching two-line stacks on its bottom edge (20 px + 6 + 16 px),
@@ -479,88 +479,106 @@ footer {
 .amount-add:hover { filter: brightness(1.1); }
 .amount-add:active { transform: scale(.94); }
 
-/* ---------- focus timer: pixel hourglass + time (ui/focus.js) ---------- */
-/* One unit at the right of the count row: the glass (11 × 13 pixels of 4 px = 44 × 52)
-   with the time (3 × 5 digits of 4 px = 20 tall) right under it, 6 px apart:
-   52 + 6 + 20 = the row's 78 px band, so the glass top is level with the count's top
-   and the time's bottom with its bottom (and the unit's). */
-.focus { --hg: 52px; --hg-w: 44px; margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 78px; }
-.focus svg { stroke: none; } /* pixels are filled squares; the global svg rule strokes line icons */
-
-/* The time under the glass with ‹ › either side; the arrows only turn visible on
-   pause (their space is always kept), so nothing moves. */
+/* ---------- focus start button: ▶ + length (ui/focus.js) ---------- */
+/* One unit at the right of the count row: the button (44 × 52) with the time
+   (3 × 5 digits of 4 px = 20 tall) under it, 6 px apart: 52 + 6 + 20 = the row's
+   78 px band, so the button's top is level with the count's top and the time's
+   bottom with its bottom. Hidden while this tracker's session is on (the well
+   in the history card has it). */
+.focus { margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 78px; }
+.focus svg, .game svg { stroke: none; } /* pixels are filled squares; the global svg rule strokes line icons */
+.fs-btn {
+  width: 44px; height: 52px; display: grid; place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: transform .12s var(--pop), background .15s, border-color .15s;
+}
+.fs-btn:hover { background: color-mix(in srgb, var(--accent) 16%, #000); border-color: var(--accent); }
+.fs-btn:active { transform: scale(.92); }
+.fs-btn .icon { width: 20px; height: 20px; filter: drop-shadow(0 0 5px var(--accent)); }
+.fs-btn .icon .on { fill: var(--accent); }
+.focus.busy .fs-btn { opacity: .4; }
 .ft { display: flex; align-items: center; gap: 3px; height: 20px; }
-.ft.shake { animation: shake .32s; }
-/* Pixel digits (ui/focus.js draws them as 4 px squares, the glass's grid). */
 .ft-clock { display: flex; justify-content: center; }
-.ft-digits { display: block; overflow: visible; }
-.ft-digits .on { fill: var(--text); transition: fill .2s; }
+.ft-digits, .gm-digits, .gm-n { display: block; overflow: visible; }
+.ft-digits .on { fill: var(--muted); }
 .ft-digits .off { fill: #1a1a1a; }
-.focus.running .ft-digits { filter: drop-shadow(0 0 3px rgba(255, 255, 255, .25)); }
+
+/* ---------- focus well (ui/game.js): takes over the history card during a session ---------- */
+.history { position: relative; }
+.history.playing > .band, .history.playing > .heat-wrap { visibility: hidden; }
+.history.back > .band, .history.back > .heat-wrap { animation: gmBack .35s ease-out; }
+@keyframes gmBack { from { opacity: 0; transform: translateY(6px); } }
+.game { position: absolute; inset: 0; overflow: hidden; }
+.game[hidden] { display: none; }
+.gm-stage { position: absolute; left: 0; top: 0; width: 390px; height: 212px; }
+.gm-stage.in { animation: gmIn .38s var(--pop); }
+@keyframes gmIn { from { opacity: 0; transform: translateY(10px); } }
+.gm-stage.kick .gm-blocks, .gm-stage.kick .gm-cat { animation: hgKick .35s var(--pop); transform-box: fill-box; transform-origin: center; }
+@keyframes hgKick { 40% { transform: scale(1.05); } }
+.gm-svg { position: absolute; left: 0; top: 0; width: 390px; height: 212px; display: block; overflow: visible; }
+.gm-svg .a { fill: var(--accent); }
+.gm-svg .l { fill: color-mix(in srgb, var(--accent) 45%, #fff); }
+.gm-svg .w { fill: #fff; }
+.gm-frame { opacity: .8; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent)); }
+.gm-landed, .gm-nextp, .gm-cat { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 80%, transparent)); }
+.gm-fall { filter: drop-shadow(0 0 3px rgba(255, 255, 255, .5)); }
+.gm-fall .w { fill: var(--glass, #fff); }
+.gm-blocks { transition: opacity .2s; }
+.gm-landed .land { animation: gmLand .5s ease-out; }
+@keyframes gmLand { from { filter: brightness(3); } }
+.game.done .gm-landed { animation: gmWait 1.6s ease-in-out infinite; }
+@keyframes gmWait { 50% { opacity: .55; } }
+/* The cat blinks now and then and flicks its tail; its eyes follow the piece (ui/game.js). */
+.gm-eyes rect { transform-box: fill-box; transform-origin: center; animation: gmBlink 4.2s steps(1) infinite; }
+@keyframes gmBlink { 96% { transform: scaleY(.5); } }
+.gm-tail { animation: gmTail 2.6s steps(1) infinite; }
+@keyframes gmTail { 50% { transform: translateX(2px); } }
+
+/* The time on top, ‹ › either side (visible while paused; their space is always kept). */
+.gm-time { position: absolute; top: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 3px; height: 20px; }
+.gm-time.shake { animation: shakeX .32s; }
+@keyframes shakeX { 20%, 60% { translate: -3px 0; } 40%, 80% { translate: 3px 0; } }
+.gm-clock { display: flex; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .45)); }
+.gm-digits .on { fill: var(--text); transition: fill .2s; }
+.gm-digits .off { fill: #161616; }
+.game.paused .gm-clock { animation: ftBlink 1.2s steps(1) infinite; }
+@keyframes ftBlink { 50% { opacity: .3; } }
+.game.done .gm-digits .on { fill: var(--accent); }
 .ft-arrow {
   visibility: hidden; width: 16px; height: 16px; display: grid; place-items: center;
   font-family: var(--mono); font-size: 14px; line-height: 1; color: var(--accent); border: 1px solid transparent;
   transition: transform .12s var(--pop), background .12s, color .12s;
 }
-.focus.paused .ft-arrow { visibility: visible; border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.game.paused .ft-arrow { visibility: visible; border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .ft-arrow:hover { background: var(--accent); color: #000; }
 .ft-arrow:active { transform: scale(.85); }
-.focus.paused .ft-clock { animation: ftBlink 1.2s steps(1) infinite; }
-@keyframes ftBlink { 50% { opacity: .3; } }
-.focus.idle .ft-digits .on, .focus.busy .ft-digits .on { fill: var(--muted); }
-/* Done: time is up and the session waits for SAVE +1 / DISCARD. */
-.focus.done .ft-digits .on { fill: var(--accent); }
-.focus.done .hg-sand { animation: hgWait 1.6s ease-in-out infinite; }
-@keyframes hgWait { 50% { opacity: .5; } }
 
-/* The glass: solid square pixels like the blocks and heatmap. White frame,
-   dark empty chambers (the colour of an empty block), sand in the tracker's colour. */
-.hg-wrap { position: relative; width: var(--hg-w); height: var(--hg); flex: none; }
-.hg { width: var(--hg-w); height: var(--hg); display: block; overflow: visible; transition: opacity .2s; }
-.hg .fr { fill: var(--glass, var(--text)); }
-.hg .em { fill: #1a1a1a; }
-.hg-sand { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 65%, transparent)); transition: opacity .2s; }
-.hg .s { fill: var(--accent); display: none; }
-.hg .s.on { display: inline; }
-.hg .s.land { animation: grainLand .6s ease-out; }
-@keyframes grainLand { 0% { fill: #fff; } 100% { fill: var(--accent); } }
-/* One grain stepping down through the neck onto the mound, pixel by pixel. */
-.hg .grain { fill: var(--accent); display: none; }
-.focus.running .hg .grain:not(.none) {
-  display: inline;
-  animation: grainFall calc(var(--steps, 6) * .12s) steps(var(--steps, 6)) infinite;
-}
-@keyframes grainFall { from { transform: translateY(0); } to { transform: translateY(calc(var(--steps, 6) * 1px)); } }
-.focus.idle .hg-sand { opacity: .45; }
-.focus.busy .hg { opacity: .3; }
-.hg-wrap.kick { animation: hgKick .35s var(--pop); }
-@keyframes hgKick { 40% { transform: scale(1.07); } }
-/* Finished: starts upside down (so the full bottom reads as a full top) and turns upright. */
-.hg-wrap.flip .hg { animation: hgFlip .8s var(--pop); }
-@keyframes hgFlip { from { transform: rotate(180deg) scale(1.08); } to { transform: rotate(0); } }
+/* Side: SESSION / TODAY / BLOCKS on the left, NEXT on the right. */
+.gm-side { position: absolute; left: 22px; top: 44px; display: flex; flex-direction: column; gap: 16px; }
+.gm-stat { display: flex; flex-direction: column; gap: 5px; }
+.gm-lbl { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; color: var(--muted); }
+.gm-n .on { fill: var(--text); }
+.gm-n .off { fill: transparent; }
+.gm-next { position: absolute; top: 104px; }
 
-/* Hover / keyboard focus: the glass dims and the buttons fade in over it. */
-.hg-ctrl {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px;
-  opacity: 0; transition: opacity .15s;
-}
-.hg-wrap:hover .hg-ctrl, .hg-wrap:has(:focus-visible) .hg-ctrl { opacity: 1; }
-.hg-wrap:hover .hg, .hg-wrap:has(:focus-visible) .hg { opacity: .2; }
-.hg-btn {
+/* Hovering the well: the blocks dim and the buttons fade in over it. */
+.gm-ctrl { position: absolute; display: flex; align-items: center; justify-content: center; gap: 4px; opacity: 0; transition: opacity .15s; }
+.gm-ctrl:hover, .gm-ctrl:has(:focus-visible) { opacity: 1; }
+.game:has(.gm-ctrl:hover) .gm-blocks, .game:has(.gm-ctrl :focus-visible) .gm-blocks { opacity: .2; }
+.gm-btn {
   width: 20px; height: 20px; display: grid; place-items: center;
   background: #000; border: 1px solid var(--accent);
   transition: transform .12s var(--pop), background .15s;
 }
-.hg-btn:hover { background: color-mix(in srgb, var(--accent) 20%, #000); }
-.hg-btn:active { transform: scale(.88); }
-.hg-btn .icon { width: 10px; height: 10px; }
-.hg-btn .icon .on { fill: var(--accent); }
-.hg-btn.stop .icon .on { fill: var(--text); }
-.focus.idle .hg-btn:first-child, .focus.busy .hg-btn:first-child, .focus.done .hg-btn:first-child { width: var(--hg-w); height: var(--hg); border-color: transparent; background: transparent; }
-.focus.idle .hg-btn .icon, .focus.busy .hg-btn .icon, .focus.done .hg-btn .icon { width: 20px; height: 20px; filter: drop-shadow(0 0 5px var(--accent)); }
+.gm-btn:hover { background: color-mix(in srgb, var(--accent) 20%, #000); }
+.gm-btn:active { transform: scale(.88); }
+.gm-btn .icon { width: 10px; height: 10px; }
+.gm-btn .icon .on { fill: var(--accent); }
+.gm-btn.stop .icon .on { fill: var(--text); }
+.game.done .gm-btn:first-child { width: 100%; height: 100%; border-color: transparent; background: transparent; }
+.game.done .gm-btn .icon { width: 20px; height: 20px; filter: drop-shadow(0 0 5px var(--accent)); }
 
-/* ---------- end session popover (ui/endsession.js) ---------- */
-/* Small, like the heatmap day popover: dark panel under the hourglass. SAVE is an
+/* Small, like the heatmap day popover: dark panel under the well's time. SAVE is an
    outline so it never blends into the filled +1 button below. */
 .end-panel {
   position: fixed; z-index: 65; display: none; width: max-content; padding: 10px;
