@@ -23,8 +23,19 @@ el.count.append(countSvg);
 const row = /** @type {HTMLElement} */ (el.count.closest('.count-row'));
 const group = /** @type {HTMLElement} */ (el.count.parentElement);
 
+// The stripe count and the count's pixel size depend on the row's width, so a window
+// resize redraws the card (otherwise stripes spill past the frame or leave gaps).
+let drawn = false;
+let rowWidth = 0;
+new ResizeObserver(() => {
+  if (!drawn || row.clientWidth === rowWidth) return;
+  renderCard({});
+}).observe(row);
+
 /** @param {{ bump?: boolean }} opts */
 export function renderCard(opts) {
+  drawn = true;
+  rowWidth = row.clientWidth;
   const { today } = store;
   const t = activeTracker(store.state);
   const { count, goal, done, pct } = progress(t, today);
