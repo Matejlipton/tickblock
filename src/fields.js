@@ -32,9 +32,9 @@ const moneyOn = (t) => t.money.enabled;
 /** …or its focus timer. @param {Tracker} t */
 const focusOn = (t) => t.focus.enabled;
 
-export const UNIT_MAX = 12;
-export const STEP_MAX = 10000;
-export const FOCUS_MAX_MIN = 180;
+const UNIT_MAX = 12;
+const STEP_MAX = 10000;
+const FOCUS_MAX_MIN = 180;
 
 /** Editor sections, in display order. */
 export const SECTIONS = [

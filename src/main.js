@@ -63,7 +63,20 @@ for (const root of [focusRoot, gameRoot]) {
 }
 addEventListener('pointerup', stopHold);
 addEventListener('pointercancel', stopHold);
-setInterval(act.tickFocus, 250);
+
+// The focus tick (time, well, tab) runs only while the page is visible. Minimized, the
+// Rust side hides the page and keeps time itself (its `focus-finished` still ticks once);
+// coming back draws the current state straight away.
+let tickTimer = 0;
+function tickWhileVisible() {
+  clearInterval(tickTimer);
+  tickTimer = 0;
+  if (document.hidden) return;
+  act.tickFocus();
+  tickTimer = window.setInterval(act.tickFocus, 250);
+}
+document.addEventListener('visibilitychange', tickWhileVisible);
+tickWhileVisible();
 
 /* ---------- tab strip ---------- */
 tabStrip.addEventListener('click', (e) => {

@@ -1,6 +1,7 @@
 // Tickblock — Rust side: a small, safe storage layer. It reads and writes the
 // history file as text, keeps backups, recovers a damaged file, shows file
-// dialogs and controls the window. All rules about trackers live in JS (src/).
+// dialogs and controls the window (and hides the page while minimized).
+// All rules about trackers live in JS (src/).
 // focus.rs mirrors the focus timer onto the taskbar and ends it on time in the background.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -267,6 +268,27 @@ fn win_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|e| e.to_string())
 }
 
+static PAGE_SHOWN: AtomicBool = AtomicBool::new(true);
+
+/// Minimized: tell WebView2 the page is out of sight. wry never does, so a minimized window
+/// kept painting (looping CSS animations, the focus well redrawn every 250 ms) at ~5% GPU.
+/// Hidden, it stops painting, and the page's `visibilitychange` stops the JS tick;
+/// focus.rs keeps time meanwhile. Restoring shows it again and the page catches up.
+fn sleep_when_minimized(window: &tauri::Window, event: &tauri::WindowEvent) {
+    if !matches!(event, tauri::WindowEvent::Resized(_)) {
+        return;
+    }
+    let shown = !window.is_minimized().unwrap_or(false);
+    if PAGE_SHOWN.swap(shown, Ordering::Relaxed) == shown {
+        return; // resizing, not minimizing / restoring
+    }
+    if let Some(w) = window.app_handle().get_webview_window("main") {
+        let _ = w.with_webview(move |page| unsafe {
+            let _ = page.controller().SetIsVisible(shown);
+        });
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         // Must be the first plugin. A second launch (e.g. double-clicking the
@@ -281,6 +303,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .on_window_event(sleep_when_minimized)
         .setup(|app| {
             let dir = app.path().document_dir()?.join(DATA_FOLDER);
             fs::create_dir_all(dir.join("backups"))?;

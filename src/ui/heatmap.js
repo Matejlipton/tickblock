@@ -8,7 +8,7 @@ import { formatDuration } from '../timer.js';
 import { store } from '../store.js';
 import { $, el, retrigger } from './dom.js';
 
-export const WEEKS = 18;
+const WEEKS = 18;
 const N = 3;
 const ORDER = checkerOrder(N);
 

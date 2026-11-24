@@ -114,7 +114,7 @@ export function applyPreset(t, id, today) {
 }
 
 /** Does this tracker have a focus session (running, paused, or done and waiting)? @param {State} s @param {string} trackerId */
-export const hasFocusSession = (s, trackerId) => !!s.timer && s.timer.trackerId === trackerId;
+const hasFocusSession = (s, trackerId) => !!s.timer && s.timer.trackerId === trackerId;
 
 /**
  * Would this change switch off the focus timer of a tracker that has a session?

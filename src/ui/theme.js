@@ -1,7 +1,7 @@
 // Tracker colours → CSS. The whole UI reads `--accent`; switching trackers
 // changes it, and style.css animates the change (registered @property).
 
-export const COLOR_HEX = {
+const COLOR_HEX = {
   green: '#6bff1f',
   cyan: '#3dd6f5',
   magenta: '#f066f0',

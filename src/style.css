@@ -268,7 +268,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 
 /* ---------- stats ---------- */
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.stat { background: var(--panel); border: 1px solid var(--line); padding: 10px 10px 9px; display: flex; flex-direction: column; gap: 6px; min-width: 0; transition: border-color .3s, box-shadow .3s; }
+.stat { background: var(--panel); border: 1px solid var(--line); padding: 10px 10px 9px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .stat .lbl { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; }
 .stat .lbl .sq { width: 8px; height: 8px; }
 .stat .v { font-size: 28px; font-weight: 500; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -276,7 +276,6 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 .stat .v.tick { animation: bump .42s var(--pop); }
 .stat .v.long { font-size: 21px; } /* 5+ characters must fit a quarter of the window */
 .stat .v.longer { font-size: 17px; } /* 7+ (e.g. £123.45) */
-#streakStat.alive { border-color: var(--orange); box-shadow: 0 0 24px -10px rgba(255, 106, 26, .8); }
 #streakStat.alive .v { color: var(--orange); }
 #streakStat.at-risk .sub { color: var(--orange); }
 
@@ -513,8 +512,8 @@ footer {
 .gm-stage { position: absolute; left: 0; top: 0; width: 390px; height: 212px; }
 .gm-stage.in { animation: gmIn .38s var(--pop); }
 @keyframes gmIn { from { opacity: 0; transform: translateY(10px); } }
-.gm-stage.kick .gm-blocks, .gm-stage.kick .gm-cat { animation: hgKick .35s var(--pop); transform-box: fill-box; transform-origin: center; }
-@keyframes hgKick { 40% { transform: scale(1.05); } }
+.gm-stage.kick .gm-blocks, .gm-stage.kick .gm-cat { animation: gmKick .35s var(--pop); transform-box: fill-box; transform-origin: center; }
+@keyframes gmKick { 40% { transform: scale(1.05); } }
 .gm-svg { position: absolute; left: 0; top: 0; width: 390px; height: 212px; display: block; overflow: visible; }
 .gm-svg .a { fill: var(--accent); }
 .gm-svg .l { fill: color-mix(in srgb, var(--accent) 45%, #fff); }

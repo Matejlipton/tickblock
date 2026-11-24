@@ -28,12 +28,12 @@ export const VERSION = 2;
 export const GOAL_MIN = 1;
 export const GOAL_MAX = 100000;
 export const COLORS = ['green', 'cyan', 'magenta', 'orange', 'amber', 'white'];
-export const MILESTONES = [10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 7500, 10000];
+const MILESTONES = [10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 7500, 10000];
 
 /* ---------- dates (always local time = the Windows clock) ---------- */
 
 /** @param {number} n */
-export const pad = (n) => String(n).padStart(2, '0');
+const pad = (n) => String(n).padStart(2, '0');
 
 /** Local calendar date as `YYYY-MM-DD`. @param {Date} d */
 export const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

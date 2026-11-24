@@ -9,7 +9,7 @@ const menu = $('menu');
 
 export const isMenuOpen = () => menu.classList.contains('open');
 
-export function openMenu() {
+function openMenu() {
   const r = btn.getBoundingClientRect();
   menu.style.left = `${r.left}px`;
   menu.style.bottom = `${innerHeight - r.top + 6}px`;

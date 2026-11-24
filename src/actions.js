@@ -403,7 +403,7 @@ export { closeAmount, isAmountOpen };
 export { closeEditor, isEditorOpen };
 
 /** One edit from the editor: validate + apply via fields.js, then save and redraw. @param {string} fieldId @param {unknown} value */
-export function editField(fieldId, value) {
+function editField(fieldId, value) {
   const t = activeTracker(store.state);
   if (blocksFocusOff(store.state, t, { fieldId, value })) {
     refuseFocusOff();
@@ -421,7 +421,7 @@ export function editField(fieldId, value) {
 }
 
 /** @param {string} presetId */
-export function pickPreset(presetId) {
+function pickPreset(presetId) {
   const t = activeTracker(store.state);
   if (blocksFocusOff(store.state, t, { presetId })) { refuseFocusOff(); return; }
   if (!applyPreset(t, presetId, store.today)) return;
@@ -432,7 +432,7 @@ export function pickPreset(presetId) {
 }
 
 /** Delete the active tracker after backing up the file (the editor already asked to confirm). */
-export async function deleteActiveTracker() {
+async function deleteActiveTracker() {
   const t = activeTracker(store.state);
   try {
     await backupNow('pre-delete');
