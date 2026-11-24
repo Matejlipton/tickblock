@@ -4,3 +4,5 @@ src-tauri/gen/
 *.log
 .claude/settings.local.json
 feedback.md
+# Local-only reference images (watermarked, not ours to publish)
+docs/refs/
