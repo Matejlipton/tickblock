@@ -323,10 +323,26 @@ describe('focus time', () => {
         { time: '09:05', sec: 600, timeOnly: true },
       ],
       other: 1,
+      otherCents: 0,
     });
-    assert.deepEqual(daySessions(t, '2026-01-01'), { sessions: [], other: 0 }, 'empty day');
+    assert.deepEqual(daySessions(t, '2026-01-01'), { sessions: [], other: 0, otherCents: 0 }, 'empty day');
     t.days[T].events.push({ v: 1, session: true }); // no timestamp
     assert.equal(daySessions(t, T).sessions[3].time, '');
+  });
+
+  it('gives each session what it earned, and sums the other +1s on money trackers', () => {
+    const t = mkTracker();
+    t.money.enabled = true;
+    t.money.rateCents = 500;
+    addEntry(t, T, T, NOW, { sec: 1500, session: true });              // the rate: £5
+    addEntry(t, T, T, NOW, { sec: 900, session: true, cents: 1250 });  // asked: £12.50
+    addEntry(t, T, T, NOW);                                            // manual +1: £5
+    addEntry(t, T, T, NOW, { cents: 175 });                            // manual +1: £1.75
+    addLegacyTimeOnly(t, T, 600);                                      // time only: no money
+    const { sessions, other, otherCents } = daySessions(t, T);
+    assert.deepEqual(sessions.map((s) => s.cents), [500, 1250, undefined]);
+    assert.equal(other, 2);
+    assert.equal(otherCents, 675);
   });
 
   it('earnings per focused hour come from focus sessions only', () => {

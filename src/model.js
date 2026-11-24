@@ -298,20 +298,29 @@ export const sessionsTotal = (t) =>
  * `time` = local `HH:MM` when it was saved ('' if unknown), `sec` = logged length
  * (0 = time not logged). Older time-only saves are listed too (`timeOnly`).
  * `other` = the day's other entries that counted (+1s without the timer).
+ * `cents` = what a session earned (undefined if it recorded none); `otherCents` = the other +1s' total.
  * @param {Tracker} t @param {string} key
- * @returns {{ sessions: { time: string, sec: number, timeOnly: boolean }[], other: number }}
+ * @returns {{ sessions: { time: string, sec: number, timeOnly: boolean, cents?: number }[], other: number, otherCents: number }}
  */
 export function daySessions(t, key) {
+  /** @type {{ time: string, sec: number, timeOnly: boolean, cents?: number }[]} */
   const sessions = [];
   let other = 0;
+  let otherCents = 0;
   for (const e of t.days[key]?.events || []) {
     if (e.session || e.sec) {
       const d = e.at ? new Date(e.at) : null;
       const time = d && !Number.isNaN(d.getTime()) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
-      sessions.push({ time, sec: e.sec || 0, timeOnly: e.v <= 0 });
-    } else if (e.v > 0) other++;
+      /** @type {{ time: string, sec: number, timeOnly: boolean, cents?: number }} */
+      const s = { time, sec: e.sec || 0, timeOnly: e.v <= 0 };
+      if (e.cents !== undefined) s.cents = e.cents;
+      sessions.push(s);
+    } else if (e.v > 0) {
+      other++;
+      otherCents += e.cents || 0;
+    }
   }
-  return { sessions, other };
+  return { sessions, other, otherCents };
 }
 
 /**

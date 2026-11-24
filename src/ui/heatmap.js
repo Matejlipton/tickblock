@@ -2,7 +2,8 @@
 // Each day is a 3×3 mini-grid (no gaps) that fills in checkerboard order with that day's
 // progress (model.js checkerOrder / dayFill); a day that hit its goal is solid,
 // 150%+ is solid in the "super" colour.
-import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill, dayKey, dayLabel, daySessions, goalOf, heatmapStart } from '../model.js';
+import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill, dayKey, dayLabel, daySessions, earnedOn, goalOf, heatmapStart } from '../model.js';
+import { formatMoney } from '../money.js';
 import { formatDuration } from '../timer.js';
 import { store } from '../store.js';
 import { $, el, retrigger } from './dom.js';
@@ -51,19 +52,25 @@ for (const f of [
 
 /**
  * Hover text for a day square. On focus trackers it lists the day's sessions one per
- * line (save time + length), then any +1s made without the timer.
+ * line (save time + length, + what it earned on money trackers), then any +1s made
+ * without the timer. Money trackers also show the day's total earned in the first line.
  * @param {import('../model.js').Tracker} t @param {Date} d @param {string} k @param {number} n
  */
 function dayTitle(t, d, k, n) {
-  const head = `${dayLabel(d)} — ${n} ${t.unit}`;
+  const money = t.money.enabled;
+  const cur = t.money.currency;
+  const earned = money ? earnedOn(t, k) : 0;
+  const head = `${dayLabel(d)} — ${n} ${t.unit}${earned ? ` · ${formatMoney(earned, cur)}` : ''}`;
   if (!t.focus.enabled) return head;
-  const { sessions, other } = daySessions(t, k);
+  const { sessions, other, otherCents } = daySessions(t, k);
   if (!sessions.length) return head;
+  /** @param {number | undefined} cents */
+  const amount = (cents) => (money && cents ? `   ${formatMoney(cents, cur)}` : '');
   const lines = sessions.map((s) => {
     const len = s.sec ? formatDuration(s.sec) : 'no time logged';
-    return `${s.time || '--:--'}   ${len}${s.timeOnly ? ' (time only)' : ''}`;
+    return `${s.time || '--:--'}   ${len}${s.timeOnly ? ' (time only)' : ''}${amount(s.cents)}`;
   });
-  if (other) lines.push(`+${other} without timer`);
+  if (other) lines.push(`+${other} without timer${amount(otherCents)}`);
   return [head, ...lines].join('\n');
 }
 
