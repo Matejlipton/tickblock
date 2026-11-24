@@ -1,4 +1,8 @@
-"""Draws app-icon.png (1024x1024): a neon-green pixel "+" on black.
+"""Draws app-icon.png (1024x1024): the title-bar logo, scaled up.
+
+A white square frame on black with a green square bottom-left and a magenta
+square top-right, the same proportions as `.logo` in src/style.css
+(18 px box, 1.5 px border, 5 px squares 2 px in from the border).
 
 Run:  python scripts/make_icon.py  then  npm run icon
 Pure standard library, no Pillow needed.
@@ -8,47 +12,34 @@ import zlib
 from pathlib import Path
 
 SIZE = 1024
-GRID = 16
-CELL = SIZE // GRID
+UNITS = 36  # the 18 px logo on a half-pixel grid, so the 1.5 px border is whole
 
 BLACK = (0, 0, 0, 255)
-PANEL = (14, 14, 14, 255)
-GREEN = (107, 255, 31, 255)
-MAGENTA = (240, 102, 240, 255)
-CYAN = (61, 214, 245, 255)
+WHITE = (255, 255, 255, 255)
+GREEN = (107, 255, 31, 255)    # --green
+MAGENTA = (240, 102, 240, 255)  # --magenta
 
-# 16x16 pixel map. . = panel, G = green, M = magenta, C = cyan
-PIXELS = [
-    "................",
-    "................",
-    "............MM..",
-    "............MM..",
-    "......GGGG......",
-    "......GGGG......",
-    "......GGGG......",
-    "..GGGGGGGGGGGG..",
-    "..GGGGGGGGGGGG..",
-    "......GGGG......",
-    "......GGGG......",
-    "......GGGG......",
-    "..CC............",
-    "..CC............",
-    "................",
-    "................",
+FRAME = 3  # border width in units
+# squares as (x0, y0, x1, y1) in units, end exclusive
+SQUARES = [
+    ((7, 19, 17, 29), GREEN),     # bottom-left
+    ((19, 7, 29, 17), MAGENTA),   # top-right
 ]
-COLORS = {".": PANEL, "G": GREEN, "M": MAGENTA, "C": CYAN}
-RADIUS = 160  # rounded outer corners
+
+
+def edge(u):
+    """Pixel index where unit u starts."""
+    return round(u * SIZE / UNITS)
 
 
 def pixel(x, y):
-    # rounded-square mask
-    cx = min(x, SIZE - 1 - x)
-    cy = min(y, SIZE - 1 - y)
-    if cx < RADIUS and cy < RADIUS:
-        dx, dy = RADIUS - cx, RADIUS - cy
-        if dx * dx + dy * dy > RADIUS * RADIUS:
-            return (0, 0, 0, 0)
-    return COLORS[PIXELS[y // CELL][x // CELL]]
+    f = edge(FRAME)
+    if x < f or y < f or x >= SIZE - f or y >= SIZE - f:
+        return WHITE
+    for (x0, y0, x1, y1), colour in SQUARES:
+        if edge(x0) <= x < edge(x1) and edge(y0) <= y < edge(y1):
+            return colour
+    return BLACK
 
 
 def main():
