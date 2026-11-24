@@ -2,7 +2,8 @@
 // Each day is a 3×3 mini-grid (no gaps) that fills in checkerboard order with that day's
 // progress (model.js checkerOrder / dayFill); a day that hit its goal is solid,
 // 150%+ is solid in the "super" colour.
-import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill, dayKey, dayLabel, goalOf, heatmapStart } from '../model.js';
+import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill, dayKey, dayLabel, daySessions, goalOf, heatmapStart } from '../model.js';
+import { formatDuration } from '../timer.js';
 import { store } from '../store.js';
 import { $, el, retrigger } from './dom.js';
 
@@ -48,6 +49,24 @@ for (const f of [
   { lit: 9, solid: true, super: true },
 ]) paint(legend.appendChild(makeCell()), f, '');
 
+/**
+ * Hover text for a day square. On focus trackers it lists the day's sessions one per
+ * line (save time + length), then any +1s made without the timer.
+ * @param {import('../model.js').Tracker} t @param {Date} d @param {string} k @param {number} n
+ */
+function dayTitle(t, d, k, n) {
+  const head = `${dayLabel(d)} — ${n} ${t.unit}`;
+  if (!t.focus.enabled) return head;
+  const { sessions, other } = daySessions(t, k);
+  if (!sessions.length) return head;
+  const lines = sessions.map((s) => {
+    const len = s.sec ? formatDuration(s.sec) : 'no time logged';
+    return `${s.time || '--:--'}   ${len}${s.timeOnly ? ' (time only)' : ''}`;
+  });
+  if (other) lines.push(`+${other} without timer`);
+  return [head, ...lines].join('\n');
+}
+
 /** Which tracker/day "today's square" showed last render, to animate only real progress. */
 let lastToday = { id: '', key: '', lit: 0, solid: false };
 
@@ -68,7 +87,7 @@ export function renderHeatmap() {
     const fill = dayFill(n, goalOf(t, k), N * N);
     const before = paint(c, fill, `${k === today ? 'today' : ''}${k > today ? ' future' : ''}`.trim());
     c.dataset.key = k;
-    c.title = `${dayLabel(d)} — ${n} ${t.unit}`;
+    c.title = dayTitle(t, d, k, n);
 
     if (k === today) {
       // Juice: a +1 pops today's newly lit mini-squares; reaching the goal flashes the square.

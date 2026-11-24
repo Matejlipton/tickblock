@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   activeTracker, addDays, addEntry, barLit, averageLastDays, bestExcept, centsPerHour, countOf, dayKey, dayLabel, earnedOn, earnedTotal, earnedWeek,
-  entriesOf, focusSecOn, focusSecWeek, lastAmount, sessionsTotal,
+  daySessions, entriesOf, focusSecOn, focusSecWeek, lastAmount, sessionsTotal,
   checkerOrder, dayFill, goalMet, goalOf, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
   progress, removeLastEntry, setGoal, streakInfo, tabProgress, total, weekTotal,
 } from '../src/model.js';
@@ -307,6 +307,26 @@ describe('focus time', () => {
   it('counts sessions saved as +1, with or without time; not time-only saves or manual +1s', () => {
     assert.equal(sessionsTotal(focused()), 4);
     assert.equal(sessionsTotal(mkTracker({ [T]: 5 })), 0);
+  });
+
+  it("lists a day's sessions in order with local save time and length; other +1s are counted", () => {
+    const at = new Date(2026, 10, 22, 9, 5).toISOString(); // 09:05 local
+    const t = mkTracker();
+    addEntry(t, T, T, at, { sec: 1500, session: true });
+    addEntry(t, T, T, at);                       // manual +1
+    addEntry(t, T, T, at, { session: true });    // LOG TIME off
+    addLegacyTimeOnly(t, T, 600, at);
+    assert.deepEqual(daySessions(t, T), {
+      sessions: [
+        { time: '09:05', sec: 1500, timeOnly: false },
+        { time: '09:05', sec: 0, timeOnly: false },
+        { time: '09:05', sec: 600, timeOnly: true },
+      ],
+      other: 1,
+    });
+    assert.deepEqual(daySessions(t, '2026-01-01'), { sessions: [], other: 0 }, 'empty day');
+    t.days[T].events.push({ v: 1, session: true }); // no timestamp
+    assert.equal(daySessions(t, T).sessions[3].time, '');
   });
 
   it('earnings per focused hour come from focus sessions only', () => {
