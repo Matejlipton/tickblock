@@ -541,8 +541,8 @@ footer {
 .gm-clock { display: flex; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .45)); }
 .gm-digits .on { fill: var(--text); transition: fill .2s; }
 .gm-digits .off { fill: #161616; }
-.game.paused .gm-clock { animation: ftBlink 1.2s steps(1) infinite; }
-@keyframes ftBlink { 50% { opacity: .3; } }
+.game.paused .gm-digits .on { fill: var(--muted); } /* paused: the time dims and holds still (no blink) */
+.game.paused .gm-clock { filter: none; }
 .game.done .gm-digits .on { fill: var(--accent); }
 .ft-arrow {
   visibility: hidden; width: 16px; height: 16px; display: grid; place-items: center;
@@ -561,10 +561,10 @@ footer {
 .gm-n .off { fill: transparent; }
 .gm-next { position: absolute; top: 104px; }
 
-/* Hovering the well: the blocks dim and the buttons fade in over it. */
+/* Hovering anywhere on the game screen: the blocks dim and the buttons fade in over the well. */
 .gm-ctrl { position: absolute; display: flex; align-items: center; justify-content: center; gap: 4px; opacity: 0; transition: opacity .15s; }
-.gm-ctrl:hover, .gm-ctrl:has(:focus-visible) { opacity: 1; }
-.game:has(.gm-ctrl:hover) .gm-blocks, .game:has(.gm-ctrl :focus-visible) .gm-blocks { opacity: .2; }
+.game:hover .gm-ctrl, .game:has(:focus-visible) .gm-ctrl { opacity: 1; }
+.game:hover .gm-blocks, .game:has(:focus-visible) .gm-blocks { opacity: .2; }
 .gm-btn {
   width: 20px; height: 20px; display: grid; place-items: center;
   background: #000; border: 1px solid var(--accent);
