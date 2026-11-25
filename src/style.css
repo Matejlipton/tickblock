@@ -479,6 +479,61 @@ footer {
 .amount-add:hover { filter: brightness(1.1); }
 .amount-add:active { transform: scale(.94); }
 
+/* ---------- LOG +1 box: a +1 recorded by hand, Shift+click on +1 (ui/logentry.js) ---------- */
+/* Looks like the amount box; the FOCUS TIME switch is the LOG TIME box of END SESSION. */
+.logbox {
+  position: fixed; z-index: 65; display: none; padding: 10px;
+  background: var(--panel-2); border: 1px solid var(--accent); font-family: var(--mono);
+  box-shadow: 0 16px 40px -10px #000, 0 0 26px -10px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.logbox.open { display: block; animation: popIn .2s var(--pop); }
+.logbox.shake { animation: shake .32s; }
+.lg-row { display: flex; align-items: center; gap: 8px; height: 34px; margin-top: 6px; }
+.lg-row:first-child { margin-top: 0; } /* the AT row: always shown, so hidden rows never leave a gap */
+.lg-at-field { display: contents; }
+.lg-name { flex: none; width: 34px; font-size: 10px; letter-spacing: .1em; color: var(--muted); }
+.lg-symbol { color: var(--accent); font-size: 15px; letter-spacing: 0; }
+.lg-input {
+  height: 100%; min-width: 0; padding: 0 10px; outline: none;
+  background: var(--panel); border: 1px solid var(--line-2); color: var(--text);
+  font-family: var(--sans); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: border-color .15s;
+}
+.lg-input:focus { border-color: var(--accent); }
+.lg-clock { width: 84px; }
+.lg-amount { flex: 1; }
+.lg-focus { justify-content: space-between; }
+.lg-switch {
+  display: flex; align-items: center; gap: 7px; height: 100%;
+  font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--muted); transition: color .12s;
+}
+.lg-switch:hover, .lg-switch.on { color: var(--text); }
+.lg-switch:focus-visible { outline: none; color: var(--text); }
+.lg-box {
+  width: 13px; height: 13px; display: grid; place-items: center; flex: none;
+  border: 1px solid var(--line-2); background: transparent; transition: background .12s, border-color .12s;
+}
+.lg-box svg { width: 9px; height: 9px; stroke: none; fill: #000; opacity: 0; }
+.lg-switch:hover .lg-box, .lg-switch:focus-visible .lg-box { border-color: var(--accent); }
+.lg-switch.on .lg-box { background: var(--accent); border-color: var(--accent); }
+.lg-switch.on .lg-box svg { opacity: 1; }
+.lg-switch:active .lg-box { transform: scale(.85); }
+.lg-minutes { display: flex; align-items: center; gap: 4px; height: 100%; transition: opacity .15s; }
+.lg-minutes.off { opacity: var(--fade); }
+.lg-min { width: 52px; text-align: center; padding: 0 4px; }
+.lg-step { width: 28px; height: 100%; border: 1px solid var(--line-2); font-size: 16px; transition: border-color .15s, color .15s; }
+.lg-step:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.lg-step:disabled { cursor: default; }
+.lg-unit { margin-left: 4px; font-size: 10px; letter-spacing: .1em; color: var(--muted); }
+/* Outlined, never filled: a filled accent button right above the +1 button reads as a second +1. */
+.lg-add {
+  height: 100%; margin-left: auto; padding: 0 16px; border: 1px solid var(--accent); color: var(--accent);
+  font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em;
+  transition: transform .12s var(--pop), background .15s;
+}
+.lg-add:hover, .lg-add:focus-visible { outline: none; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.lg-add:active { transform: scale(.94); }
+
 /* ---------- focus start button: ▶ + length (ui/focus.js) ---------- */
 /* One unit at the right of the count row: the button (44 × 52) with the time
    (3 × 5 digits of 4 px = 20 tall) under it, 6 px apart: 52 + 6 + 20 = the row's

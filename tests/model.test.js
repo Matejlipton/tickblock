@@ -195,6 +195,17 @@ describe('money', () => {
     assert.equal(goalMet(t, T), false);
   });
 
+  it('stamps an entry logged by hand with the time given, still at the end of the day', () => {
+    const t = paid(150);
+    const early = new Date(2026, 10, 22, 8, 30).toISOString();
+    addEntry(t, T, T, NOW);
+    const entry = addEntry(t, T, T, NOW, { at: early, session: true, sec: 600, cents: 90 });
+    assert.deepEqual(entry, { at: early, v: 1, cents: 90, sec: 600, session: true });
+    assert.equal(t.days[T].events.at(-1), entry, 'the order of entries is the order they were added');
+    assert.equal(removeLastEntry(t, T), entry, 'undo takes it back');
+    assert.equal(addEntry(t, T, T, NOW, { at: undefined }).at, NOW, 'no `at` = the moment given');
+  });
+
   it('keeps past amounts when the rate changes, and undo removes the amount', () => {
     const t = paid(150);
     addEntry(t, T, T, NOW);
@@ -326,8 +337,20 @@ describe('focus time', () => {
       otherCents: 0,
     });
     assert.deepEqual(daySessions(t, '2026-01-01'), { sessions: [], other: 0, otherCents: 0 }, 'empty day');
-    t.days[T].events.push({ v: 1, session: true }); // no timestamp
-    assert.equal(daySessions(t, T).sessions[3].time, '');
+    t.days[T].events.push({ v: 1, session: true }); // no timestamp: listed first
+    assert.equal(daySessions(t, T).sessions[0].time, '');
+    assert.equal(daySessions(t, T).sessions.length, 4);
+  });
+
+  it('lists a backdated session by its time, equal times in the order saved', () => {
+    const at = (h, m) => new Date(2026, 10, 22, h, m).toISOString();
+    const t = mkTracker();
+    addEntry(t, T, T, at(14, 0), { sec: 1500, session: true });
+    addEntry(t, T, T, at(14, 0), { sec: 600, session: true });          // same minute: stays after the one above
+    addEntry(t, T, T, at(9, 5), { sec: 1800, session: true });           // added last, happened first
+    addEntry(t, T, T, NOW, { at: at(11, 40), session: true });           // by hand, no time logged
+    const list = daySessions(t, T).sessions;
+    assert.deepEqual(list.map((s) => [s.time, s.sec]), [['09:05', 1800], ['11:40', 0], ['14:00', 1500], ['14:00', 600]]);
   });
 
   it('gives each session what it earned, and sums the other +1s on money trackers', () => {

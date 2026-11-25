@@ -15,7 +15,7 @@ setSoundSource(() => store.state.settings.sound);
 onStoreError((msg) => toast(msg, 'amber'));
 
 /* ---------- buttons ---------- */
-el.add.addEventListener('click', act.addOne);
+el.add.addEventListener('click', (e) => (e.shiftKey ? act.addOneManual() : act.addOne())); // Shift+click: log a +1 by hand
 el.undo.addEventListener('click', act.undoOne);
 $('goalMinus').addEventListener('click', () => act.changeGoal(-1));
 $('goalPlus').addEventListener('click', () => act.changeGoal(+1));
@@ -120,6 +120,7 @@ document.addEventListener('keydown', (e) => {
     if (isMenuOpen()) closeMenu();
     else if (act.isEndOpen()) act.cancelEnd();
     else if (act.isAmountOpen()) act.closeAmount();
+    else if (act.isLogOpen()) act.closeLog();
     else if (act.isEditorOpen()) act.closeEditor();
     else closePopover();
     return;
