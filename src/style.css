@@ -14,6 +14,7 @@
   --text: #fff;
   --muted: #9a9a9a;
   --dim: #5c5c5c;
+  --fade: .3; /* the one opacity for anything pushed back: disabled/busy controls, the well behind its hover buttons */
 
   --green: #6bff1f;
   --cyan: #3dd6f5;
@@ -263,7 +264,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 }
 .btn-ghost:hover { opacity: .88; }
 .btn-ghost:active { transform: scale(.94); }
-.btn-ghost:disabled { opacity: .25; cursor: default; }
+.btn-ghost:disabled { opacity: var(--fade); cursor: default; }
 .hint { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--dim); }
 
 /* ---------- stats ---------- */
@@ -403,7 +404,7 @@ footer {
 .f-step { width: 32px; height: 32px; flex: none; border: 1px solid var(--line-2); font-size: 16px; transition: border-color .15s, color .15s, transform .12s var(--pop); }
 .f-step:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .f-step:active:not(:disabled) { transform: scale(.9); }
-.f-step:disabled { opacity: .3; cursor: default; }
+.f-step:disabled { opacity: var(--fade); cursor: default; }
 .f-toggle {
   height: 32px; padding: 0 10px; margin-left: 6px; border: 1px solid var(--line-2); color: var(--muted);
   font-family: var(--mono); font-size: 10px; letter-spacing: .08em; white-space: nowrap; transition: background .15s, color .15s, border-color .15s;
@@ -446,7 +447,7 @@ footer {
 }
 .btn-delete:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 15%, transparent); }
 .btn-delete.armed { background: var(--danger); color: #fff; animation: shake .32s; }
-.btn-delete:disabled { opacity: .3; cursor: default; }
+.btn-delete:disabled { opacity: var(--fade); cursor: default; }
 @keyframes shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
 
 /* ---------- "ask each time" amount box (ui/amount.js) ---------- */
@@ -495,7 +496,7 @@ footer {
 .fs-btn:active { transform: scale(.92); }
 .fs-btn .icon { width: 20px; height: 20px; filter: drop-shadow(0 0 5px var(--accent)); }
 .fs-btn .icon .on { fill: var(--accent); }
-.focus.busy .fs-btn { opacity: .4; }
+.focus.busy .fs-btn { opacity: var(--fade); }
 .ft { display: flex; align-items: center; gap: 3px; height: 20px; }
 .ft-clock { display: flex; justify-content: center; }
 .ft-digits, .gm-digits, .gm-n { display: block; overflow: visible; }
@@ -560,18 +561,21 @@ footer {
 .gm-n .off { fill: transparent; }
 .gm-next { position: absolute; top: 104px; }
 
-/* Hovering anywhere on the game screen: the blocks dim and the buttons fade in over the well. */
-.gm-ctrl { position: absolute; display: flex; align-items: center; justify-content: center; gap: 4px; opacity: 0; transition: opacity .15s; }
+/* Hovering anywhere on the game screen: everything but the time and the buttons fades
+   to --fade, and the buttons fade in over the well. */
+.gm-side, .gm-next, .gm-frame, .gm-nextp, .gm-cat { transition: opacity .2s; }
+.game:hover :is(.gm-side, .gm-next, .gm-frame, .gm-blocks, .gm-nextp, .gm-cat),
+.game:has(:focus-visible) :is(.gm-side, .gm-next, .gm-frame, .gm-blocks, .gm-nextp, .gm-cat) { opacity: var(--fade); }
+.gm-ctrl { position: absolute; display: flex; align-items: center; justify-content: center; gap: 6px; opacity: 0; transition: opacity .15s; }
 .game:hover .gm-ctrl, .game:has(:focus-visible) .gm-ctrl { opacity: 1; }
-.game:hover .gm-blocks, .game:has(:focus-visible) .gm-blocks { opacity: .2; }
 .gm-btn {
-  width: 20px; height: 20px; display: grid; place-items: center;
+  width: 32px; height: 32px; display: grid; place-items: center;
   background: #000; border: 1px solid var(--accent);
   transition: transform .12s var(--pop), background .15s;
 }
 .gm-btn:hover { background: color-mix(in srgb, var(--accent) 20%, #000); }
 .gm-btn:active { transform: scale(.88); }
-.gm-btn .icon { width: 10px; height: 10px; }
+.gm-btn .icon { width: 20px; height: 20px; } /* 4 px icon pixels, like the clock: whole screen pixels at 125% scaling */
 .gm-btn .icon .on { fill: var(--accent); }
 .gm-btn.stop .icon .on { fill: var(--text); }
 .game.done .gm-btn:first-child { width: 100%; height: 100%; border-color: transparent; background: transparent; }
