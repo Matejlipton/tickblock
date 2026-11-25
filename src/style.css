@@ -541,8 +541,6 @@ footer {
 .gm-clock { display: flex; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .45)); }
 .gm-digits .on { fill: var(--text); transition: fill .2s; }
 .gm-digits .off { fill: #161616; }
-.game.paused .gm-digits .on { fill: var(--muted); } /* paused: the time dims and holds still (no blink) */
-.game.paused .gm-clock { filter: none; }
 .game.done .gm-digits .on { fill: var(--accent); }
 .ft-arrow {
   visibility: hidden; width: 16px; height: 16px; display: grid; place-items: center;
@@ -561,9 +559,10 @@ footer {
 .gm-n .off { fill: transparent; }
 .gm-next { position: absolute; top: 104px; }
 
-/* Hovering anywhere on the game screen: everything but the time and the buttons fades
-   to --fade, and the buttons fade in over the well. */
+/* Paused, or hovering anywhere on the game screen: everything but the time (and its ‹ ›)
+   fades to --fade; the time stays bright and holds still. Hovering also fades the buttons in. */
 .gm-side, .gm-next, .gm-frame, .gm-nextp, .gm-cat { transition: opacity .2s; }
+.game.paused :is(.gm-side, .gm-next, .gm-frame, .gm-blocks, .gm-nextp, .gm-cat),
 .game:hover :is(.gm-side, .gm-next, .gm-frame, .gm-blocks, .gm-nextp, .gm-cat),
 .game:has(:focus-visible) :is(.gm-side, .gm-next, .gm-frame, .gm-blocks, .gm-nextp, .gm-cat) { opacity: var(--fade); }
 .gm-ctrl { position: absolute; display: flex; align-items: center; justify-content: center; gap: 6px; opacity: 0; transition: opacity .15s; }
