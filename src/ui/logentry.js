@@ -26,17 +26,17 @@ import { ICONS, pixelIcon } from './pixels.js';
 
 const box = $('logEntry');
 box.innerHTML =
-  '<div class="lg-label"><span class="sq"></span>LOG +1</div>' +
-  '<label class="lg-row lg-at"><span class="lg-name">AT</span>' +
+  '<div class="lg-row lg-at"><label class="lg-at-field"><span class="lg-name">AT</span>' +
   '<input class="lg-input lg-clock" inputmode="numeric" maxlength="5" spellcheck="false" autocomplete="off" placeholder="HH:MM" aria-label="time of day, today"></label>' +
+  '<button class="lg-add">ADD</button></div>' +
   '<div class="lg-row lg-focus">' +
   '<button class="lg-switch" role="checkbox" aria-checked="true" title="Remembered for this tracker"><span class="lg-box"></span>FOCUS TIME</button>' +
   '<span class="lg-minutes"><button class="lg-step" data-dir="-1" aria-label="one minute less">‹</button>' +
   '<input class="lg-input lg-min" inputmode="numeric" maxlength="3" spellcheck="false" autocomplete="off" aria-label="focus minutes">' +
   '<button class="lg-step" data-dir="1" aria-label="one minute more">›</button><span class="lg-unit">MIN</span></span></div>' +
   '<label class="lg-row lg-money"><span class="lg-name lg-symbol"></span>' +
-  '<input class="lg-input lg-amount" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="amount for this +1"></label>' +
-  '<button class="lg-add">ADD</button>';
+  '<input class="lg-input lg-amount" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="amount for this +1"></label>';
+box.setAttribute('aria-label', 'log a +1 by hand');
 
 /** @param {string} sel */
 const q = (sel) => /** @type {HTMLElement} */ (box.querySelector(sel));
