@@ -540,7 +540,7 @@ footer {
    78 px band, so the button's top is level with the count's top and the time's
    bottom with its bottom. Hidden while this tracker's session is on (the well
    in the history card has it). */
-.focus { margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 78px; }
+.focus { position: relative; margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 78px; }
 .focus svg, .game svg { stroke: none; } /* pixels are filled squares; the global svg rule strokes line icons */
 .fs-btn {
   width: 44px; height: 52px; display: grid; place-items: center;
@@ -555,8 +555,18 @@ footer {
 .ft { display: flex; align-items: center; gap: 3px; height: 20px; }
 .ft-clock { display: flex; justify-content: center; }
 .ft-digits, .gm-digits, .gm-n { display: block; overflow: visible; }
-.ft-digits .on { fill: var(--muted); }
+.ft-digits .on { fill: var(--muted); transition: fill .15s; }
 .ft-digits .off { fill: #1a1a1a; }
+.focus.picked .ft-digits .on { fill: var(--accent); } /* a one-off length for the next run */
+/* ‹ › for the next run's length: either side of ▶ (centred on it), shown on hover /
+   keyboard focus. Laid over the row so they take no room: the big count never shrinks. */
+.ft.shake { animation: shakeX .32s; }
+.focus .ft-arrow { position: absolute; top: 18px; opacity: 0; transition: opacity .12s, transform .12s var(--pop), background .12s, color .12s; }
+.focus .ft-arrow[data-act="less"] { left: calc(50% - 41px); } /* half ▶ (22) + 3 gap + 16 */
+.focus .ft-arrow[data-act="more"] { left: calc(50% + 25px); }
+.focus:not(.busy):is(:hover, :focus-within) .ft-arrow {
+  visibility: visible; opacity: 1; border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
 
 /* ---------- focus well (ui/game.js): takes over the history card during a session ---------- */
 .history { position: relative; }

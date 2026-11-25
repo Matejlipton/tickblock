@@ -13,6 +13,8 @@ export const store = {
   state: newState(nowIso()),
   today: dayKey(new Date()),
   loaded: false,
+  /** The next run's one-off length, picked with ‹ › before starting. Never saved. @type {import('./timer.js').NextRun | null} */
+  nextRun: null,
 };
 
 /** Celebrations already shown, as `kind:trackerId:day`, so confetti never repeats. */
