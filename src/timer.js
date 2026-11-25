@@ -94,6 +94,24 @@ export function adjustTimer(t, deltaSec) {
 }
 
 /**
+ * Before a run: ‹ › / ← → pick a one-off length for the next run only. The pick is
+ * kept in memory (never saved), keyed by tracker so it can't leak to another tab.
+ * @typedef {{ trackerId: string, minutes: number }} NextRun
+ */
+
+/** One minute more or less for the next run, within MIN_SEC…MAX_SEC (same value back at a limit). @param {number} minutes @param {number} dir */
+export function stepMinutes(minutes, dir) {
+  return Math.max(MIN_SEC / 60, Math.min(MAX_SEC / 60, Math.round(minutes) + Math.sign(dir) * (ADJUST_SEC / 60)));
+}
+
+/**
+ * The length the next run on this tracker starts with: the pick if it's this
+ * tracker's, else the tracker's default minutes.
+ * @param {NextRun | null} pick @param {{ id: string, focus: { minutes: number } }} tracker
+ */
+export const nextRunMinutes = (pick, tracker) => (pick && pick.trackerId === tracker.id ? pick.minutes : tracker.focus.minutes);
+
+/**
  * @typedef {{ kind: 'idle' | 'running' | 'paused' | 'done', endsAt: number | null, remainingSec: number,
  *   scaleSec: number, durationSec: number, trackerName: string }} Snapshot
  */

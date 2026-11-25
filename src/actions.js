@@ -11,14 +11,15 @@ import { clockText, minutesOfDay } from './manualentry.js';
 import { formatMoney } from './money.js';
 import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
 import {
-  ADJUST_SEC, adjustTimer, elapsedSec, finishTimer, formatDuration, isDone, isFinished, isPaused, pauseTimer, resumeTimer, startTimer, timerSnapshot,
+  ADJUST_SEC, adjustTimer, elapsedSec, finishTimer, formatDuration, isDone, isFinished, isPaused, nextRunMinutes, pauseTimer, resumeTimer, startTimer,
+  stepMinutes, timerSnapshot,
 } from './timer.js';
 import { addTracker, applyPreset, blocksFocusOff, deleteTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
 import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
 import { $, el, retrigger } from './ui/dom.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
 import { cancelEnd, focusedLabel, isEndOpen, openEnd } from './ui/endsession.js';
-import { renderFocus } from './ui/focus.js';
+import { renderFocus, shakeFocusTime } from './ui/focus.js';
 import { gameCenter, gameTimeRect, kickGame, shakeGameTime } from './ui/game.js';
 import { closeLog, isLogOpen, openLog, submitLog } from './ui/logentry.js';
 import { closePopover, popoverKey } from './ui/popover.js';
@@ -182,21 +183,39 @@ export function focusPrimary() {
     return;
   }
   if (tm) resumeTimer(tm, nowMs());
-  else s.timer = startTimer(t.id, t.focus.minutes, nowMs(), nowIso());
+  else s.timer = startTimer(t.id, nextRunMinutes(store.nextRun, t), nowMs(), nowIso());
+  store.nextRun = null; // the pick was for this run only
   persist();
   render();
   kickGame();
   sfx.focusStart();
 }
 
-/** ‹ › / ← →: a minute less or more, only while paused (not once time is up). Returns whether it applied. @param {number} dir */
+/**
+ * ‹ › / ← →: a minute less or more — while paused (not once time is up), or with
+ * no session at all, for the next run only. Returns whether it applied. @param {number} dir
+ */
 export function adjustFocus(dir) {
   const tm = store.state.timer;
-  if (!tm || tm.trackerId !== activeTracker(store.state).id || !isPaused(tm) || isDone(tm) || isEndOpen()) return false;
+  if (!tm) return adjustNextRun(dir);
+  if (tm.trackerId !== activeTracker(store.state).id || !isPaused(tm) || isDone(tm) || isEndOpen()) return false;
   if (!adjustTimer(tm, dir * ADJUST_SEC)) { shakeGameTime(); return false; }
   persist();
   renderFocus();
   renderTabTimer();
+  sfx.tick(dir);
+  return true;
+}
+
+/** Before starting: change the next run's length on the ▶ button (not the tracker's default). @param {number} dir */
+function adjustNextRun(dir) {
+  const t = activeTracker(store.state);
+  if (!t.focus.enabled || isEndOpen() || isLogOpen() || isAmountOpen()) return false;
+  const now = nextRunMinutes(store.nextRun, t);
+  const next = stepMinutes(now, dir);
+  if (next === now) { shakeFocusTime(); return false; }
+  store.nextRun = { trackerId: t.id, minutes: next };
+  renderFocus();
   sfx.tick(dir);
   return true;
 }
@@ -381,6 +400,7 @@ export function switchTracker(id) {
   const to = tabIndex(id);
   if (to < 0 || to === from) return;
   store.state.settings.activeTrackerId = id;
+  store.nextRun = null; // a picked length is forgotten on tab switch
   persist();
   closeOverlays();
   render();
@@ -446,6 +466,7 @@ function editField(fieldId, value) {
   }
   const changed = applyField(t, fieldId, value, { today: store.today });
   if (changed && fieldId === 'currency') store.state.settings.currency = t.money.currency; // new trackers start with it
+  if (changed && fieldId === 'focusMinutes') store.nextRun = null; // show the new default, not an old pick
   if (changed) {
     persist();
     render();
@@ -459,6 +480,7 @@ function pickPreset(presetId) {
   const t = activeTracker(store.state);
   if (blocksFocusOff(store.state, t, { presetId })) { refuseFocusOff(); return; }
   if (!applyPreset(t, presetId, store.today)) return;
+  store.nextRun = null; // a preset may bring its own minutes
   persist();
   render();
   refreshEditor();

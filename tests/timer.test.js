@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   MAX_SEC, MIN_SEC, adjustTimer, cleanTimer, elapsedSec, finishTimer, formatClock, formatDuration, fraction, isDone, isFinished, isPaused, pauseTimer,
-  remainingSec, resumeTimer, startTimer, timerSnapshot,
+  nextRunMinutes, remainingSec, resumeTimer, startTimer, stepMinutes, timerSnapshot,
 } from '../src/timer.js';
 import { NOW } from './helpers.js';
 
@@ -172,5 +172,33 @@ describe('taskbar snapshot', () => {
     const t = startTimer('a', 25, T0, NOW);
     finishTimer(t);
     assert.deepEqual([timerSnapshot(t).kind, timerSnapshot(t).remainingSec], ['done', 0]);
+  });
+});
+
+describe('next run length (picked before starting)', () => {
+  it('steps one minute at a time', () => {
+    assert.equal(stepMinutes(25, 1), 26);
+    assert.equal(stepMinutes(25, -1), 24);
+  });
+
+  it('stays within 1…180 minutes', () => {
+    assert.equal(stepMinutes(MIN_SEC / 60, -1), MIN_SEC / 60);
+    assert.equal(stepMinutes(MAX_SEC / 60, 1), MAX_SEC / 60);
+    assert.equal(stepMinutes(1, -1), 1);
+    assert.equal(stepMinutes(180, 1), 180);
+  });
+
+  it('uses the pick only for its own tracker, else the default', () => {
+    const t = { id: 'a', focus: { minutes: 25 } };
+    assert.equal(nextRunMinutes(null, t), 25);
+    assert.equal(nextRunMinutes({ trackerId: 'a', minutes: 15 }, t), 15);
+    assert.equal(nextRunMinutes({ trackerId: 'b', minutes: 15 }, t), 25);
+  });
+
+  it('a run started with the pick has that length', () => {
+    const t = { id: 'a', focus: { minutes: 25 } };
+    const run = startTimer('a', nextRunMinutes({ trackerId: 'a', minutes: 15 }, t), T0, NOW);
+    assert.equal(run.durationSec, 900);
+    assert.equal(run.plannedSec, 900);
   });
 });
