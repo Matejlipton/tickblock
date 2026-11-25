@@ -227,15 +227,17 @@ function ensureDay(t, key) {
  * typed for this +1) or else the tracker's rate. Each entry keeps its own amount,
  * so changing the rate later never rewrites past earnings.
  * A focus session marks the entry `session` and, if its time is logged, adds `sec`.
+ * `opts.at` (an ISO timestamp) stamps the entry with another time than `nowIso`: a +1
+ * logged by hand for earlier today. It goes to the end of the day's entries all the same.
  * @param {Tracker} t @param {string} key @param {string} today @param {string} nowIso
- * @param {{ manual?: boolean, cents?: number, sec?: number, session?: boolean }} [opts]
+ * @param {{ manual?: boolean, cents?: number, sec?: number, session?: boolean, at?: string }} [opts]
  * @returns {Entry}
  */
 export function addEntry(t, key, today, nowIso, opts = {}) {
   const day = ensureDay(t, key);
   if (key === today) day.goal = t.goal;
   /** @type {Entry} */
-  const entry = { at: nowIso, v: t.step };
+  const entry = { at: opts.at ?? nowIso, v: t.step };
   if (t.money.enabled) entry.cents = Math.max(0, Math.round(opts.cents ?? t.money.rateCents));
   if (opts.sec && opts.sec > 0) entry.sec = Math.round(opts.sec);
   if (opts.session) entry.session = true;
@@ -294,7 +296,8 @@ export const sessionsTotal = (t) =>
   Object.values(t.days).reduce((n, d) => n + d.events.filter((e) => e.v > 0 && (e.session || e.sec)).length, 0);
 
 /**
- * One day's focus sessions in the order they were saved, for the heatmap tooltip:
+ * One day's focus sessions, for the heatmap tooltip, in the order of their time
+ * (entries logged by hand can be backdated; ones with no known time come first):
  * `time` = local `HH:MM` when it was saved ('' if unknown), `sec` = logged length
  * (0 = time not logged). Older time-only saves are listed too (`timeOnly`).
  * `other` = the day's other entries that counted (+1s without the timer).
@@ -320,6 +323,7 @@ export function daySessions(t, key) {
       otherCents += e.cents || 0;
     }
   }
+  sessions.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)); // stable: equal times keep their saved order
   return { sessions, other, otherCents };
 }
 

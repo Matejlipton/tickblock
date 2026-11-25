@@ -7,10 +7,11 @@ import {
   activeTracker, addEntry, bestExcept, countOf, entriesOf, lastAmount, milestoneCrossed, progress,
   removeLastEntry, setGoal, streakInfo, total,
 } from './model.js';
+import { clockText, minutesOfDay } from './manualentry.js';
 import { formatMoney } from './money.js';
 import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
 import {
-  ADJUST_SEC, adjustTimer, elapsedSec, finishTimer, isDone, isFinished, isPaused, pauseTimer, resumeTimer, startTimer, timerSnapshot,
+  ADJUST_SEC, adjustTimer, elapsedSec, finishTimer, formatDuration, isDone, isFinished, isPaused, pauseTimer, resumeTimer, startTimer, timerSnapshot,
 } from './timer.js';
 import { addTracker, applyPreset, blocksFocusOff, deleteTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
 import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
@@ -19,6 +20,7 @@ import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/edito
 import { cancelEnd, focusedLabel, isEndOpen, openEnd } from './ui/endsession.js';
 import { renderFocus } from './ui/focus.js';
 import { gameCenter, gameTimeRect, kickGame, shakeGameTime } from './ui/game.js';
+import { closeLog, isLogOpen, openLog, submitLog } from './ui/logentry.js';
 import { closePopover, popoverKey } from './ui/popover.js';
 import { render } from './ui/render.js';
 import { beginRename, flashTab, renderTabTimer, tabIndex } from './ui/tabs.js';
@@ -35,6 +37,7 @@ const reportFailure = (what) => (/** @type {unknown} */ e) => toast(`${what} fai
 export function addOne() {
   const t = activeTracker(store.state);
   if (isAmountOpen()) { submitAmount(); return; }
+  if (isLogOpen()) { submitLog(); return; }
   if (t.money.enabled && t.money.askEachTime) {
     closeOverlays();
     openAmount({ onSubmit: (cents) => commitAdd({ cents }) }, { cents: lastAmount(t), currency: t.money.currency });
@@ -43,16 +46,45 @@ export function addOne() {
   commitAdd();
 }
 
-/** Close the small overlays that belong to the current card (amount box, day popover). */
+/**
+ * Shift+click on +1: the LOG +1 box, to record a +1 by hand at a time earlier today.
+ * Every tracker gets the AT time; focus trackers also a FOCUS TIME switch + minutes
+ * (an entry that counts as a session, with or without its time, like END SESSION's
+ * SAVE +1); money trackers that ask each time also the amount. A running timer is left
+ * alone. Clicking +1 again while the box is open records it.
+ */
+export function addOneManual() {
+  const t = activeTracker(store.state);
+  if (isLogOpen()) { submitLog(); return; }
+  closeOverlays();
+  const session = t.focus.enabled;
+  const ask = t.money.enabled && t.money.askEachTime;
+  openLog({
+    onSubmit: ({ at, sec, cents }) => {
+      commitAdd({ at, sec, cents, session: session || undefined });
+      const clock = clockText(minutesOfDay(new Date(at)));
+      toast(sec ? `+1 · ${formatDuration(sec)} logged at ${clock}` : `+1 at ${clock}`, 'white');
+    },
+    onLogTime: (on) => { if (applyField(t, 'focusLogTime', on, { today: store.today })) persist(); }, // remembered per tracker
+  }, {
+    clock: clockText(minutesOfDay(new Date())),
+    focus: session ? { minutes: t.focus.minutes, logTime: t.focus.logTime } : null,
+    money: ask ? { cents: lastAmount(t), currency: t.money.currency } : null,
+  });
+}
+
+/** Close the small overlays that belong to the current card (amount box, LOG +1 box, day popover). */
 function closeOverlays() {
   closeAmount();
+  closeLog();
   closePopover();
 }
 
 /**
  * Log one entry on today (with `cents` when an amount was typed; `session` and maybe
- * `sec` for a focus session), save, redraw, celebrate.
- * @param {{ cents?: number, sec?: number, session?: boolean }} [opts]
+ * `sec` for a focus session; `at` = an ISO time to stamp it with, for one logged by
+ * hand), save, redraw, celebrate.
+ * @param {{ cents?: number, sec?: number, session?: boolean, at?: string }} [opts]
  */
 function commitAdd(opts = {}) {
   const { today } = store;
@@ -265,9 +297,9 @@ function finishFocus(whileClosed = false) {
   promptDone(switched);
 }
 
-/** Open SAVE / DISCARD for a finished session, unless the editor or the amount box is in use (then the full well waits, pulsing). @param {boolean} afterSlide */
+/** Open SAVE / DISCARD for a finished session, unless the editor, the amount box or the LOG +1 box is in use (then the full well waits, pulsing). @param {boolean} afterSlide */
 function promptDone(afterSlide) {
-  if (isEditorOpen() || isAmountOpen()) {
+  if (isEditorOpen() || isAmountOpen() || isLogOpen()) {
     toast("Time's up · press F to save or discard", 'white');
     return;
   }
@@ -399,6 +431,8 @@ export function openTrackerEditor(opts = {}) {
 }
 
 export { closeAmount, isAmountOpen };
+
+export { closeLog, isLogOpen };
 
 export { closeEditor, isEditorOpen };
 
