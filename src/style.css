@@ -559,12 +559,11 @@ footer {
 .ft-digits .on { fill: var(--muted); transition: fill .15s; }
 .ft-digits .off { fill: #1a1a1a; }
 .focus.picked .ft-digits .on { fill: var(--accent); } /* a one-off length for the next run */
-/* ‹ › for the next run's length: either side of ▶ (centred on it), shown on hover /
-   keyboard focus. Laid over the row so they take no room: the big count never shrinks. */
+/* ‹ › for the next run's length: either side of the time, like the well's ‹ 25:00 ›.
+   Their space is always kept (so nothing jumps on hover); shown on hover / keyboard focus.
+   The big count measures this unit's width (ui/card.js), so it shrinks only if it must. */
 .ft.shake { animation: shakeX .32s; }
-.focus .ft-arrow { position: absolute; top: 18px; opacity: 0; transition: opacity .12s, transform .12s var(--pop), background .12s, color .12s; }
-.focus .ft-arrow[data-act="less"] { left: calc(50% - 41px); } /* half ▶ (22) + 3 gap + 16 */
-.focus .ft-arrow[data-act="more"] { left: calc(50% + 25px); }
+.focus .ft-arrow { opacity: 0; transition: opacity .12s, transform .12s var(--pop), background .12s, color .12s; }
 .focus:not(.busy):is(:hover, :focus-within) .ft-arrow {
   visibility: visible; opacity: 1; border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }

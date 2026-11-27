@@ -3,7 +3,7 @@
 // on the session lives in the focus well (ui/game.js), which takes over the history
 // card, and this button hides. While another tab has the session it shows that
 // session's time, dimmed, and clicking it goes there. Hovering it shows ‹ › either side
-// of ▶ (← → too) to pick a one-off length for the next run (store.nextRun).
+// of the time (← → too) to pick a one-off length for the next run (store.nextRun).
 // Read-only: it draws store.state; clicks are wired in main.js via `data-act`.
 import { activeTracker } from '../model.js';
 import { SMALL } from '../pixelfont.js';
@@ -18,9 +18,11 @@ const CLOCK_PX = 4; // one pixel of a digit, in screen px
 const root = $('focus');
 root.innerHTML =
   '<button class="fs-btn" data-act="primary"></button>' +
+  '<div class="ft">' +
   '<button class="ft-arrow" data-act="less" aria-label="One minute less for the next run" title="−1 min (←)">‹</button>' +
+  '<div class="ft-clock"></div>' +
   '<button class="ft-arrow" data-act="more" aria-label="One minute more for the next run" title="+1 min (→)">›</button>' +
-  '<div class="ft"><div class="ft-clock"></div></div>';
+  '</div>';
 const button = /** @type {HTMLButtonElement} */ (root.querySelector('.fs-btn'));
 button.append(pixelIcon(ICONS.play));
 const time = /** @type {HTMLElement} */ (root.querySelector('.ft'));
