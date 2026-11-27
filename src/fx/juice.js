@@ -153,21 +153,31 @@ export const sfx = (() => {
 })();
 
 /* ---------- toasts (queued, one at a time) ---------- */
+// Toasts fired while the window is minimized (page hidden) are dropped, queued ones too.
+// `.show` is added straight away (after a forced style flush so the slide-in still plays),
+// not in a requestAnimationFrame: a hidden page runs no frames, so a late frame used to
+// show the toast after its hide timer had already fired, and it stayed on screen for good.
 export const toast = (() => {
   const node = document.getElementById('toast');
   const queue = [];
   let busy = false;
   function next() {
+    if (document.hidden) queue.length = 0;
     if (!queue.length) { busy = false; return; }
     busy = true;
     const [msg, color] = queue.shift();
     node.className = color || '';
     node.textContent = msg.toUpperCase();
-    requestAnimationFrame(() => node.classList.add('show'));
+    void node.offsetWidth; // flush styles so the transition runs from the hidden state
+    node.classList.add('show');
     setTimeout(() => { node.classList.remove('show'); setTimeout(next, 280); }, 2300);
   }
   /** @param {string} msg @param {'magenta'|'amber'|'white'} [color] green when omitted */
-  return (msg, color) => { queue.push([msg, color]); if (!busy) next(); };
+  return (msg, color) => {
+    if (document.hidden) return;
+    queue.push([msg, color]);
+    if (!busy) next();
+  };
 })();
 
 /** Floating text that rises and fades, e.g. "+1" above the button. */
