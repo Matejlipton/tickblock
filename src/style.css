@@ -602,6 +602,14 @@ footer {
 
 /* The time on top, ‹ › either side (visible while paused; their space is always kept). */
 .gm-time { position: absolute; top: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 3px; height: 20px; }
+/* Its shadow: a soft black band over the blocks, under the digits, so a piece waiting above the walls
+   (the whole ~36 s of each one near the end) shows at about --fade behind the time. Always on: on black
+   it only shows when a piece is under it. Kept within the well's width so the cat and side stay lit. */
+.gm-time::before {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  left: 50%; top: -10px; bottom: -10px; width: 120px; transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgb(0 0 0 / calc(1 - var(--fade))) 65%, transparent);
+}
 .gm-time.shake { animation: shakeX .32s; }
 @keyframes shakeX { 20%, 60% { translate: -3px 0; } 40%, 80% { translate: 3px 0; } }
 .gm-clock { display: flex; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .45)); }
