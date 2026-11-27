@@ -244,7 +244,10 @@ export function renderGame() {
     retrigger(show ? stage : card, show ? 'in' : 'back');
     if (show) lastLanded = -1;
   }
-  if (!show || !tm) return;
+  if (!show || !tm) {
+    document.documentElement.classList.remove('focusing');
+    return;
+  }
   const now = Date.now();
   const done = isDone(tm);
   const paused = !done && isPaused(tm);
@@ -261,6 +264,7 @@ export function renderGame() {
   drawPixels(nums.blocks, `${landed}/${PIECE_COUNT}`, SMALL, SIDE_PX);
 
   for (const [cls, on] of /** @type {const} */ ([['running', !paused && !done], ['paused', paused], ['done', done]])) root.classList.toggle(cls, on);
+  document.documentElement.classList.toggle('focusing', !paused && !done); // dims the rest of the app (style.css)
   if (done) setPrimary('check', 'Save or discard the session');
   else if (paused) setPrimary('play', 'Resume');
   else setPrimary('pause', 'Pause');
