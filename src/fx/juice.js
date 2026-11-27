@@ -157,21 +157,33 @@ export const sfx = (() => {
 // `.show` is added straight away (after a forced style flush so the slide-in still plays),
 // not in a requestAnimationFrame: a hidden page runs no frames, so a late frame used to
 // show the toast after its hide timer had already fired, and it stayed on screen for good.
+// Clicking the shown toast hides it early and moves on to the next queued one.
 export const toast = (() => {
   const node = document.getElementById('toast');
   const queue = [];
   let busy = false;
+  let hideTimer = 0;
+  function hide() {
+    clearTimeout(hideTimer);
+    hideTimer = 0;
+    node.classList.remove('show');
+    setTimeout(next, 280);
+  }
   function next() {
     if (document.hidden) queue.length = 0;
     if (!queue.length) { busy = false; return; }
     busy = true;
     const [msg, color] = queue.shift();
     node.className = color || '';
-    node.textContent = msg.toUpperCase();
+    const text = document.createElement('span');
+    text.textContent = msg.toUpperCase();
+    node.replaceChildren(text);
+    node.title = msg; // full text if a long one is clipped
     void node.offsetWidth; // flush styles so the transition runs from the hidden state
     node.classList.add('show');
-    setTimeout(() => { node.classList.remove('show'); setTimeout(next, 280); }, 2300);
+    hideTimer = setTimeout(hide, 2300);
   }
+  node.addEventListener('click', () => { if (hideTimer) hide(); });
   /** @param {string} msg @param {'magenta'|'amber'|'white'} [color] green when omitted */
   return (msg, color) => {
     if (document.hidden) return;
