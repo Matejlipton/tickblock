@@ -634,10 +634,12 @@ footer {
 /* Dim while a session runs (html.focusing, set by ui/game.js): everything but the title bar,
    the running tab and the well fades to --fade, 2 s after the start or after the mouse leaves
    (a transition delay, so a passing mouse doesn't flicker it). Hovering or keyboard-focusing a
-   dimmed part, or any open menu/box, brings it all back at once. Paused / done = not focusing.
+   dimmed part, or any open menu/box, brings it back after a .15 s hover-intent wait (a mouse
+   just crossing the footer on its way to the well would otherwise start the un-dim, then hold
+   it half-way for the 2 s). Paused / done = not focusing.
    One registered number on <html> animates (like --accent), so the dimmed elements keep their
    own transitions. !important beats the reduced-motion reset, which only swaps the timings. */
-:root { --dim-in: .5s ease 2s; --dim-out: .2s ease; }
+:root { --dim-in: .5s ease 2s; --dim-out: .2s ease .15s; }
 html.focusing { --dimv: var(--fade); transition: --dimv var(--dim-in) !important; }
 html.focusing:has(:is(.tabs, main > :not(.history), footer):is(:hover, :focus-within),
   :is(.menu, .sheet, .amount, .logbox, .popover, .end-panel).open) { --dimv: 1; transition: --dimv var(--dim-out) !important; }
@@ -754,5 +756,5 @@ html.focusing:has(:is(.tabs, main > :not(.history), footer):is(:hover, :focus-wi
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   /* The session dim keeps its 2 s wait (no fade): without it, leaving the window would flip it at once. */
-  :root { --dim-in: 0s linear 2s; --dim-out: 0s; }
+  :root { --dim-in: 0s linear 2s; --dim-out: 0s linear .15s; }
 }
