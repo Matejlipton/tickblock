@@ -90,19 +90,33 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
   --c: var(--accent);
   position: relative; flex: none; width: var(--tab-w); min-width: var(--tab-w); height: 32px; padding: 0 9px;
   display: flex; align-items: center; gap: 7px;
+  text-align: left; /* buttons centre text: a short name sat centred at rest and jumped left when the count came in */
   overflow: clip; overflow-clip-margin: 1px; /* clip text while it grows, but keep the line + flash on the border */
   background: var(--panel); border: 1px solid var(--line);
   font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
-  transition: width .38s var(--pop-soft), background .2s, color .2s, border-color .2s, transform .12s var(--pop);
+  /* No overshoot on width (shrinking past --tab-w hit min-width and stopped dead), and ease-in-out, the same both
+     ways: an ease-out shrink jerked the left tab's right edge, and the whole row with it, in its first frames. */
+  transition: width .34s cubic-bezier(.4, 0, .2, 1), background .2s, color .2s, border-color .2s, transform .12s var(--pop);
 }
 .tab:hover, .tab:focus-visible, .tab.renaming { width: max-content; }
 .tab:hover { border-color: var(--line-2); background: var(--panel-2); }
 .tab:active { transform: scale(.95); }
 .tab .sq { width: 8px; height: 8px; background: var(--c); flex: none; }
-.tab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tab-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; transition: display .34s allow-discrete; } /* a timing tab hides it at rest: same reason as .tab-val below */
 .tab:hover .tab-name, .tab:focus-visible .tab-name { overflow: visible; }
-/* The count only shows while a tab is open, sliding in after the name. */
-.tab-val { display: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* The count only shows while a tab is open, sliding in after the name. On the way out it stays
+   in the layout until the tab has shrunk (display waits out the width transition): hiding it at
+   once took its width out of max-content, and the tab snapped ~36 px narrower before animating. */
+/* While the tab shrinks, the count gives up its room first (flex-shrink 100, can reach 0) and its
+   gap folds away (margin → -7px), so the name isn't eaten and then shown again at the end. */
+.tab-val {
+  display: none; flex: 0 100 auto; min-width: 0; overflow: hidden; margin-left: -7px;
+  color: var(--muted); font-variant-numeric: tabular-nums;
+  transition: display .34s allow-discrete, margin-left .34s cubic-bezier(.4, 0, .2, 1), opacity .2s;
+}
+/* Fades out on the way out instead of blinking off when display flips (beats the active/done opacities). */
+.tab.tab:not(:hover):not(:focus-visible) .tab-val { opacity: 0; }
+.tab:hover .tab-val, .tab:focus-visible .tab-val { margin-left: 0; @starting-style { margin-left: -7px; } } /* from display: none, start folded too */
 .tab:hover .tab-val, .tab:focus-visible .tab-val { display: inline; animation: tabVal .32s ease-out .08s backwards; }
 @keyframes tabVal { from { opacity: 0; transform: translateX(-3px); } }
 .tab.active .tab-val { color: #000; opacity: .65; }
