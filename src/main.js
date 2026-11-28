@@ -128,9 +128,18 @@ document.addEventListener('keydown', (e) => {
   const t = e.target;
   const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
   if (typing) return;
+  // SAVE / DISCARD open: its own keys, plus switching tabs (which hides it); nothing else.
+  if (act.isEndOpen()) {
+    if (act.endKey(e)) return;
+    const key = e.key.toLowerCase();
+    if (e.ctrlKey && key === 'tab') { e.preventDefault(); act.cycleTracker(e.shiftKey ? -1 : 1); }
+    else if (e.ctrlKey && !e.repeat && /^digit[1-9]$/.test(e.code.toLowerCase())) { e.preventDefault(); act.switchToIndex(Number(e.code.slice(-1)) - 1); }
+    else if (!(t instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' '))) e.preventDefault();
+    return;
+  }
   // A button focused with Tab: let Enter/Space press that button.
   if ((e.key === 'Enter' || e.key === ' ') && t instanceof HTMLButtonElement) return;
-  if (e.altKey || e.metaKey || act.isEndOpen()) return;
+  if (e.altKey || e.metaKey) return;
 
   const key = e.key.toLowerCase();
   const editing = act.isEditorOpen();

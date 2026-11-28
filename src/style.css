@@ -458,6 +458,8 @@ footer {
   box-shadow: 0 16px 40px -10px #000, 0 0 26px -10px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 .amount.open { display: block; animation: popIn .2s var(--pop); }
+.amount.modal { inset: 0; margin: auto; width: 300px; height: fit-content; padding: 16px; box-shadow: 0 24px 48px -12px #000, 0 0 26px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
+.amount.modal .amount-label { font-size: 12px; margin-bottom: 14px; }
 .amount.shake { animation: shake .32s; }
 .amount-label { font-size: 10px; letter-spacing: .1em; color: var(--muted); margin-bottom: 8px; }
 .amount-row { display: flex; align-items: stretch; height: 40px; }
@@ -666,20 +668,20 @@ html.focusing:has(:is(.tabs, main > :not(.history), footer):is(:hover, :focus-wi
 .game.done .gm-btn:first-child { width: 100%; height: 100%; border-color: transparent; background: transparent; }
 .game.done .gm-btn .icon { width: 20px; height: 20px; filter: drop-shadow(0 0 5px var(--accent)); }
 
-/* Small, like the heatmap day popover: dark panel under the well's time. SAVE is an
-   outline so it never blends into the filled +1 button below. */
+/* END SESSION (ui/endsession.js): a card in the middle of the window over the shade.
+   SAVE is an outline so it never blends into the filled +1 button behind. */
 .end-panel {
-  position: fixed; z-index: 65; display: none; width: max-content; padding: 10px;
+  position: fixed; inset: 0; margin: auto; z-index: 65; display: none; width: 300px; height: fit-content; padding: 16px;
   background: var(--panel-2); border: 1px solid var(--line-2); font-family: var(--mono);
-  box-shadow: 0 16px 40px -10px #000;
+  box-shadow: 0 24px 48px -12px #000, 0 0 0 1px #000;
 }
 .end-panel.open { display: block; animation: popIn .18s var(--pop); }
-.end-label { display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .1em; color: var(--muted); margin-bottom: 8px; white-space: nowrap; }
-.end-label .sq { width: 8px; height: 8px; background: var(--accent); }
-.end-row { display: flex; gap: 6px; }
+.end-label { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .1em; color: var(--muted); margin-bottom: 14px; white-space: nowrap; }
+.end-label .sq { width: 10px; height: 10px; background: var(--accent); }
+.end-row { display: flex; gap: 8px; }
 .end-save, .end-discard {
-  height: 30px; padding: 0 12px; border: 1px solid; background: transparent;
-  font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .08em; white-space: nowrap;
+  flex: 1; height: 40px; padding: 0 12px; border: 1px solid; background: transparent;
+  font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em; white-space: nowrap;
   transition: transform .12s var(--pop), background .12s, color .12s, border-color .12s;
 }
 .end-save { border-color: var(--accent); color: var(--accent); }
@@ -696,8 +698,9 @@ html.focusing:has(:is(.tabs, main > :not(.history), footer):is(:hover, :focus-wi
 .end-log:focus-visible .end-box { border-color: var(--accent); }
 .end-panel.done .end-label { color: var(--accent); }
 /* LOG TIME: a square box like the app's blocks; ticked = filled with a black pixel tick. */
+.end-save { flex: 1.4; }
 .end-log {
-  display: flex; align-items: center; gap: 7px; margin-top: 9px;
+  display: flex; align-items: center; gap: 7px; margin-top: 12px;
   font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--muted);
   transition: color .12s;
 }
@@ -711,6 +714,15 @@ html.focusing:has(:is(.tabs, main > :not(.history), footer):is(:hover, :focus-wi
 .end-log.on .end-box { background: var(--accent); border-color: var(--accent); }
 .end-log.on .end-box svg { opacity: 1; }
 .end-log:active .end-box { transform: scale(.85); }
+
+/* The shade under a modal box (END SESSION, and the amount box after its SAVE +1):
+   everything under the tabs fades to --fade and its clicks go nowhere. The title bar
+   (minimize, close) and the tabs stay above it; a tab switch hides the box. */
+.shade {
+  position: fixed; left: 0; right: 0; top: 86px; bottom: 0; z-index: 62;
+  background: #000; opacity: 0; pointer-events: none; transition: opacity .18s ease;
+}
+body:has(.end-panel.open, .amount.modal.open) .shade { opacity: calc(1 - var(--fade)); pointer-events: auto; }
 
 /* ---------- popover ---------- */
 .popover {

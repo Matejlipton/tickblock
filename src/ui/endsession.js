@@ -1,9 +1,11 @@
-// END SESSION popover: opens when you press ■, or by itself when time is up.
+// END SESSION box: opens when you press ■, or by itself when time is up.
 // SAVE +1 adds +1 (with the session's time when LOG TIME is ticked), DISCARD
-// drops the session. The LOG TIME box is remembered per tracker. It sits under
-// the time on top of the focus well, small like the heatmap day popover. Esc or a
-// click elsewhere just closes it: the session stays paused (a finished one stays
-// done) until ■ / ✓ opens it again. UI only: choices go out through handlers.
+// drops the session. The LOG TIME box is remembered per tracker. It sits in the
+// middle of the window over the shade (style.css), which dims everything under the
+// tabs and swallows clicks: only the title bar and the tabs stay usable. Esc just
+// closes it: the session stays paused (a finished one stays done) until ■ / ✓ opens
+// it again. A tab switch hides it (hideEnd) without that. UI only: choices go out
+// through handlers.
 import { $ } from './dom.js';
 
 /**
@@ -53,9 +55,9 @@ function showLogTime(on) {
 }
 
 /**
- * Open centred under `anchor` (the well's time), kept inside the window.
+ * Open in the middle of the window (placed by style.css).
  * @param {EndHandlers} hs
- * @param {{ sec: number, done: boolean, logTime: boolean, anchor: DOMRect }} info
+ * @param {{ sec: number, done: boolean, logTime: boolean }} info
  */
 export function openEnd(hs, info) {
   handlers = hs;
@@ -63,15 +65,16 @@ export function openEnd(hs, info) {
   title.textContent = info.done ? `TIME'S UP · ${focusedLabel(info.sec)}` : `${focusedLabel(info.sec)} FOCUSED`;
   showLogTime(info.logTime);
   panel.classList.toggle('done', info.done);
-  panel.style.top = `${info.anchor.bottom + 8}px`;
   panel.classList.add('open');
-  const w = panel.offsetWidth;
-  const left = info.anchor.left + info.anchor.width / 2 - w / 2;
-  panel.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - w - 8, left)))}px`;
   requestAnimationFrame(() => save.focus());
 }
 
-/** Close without choosing. */
+/** Hide without choosing and without onCancel (a tab switch: it opens again on return). */
+export function hideEnd() {
+  if (open) close();
+}
+
+/** Close without choosing (Esc). */
 export function cancelEnd() {
   if (!open) return;
   const h = handlers;
@@ -99,6 +102,30 @@ log.addEventListener('click', () => {
   showLogTime(on);
   handlers?.onLogTime(on);
 });
-document.addEventListener('pointerdown', (e) => {
-  if (open && e.target instanceof Node && !panel.contains(e.target)) cancelEnd();
-});
+// A click on the shade keeps focus where it was (SAVE, or the modal amount box's input).
+$('shade').addEventListener('mousedown', (e) => e.preventDefault());
+
+const buttons = () => /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('button')]);
+/**
+ * Keys while the box is open (main.js sends them all here; other shortcuts are off).
+ * Enter presses the focused button, or SAVE +1 when none is focused; Space only a focused one. Tab / Shift+Tab
+ * and ← → move between the buttons and stay inside the box. Returns whether it used the key.
+ * @param {KeyboardEvent} e
+ */
+export function endKey(e) {
+  if (e.ctrlKey || e.altKey || e.metaKey) return false; // Ctrl+Tab etc. switch tabs (main.js)
+  const list = buttons();
+  const at = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (!e.repeat) (at >= 0 ? list[at] : save).click();
+    return true;
+  }
+  if (e.key === ' ') return at >= 0 ? false : (e.preventDefault(), true); // Space presses a focused button only
+  const dir = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  if (!dir) return false;
+  e.preventDefault();
+  const next = at < 0 ? (dir > 0 ? 0 : 1) : (at + dir + list.length) % list.length;
+  list[next].focus();
+  return true;
+}
