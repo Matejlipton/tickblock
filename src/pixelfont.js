@@ -17,7 +17,29 @@ export const SMALL = {
   h: ['100', '100', '111', '101', '101'], m: ['000', '111', '111', '101', '101'],
   s: ['000', '111', '100', '011', '111'],
   '/': ['001', '001', '010', '100', '100'], ' ': ['0', '0', '0', '0', '0'],
+  // A–Z, + and a ▶ chevron for the button labels (START, +1 SESSIONS, UNDO; ui/card.js, ui/focus.js)
+  ...letters({
+    A: '111101111101101', B: '110101110101110', C: '111100100100111', D: '110101101101110', E: '111100111100111',
+    F: '111100111100100', G: '111100101101111', H: '101101111101101', I: '111010010010111', J: '001001001101111',
+    K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '111101101101111',
+    P: '111101111100100', Q: '111101101111001', R: '110101110101101', S: '111100111001111', T: '111010010010010',
+    U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101111010010',
+    Z: '111001010100111', '+': '000010111010000', '>': '100110111110100',
+  }),
 };
+
+/** 3×5 glyphs written as 15 bits, row by row. @param {Record<string, string>} bits */
+function letters(bits) {
+  /** @type {Font} */
+  const out = {};
+  for (const [ch, b] of Object.entries(bits)) out[ch] = [0, 3, 6, 9, 12].map((i) => b.slice(i, i + 3));
+  return out;
+}
+
+/** Whether every character of `text` has a glyph (else the caller falls back to normal text). @param {string} text @param {Font} font */
+export function canDraw(text, font) {
+  return [...text].every((ch) => Object.hasOwn(font, ch));
+}
 
 // BIG: 7×13 with 2-pixel strokes, the SMALL shapes made chunky. Built from five
 // bands: top bar (2 rows), upper sides (3), middle bar (2), lower sides (4), bottom bar (2),

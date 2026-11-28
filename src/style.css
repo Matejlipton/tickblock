@@ -256,9 +256,22 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
   transition: transform .12s var(--pop), filter .15s, box-shadow .2s;
   box-shadow: 0 0 0 0 transparent;
 }
-.btn-add svg { width: 16px; height: 16px; stroke-width: 2.4; transition: transform .2s var(--pop); }
 .btn-add:hover { filter: brightness(1.08); box-shadow: 0 0 28px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
-.btn-add:hover svg { transform: translateX(3px); }
+.add-chev { display: block; transition: transform .2s var(--pop); }
+.btn-add:hover .add-chev { transform: translateX(3.2px); }
+/* Pixel button labels (ui/pixels.js drawWord): ▶ START, +1 SESSIONS, UNDO. Text that
+   the font can't spell stays normal text (ui/card.js). */
+.px-word { display: flex; align-items: center; }
+.px-word svg, .add-chev svg { stroke: none; } /* filled squares; the global svg rule strokes line icons */
+.px-word .off, .add-chev .off { fill: transparent; }
+:is(.btn-add, .btn-ghost) .on { fill: #000; }
+/* letter wave: on hover each letter hops up one pixel in turn (whole-pixel steps),
+   once every 2.6 s */
+:is(.focus:not(.busy) .fs-btn, .btn-add, .btn-ghost:enabled):is(:hover, :focus-visible) .px-letter {
+  animation: pxHop 2.6s steps(1) calc(var(--i) * 70ms) infinite;
+}
+@keyframes pxHop { 0% { translate: 0 calc(-1 * var(--px)); } 6%, 100% { translate: 0; } }
+@media (prefers-reduced-motion: reduce) { .px-letter { animation: none !important; } }
 .btn-add:active, .btn-add.press { transform: scale(.96); }
 .btn-ghost {
   height: 54px; padding: 0 16px; background: var(--text); color: #000;
@@ -561,35 +574,40 @@ footer {
 .lg-add:active { transform: scale(.94); }
 
 /* ---------- focus start button: ▶ + length (ui/focus.js) ---------- */
-/* One unit at the right of the count row: the button (44 × 52) with the time
-   (3 × 5 digits of 4 px = 20 tall) under it, 6 px apart: 52 + 6 + 20 = the row's
-   78 px band, so the button's top is level with the count's top and the time's
-   bottom with its bottom. Hidden while this tracker's session is on (the well
-   in the history card has it). */
-.focus { position: relative; margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 78px; }
+/* One unit at the right of the count row: the button (44 tall, as wide as the time
+   row, its top level with the count's top) with the time (3 × 5 digits of 3.2 px =
+   16 tall) 10 px under it, so it reads as the button's label. Hidden while this
+   tracker's session is on (the well in the history card has it). */
+.focus { position: relative; margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; height: 78px; }
 .focus svg, .game svg { stroke: none; } /* pixels are filled squares; the global svg rule strokes line icons */
+/* ▶ START on one line in 2.4 px pixels (3 whole screen pixels at 125% scaling),
+   stretched to the time row's width (the unit is as wide as ‹ 25:00 ›). Only the ▶ glows. */
 .fs-btn {
-  width: 44px; height: 52px; display: grid; place-items: center;
+  align-self: stretch; height: 44px; display: flex; align-items: center; justify-content: center; gap: 4.8px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   transition: transform .12s var(--pop), background .15s, border-color .15s;
 }
-.fs-btn:hover { background: color-mix(in srgb, var(--accent) 16%, #000); border-color: var(--accent); }
-.fs-btn:active { transform: scale(.92); }
-.fs-btn .icon { width: 20px; height: 20px; filter: drop-shadow(0 0 5px var(--accent)); }
-.fs-btn .icon .on { fill: var(--accent); }
+.fs-btn:hover { background: color-mix(in srgb, var(--accent) 14%, #000); border-color: var(--accent); }
+.fs-btn:active { transform: scale(.95); }
+.fs-btn .icon { width: 12px; height: 12px; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 70%, transparent)); }
+.fs-btn .on { fill: var(--accent); }
+.fs-btn .off { fill: transparent; }
 .focus.busy .fs-btn { opacity: var(--fade); }
-.ft { display: flex; align-items: center; gap: 3px; height: 20px; }
+.focus.busy .fs-word { display: none; } /* another tab's session: the ▶ only goes there, it doesn't start */
+.ft { display: flex; align-items: center; gap: 3px; height: 16px; }
 .ft-clock { display: flex; justify-content: center; }
 .ft-digits, .gm-digits, .gm-n { display: block; overflow: visible; }
 .ft-digits .on { fill: var(--muted); transition: fill .15s; }
 .ft-digits .off { fill: #1a1a1a; }
 .focus.picked .ft-digits .on { fill: var(--accent); } /* a one-off length for the next run */
 /* ‹ › for the next run's length: either side of the time, like the well's ‹ 25:00 ›.
-   Their space is always kept (so nothing jumps on hover); shown on hover / keyboard focus.
+   Their space is always kept (so nothing jumps on hover); shown on hovering the time row
+   (not the ▶ button) or keyboard focus, and the time brightens a little to show it's adjustable.
    The big count measures this unit's width (ui/card.js), so it shrinks only if it must. */
 .ft.shake { animation: shakeX .32s; }
 .focus .ft-arrow { opacity: 0; transition: opacity .12s, transform .12s var(--pop), background .12s, color .12s; }
-.focus:not(.busy):is(:hover, :focus-within) .ft-arrow {
+.focus:not(.busy):not(.picked) .ft:is(:hover, :focus-within) .ft-digits .on { fill: color-mix(in srgb, var(--muted) 50%, var(--text)); }
+.focus:not(.busy) .ft:is(:hover, :focus-within) .ft-arrow {
   visibility: visible; opacity: 1; border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 

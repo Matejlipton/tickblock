@@ -1,10 +1,21 @@
 // The "today" card: date band, big number, focus ▶, loading bar, undo state.
 import { activeTracker, barLit, dayLabel, parseDayKey, progress } from '../model.js';
 import { store } from '../store.js';
-import { BIG, fitPixel, layout } from '../pixelfont.js';
-import { el, retrigger } from './dom.js';
+import { BIG, SMALL, canDraw, fitPixel, layout } from '../pixelfont.js';
+import { $, el, retrigger } from './dom.js';
 import { focusRoot, renderFocus } from './focus.js';
-import { drawPixels, pixelSvg } from './pixels.js';
+import { clearWord, drawPixels, drawWord, pixelSvg } from './pixels.js';
+
+// +1 and UNDO labels in pixel letters, like ▶ START: 3.2 px = 4 whole screen pixels
+// at 125% scaling. A label the font can't spell (é, ł, 0.5…) or that wouldn't fit
+// the button falls back to normal text.
+const LABEL_PX = 3.2;
+const ADD_PAD = 2 * 18 + 5 * LABEL_PX + 12; // side padding + the ▶ + room between
+const chev = pixelSvg('add-chev-px');
+drawPixels(chev, '>', SMALL, LABEL_PX);
+$('addChev').append(chev);
+drawWord(el.undo, 'UNDO', SMALL, LABEL_PX);
+el.undo.setAttribute('aria-label', 'Undo');
 
 // The loading bar: thin stripes (4 px + 2 px gap) inside a pixel frame; as many as
 // fit the width, lit by share of the goal. Must match .blocks / .block in style.css.
@@ -48,7 +59,7 @@ export function renderCard(opts) {
   el.unitLabel.textContent = t.unit.toUpperCase();
   renderFocus();
   renderCount(String(count));
-  el.addLabel.textContent = `+${t.step} ${t.unit}`.toUpperCase();
+  renderAddLabel(`+${t.step} ${t.unit}`.toUpperCase());
   el.undo.disabled = count === 0;
   el.hint.textContent = t.focus.enabled
     ? 'SPACE = ADD · F = FOCUS · CTRL+E = EDIT'
@@ -70,6 +81,19 @@ function renderCount(text) {
   const avail = row.clientWidth - focusW - gap(group) - metaW;
   drawPixels(countSvg, text, BIG, fitPixel(layout(text, BIG).cols, avail, COUNT_PX));
   el.count.setAttribute('aria-label', text);
+}
+
+/** "+1 SESSIONS" in pixel letters, or as text when they can't spell it or it wouldn't fit. @param {string} text */
+function renderAddLabel(text) {
+  const room = el.add.clientWidth - ADD_PAD;
+  if (canDraw(text, SMALL) && layout(text, SMALL).cols * LABEL_PX <= room) {
+    drawWord(el.addLabel, text, SMALL, LABEL_PX);
+    el.add.setAttribute('aria-label', text);
+  } else {
+    clearWord(el.addLabel);
+    el.addLabel.textContent = text;
+    el.add.removeAttribute('aria-label');
+  }
 }
 
 /**

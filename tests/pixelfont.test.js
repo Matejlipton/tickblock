@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { BIG, SMALL, fitPixel, layout } from '../src/pixelfont.js';
+import { BIG, SMALL, canDraw, fitPixel, layout } from '../src/pixelfont.js';
 
 const DIGITS = '0123456789'.split('');
 
@@ -27,6 +27,29 @@ describe('pixel fonts', () => {
   it('SMALL has the letters the focus well needs, at 5 rows', () => {
     for (const ch of ['h', 'm', 's', '/', ' ']) assert.equal(SMALL[ch].length, 5, ch);
     assert.equal(layout('1h 40m', SMALL).cols, 3 + 1 + 3 + 1 + 1 + 1 + 3 + 1 + 3 + 1 + 3);
+  });
+
+  it('SMALL has A–Z, + and the ▶ chevron for button labels', () => {
+    for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ+>') {
+      assert.equal(SMALL[ch].length, 5, ch);
+      assert.ok(SMALL[ch].every((r) => /^[01]{3}$/.test(r)), ch);
+    }
+  });
+
+  it('canDraw says whether a label can be spelled in pixels, else it stays text', () => {
+    assert.ok(canDraw('+1 SESSIONS', SMALL));
+    assert.ok(canDraw('+25 PAGES', SMALL));
+    assert.ok(!canDraw('+1 CAFÉ', SMALL));
+    assert.ok(!canDraw('+0.5 KM', SMALL));
+    assert.ok(!canDraw('+1 constructor', SMALL)); // only own glyphs, not object properties
+    assert.ok(canDraw('', SMALL));
+  });
+
+  it('SMALL spells START for the focus start button, narrower than the time under it', () => {
+    const word = layout('START', SMALL);
+    assert.equal(word.cols, 5 * 3 + 4);
+    assert.equal(word.rows, 5);
+    assert.ok(word.cols < layout('25:00', SMALL).cols + 8); // fits the ‹ 25:00 › row's width
   });
 
   it('lays glyphs out with one blank column between them', () => {
