@@ -7,7 +7,6 @@
 // ■ / ✓ opens it again. A tab switch hides it (hideEnd) without that. UI only:
 // choices go out through handlers.
 import { $ } from './dom.js';
-import { ICONS, pixelIcon } from './pixels.js';
 
 /**
  * @typedef {{
@@ -26,7 +25,8 @@ panel.innerHTML =
   '<div class="end-row"><button class="end-save">SAVE +1</button><button class="end-discard">DISCARD</button></div>' +
   '<button class="end-log" role="checkbox" aria-checked="true" title="Remembered for this tracker">' +
   '<span class="end-box"></span>LOG TIME</button>' +
-  '<button class="box-x" title="Close (Esc)" aria-label="Close"></button>';
+  '<button class="box-x" title="Close (Esc)" aria-label="Close">' +
+  '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>';
 const title = /** @type {HTMLElement} */ (panel.querySelector('.end-title'));
 const save = /** @type {HTMLButtonElement} */ (panel.querySelector('.end-save'));
 const log = /** @type {HTMLButtonElement} */ (panel.querySelector('.end-log'));
@@ -40,7 +40,6 @@ TICK.forEach((row, r) => [...row].forEach((bit, c) => {
   tick.append(px);
 }));
 /** @type {HTMLElement} */ (log.querySelector('.end-box')).append(tick);
-/** @type {HTMLElement} */ (panel.querySelector('.box-x')).append(pixelIcon(ICONS.close));
 
 let open = false;
 /** @type {EndHandlers | null} */

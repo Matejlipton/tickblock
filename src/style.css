@@ -462,15 +462,15 @@ footer {
 .amount.modal { inset: 0; margin: auto; width: 300px; height: fit-content; padding: 16px; box-shadow: 0 24px 48px -12px #000, 0 0 26px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
 .amount.modal .amount-label { font-size: 12px; margin-bottom: 14px; padding-right: 24px; }
 .amount:not(.modal) .box-x { display: none; }
-/* × in the corner of a centred box (END SESSION, the amount box after it): closes it. */
+/* × in the corner of a centred box (END SESSION, the amount box after it): closes it.
+   The same thin × as the window's close button. */
 .box-x {
   position: absolute; top: 9px; right: 9px; width: 24px; height: 24px; display: grid; place-items: center;
-  color: var(--muted); transition: background .12s, transform .12s var(--pop);
+  color: var(--muted); transition: background .12s, color .12s, transform .12s var(--pop);
 }
-.box-x .icon { width: 10px; height: 10px; }
-.box-x .icon .on { fill: var(--muted); transition: fill .12s; }
+.box-x svg { width: 14px; height: 14px; }
 .box-x:hover { background: var(--line); }
-.box-x:hover .icon .on, .box-x:focus-visible .icon .on { fill: var(--text); }
+.box-x:hover, .box-x:focus-visible { color: var(--text); }
 .box-x:active { transform: scale(.85); }
 .amount.shake { animation: shake .32s; }
 .amount-label { font-size: 10px; letter-spacing: .1em; color: var(--muted); margin-bottom: 8px; }

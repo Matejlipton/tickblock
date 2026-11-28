@@ -7,7 +7,6 @@
 // out through handlers.
 import { centsToInput, currencySymbol, parseMoney } from '../money.js';
 import { $, el, retrigger } from './dom.js';
-import { ICONS, pixelIcon } from './pixels.js';
 
 /** @typedef {{ onSubmit: (cents: number) => void, onCancel?: () => void }} AmountHandlers */
 
@@ -17,12 +16,12 @@ box.innerHTML =
   '<div class="amount-row"><span class="amount-symbol"></span>' +
   '<input class="amount-input" inputmode="decimal" spellcheck="false" aria-label="amount for this +1">' +
   '<button class="amount-add">ADD</button></div>' +
-  '<button class="box-x" title="Close (Esc)" aria-label="Close"></button>';
+  '<button class="box-x" title="Close (Esc)" aria-label="Close">' +
+  '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>';
 const symbol = /** @type {HTMLElement} */ (box.querySelector('.amount-symbol'));
 const input = /** @type {HTMLInputElement} */ (box.querySelector('.amount-input'));
 const addBtn = /** @type {HTMLElement} */ (box.querySelector('.amount-add'));
 const closeX = /** @type {HTMLElement} */ (box.querySelector('.box-x'));
-closeX.append(pixelIcon(ICONS.close));
 
 let open = false;
 /** @type {AmountHandlers | null} */

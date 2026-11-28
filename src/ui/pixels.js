@@ -48,7 +48,6 @@ export const ICONS = {
   pause: ['11011', '11011', '11011', '11011', '11011'],
   stop: ['11111', '11111', '11111', '11111', '11111'],
   check: ['00000', '00001', '00010', '10100', '01000'],
-  close: ['10001', '01010', '00100', '01010', '10001'],
 };
 
 /** An icon from ICONS as an svg (lit pixels get class "on"). @param {string[]} rows */
