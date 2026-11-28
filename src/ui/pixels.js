@@ -42,6 +42,37 @@ export function drawPixels(svg, text, font, px) {
   svg.style.height = `${h * px}px`;
 }
 
+/** @type {WeakMap<Element, string>} what each word box shows now */
+const words = new WeakMap();
+
+/**
+ * A button label in pixel letters, one svg per character (class "px-word" on `box`), so
+ * CSS can make each letter hop in turn (the letter wave; `--i` = its place). The box's
+ * flex gap is one blank pixel column. Cheap to call again with the same text.
+ * @param {HTMLElement} box @param {string} text
+ * @param {import('../pixelfont.js').Font} font @param {number} px screen px per pixel
+ */
+export function drawWord(box, text, font, px) {
+  const key = `${text}@${px}`;
+  if (words.get(box) === key) return;
+  words.set(box, key);
+  box.classList.add('px-word');
+  box.style.gap = `${px}px`;
+  box.style.setProperty('--px', `${px}px`);
+  box.replaceChildren(...[...text].map((ch, i) => {
+    const s = pixelSvg('px-letter');
+    drawPixels(s, ch, font, px);
+    s.style.setProperty('--i', String(i));
+    return s;
+  }));
+}
+
+/** Forget what `box` shows (after its content was replaced by plain text). @param {HTMLElement} box */
+export function clearWord(box) {
+  words.delete(box);
+  box.classList.remove('px-word');
+}
+
 /** 5×5 pixel icons for the focus buttons. */
 export const ICONS = {
   play: ['01000', '01100', '01110', '01100', '01000'],
