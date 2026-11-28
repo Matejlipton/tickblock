@@ -684,7 +684,7 @@ html.focusing:has(:is(.tabs, main > :not(.history), footer):is(:hover, :focus-wi
 }
 .gm-btn:hover { background: color-mix(in srgb, var(--accent) 20%, #000); }
 .gm-btn:active { transform: scale(.88); }
-.gm-btn .icon { width: 20px; height: 20px; } /* 4 px icon pixels, like the clock: whole screen pixels at 125% scaling */
+.gm-btn .icon { width: 16px; height: 16px; } /* 3.2 px icon pixels = 4 whole screen pixels at 125% scaling */
 .gm-btn .icon .on { fill: var(--accent); }
 .gm-btn.stop .icon .on { fill: var(--text); }
 .game.done .gm-btn:first-child { width: 100%; height: 100%; border-color: transparent; background: transparent; }
