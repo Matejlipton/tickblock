@@ -12,14 +12,17 @@
  *   session = this +1 was a focus session (sec only when its time was logged).
  *   Older files may hold time-only entries (v: 0 with sec); they're read but no longer made.
  * @typedef {{ goal: number | null, events: Entry[] }} Day   goal = the goal that applied that day
+ * @typedef {{ from: number | null, to: number | null }} GoalChange   the goal at the start and end of the day it was changed
  * @typedef {{ enabled: boolean, rateCents: number, currency: string, askEachTime: boolean }} MoneySettings
  * @typedef {{ enabled: boolean, minutes: number, logTime: boolean }} FocusSettings
  *   logTime = SAVE +1 also records the session's length (the box in the END SESSION popup; remembered per tracker)
  * @typedef {{
  *   id: string, name: string, color: string, archived: boolean, createdAt: string,
  *   unit: string, step: number, goal: number | null,
- *   money: MoneySettings, focus: FocusSettings, days: Record<string, Day>
+ *   money: MoneySettings, focus: FocusSettings, days: Record<string, Day>,
+ *   goalChanges: Record<string, GoalChange>
  * }} Tracker
+ *   goalChanges = days the goal was changed (net change that day; shown as ▲/▼ on the heatmap)
  * @typedef {{ sound: boolean, pinned: boolean, activeTrackerId: string, currency: string }} Settings
  * @typedef {{ version: 2, settings: Settings, trackers: Tracker[], timer: null | import('./timer.js').Timer }} State
  */
@@ -362,9 +365,37 @@ export function removeLastEntry(t, key) {
   return removed;
 }
 
-/** Set the daily goal (clamped, or null for none); today's day follows. @param {Tracker} t @param {number | null} value @param {string} today */
+/**
+ * Set the daily goal (clamped, or null for none); today's day follows. The change is
+ * recorded under today as the day's net change (several changes in one day keep the
+ * first `from`; back where it started = no record). Not recorded on the day the
+ * tracker was created: that's its starting goal, not a change.
+ * @param {Tracker} t @param {number | null} value @param {string} today
+ */
 export function setGoal(t, value, today) {
+  const before = t.goal;
   t.goal = value === null ? null : Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.round(value)));
   if (t.days[today]) t.days[today].goal = t.goal;
+  if (t.goal !== before && dayKey(new Date(t.createdAt)) !== today) {
+    const rec = t.goalChanges[today] || (t.goalChanges[today] = { from: before, to: t.goal });
+    rec.to = t.goal;
+    if (rec.from === rec.to) delete t.goalChanges[today];
+  }
   return t.goal;
 }
+
+/**
+ * The goal change made on `key`, if any. NO GOAL counts as below any number, so
+ * setting a goal is 'up' and removing it is 'down'.
+ * @param {Tracker} t @param {string} key
+ * @returns {(GoalChange & { dir: 'up' | 'down' }) | null}
+ */
+export function goalChangeOn(t, key) {
+  const c = t.goalChanges[key];
+  if (!c || c.from === c.to) return null;
+  const up = c.from === null || (c.to !== null && c.to > c.from);
+  return { from: c.from, to: c.to, dir: up ? 'up' : 'down' };
+}
+
+/** A goal for text: the number, or NONE. @param {number | null} g */
+export const goalText = (g) => (g === null ? 'NONE' : String(g));

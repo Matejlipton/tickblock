@@ -1,8 +1,9 @@
 // 18-week history grid (columns = weeks Mon–Sun) plus the 7-day average.
 // Each day is a 3×3 mini-grid (no gaps) that fills in checkerboard order with that day's
 // progress (model.js checkerOrder / dayFill); a day that hit its goal is solid,
-// 150%+ is solid in the "super" colour.
-import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill, dayKey, dayLabel, daySessions, earnedOn, goalOf, heatmapStart } from '../model.js';
+// 150%+ is solid in the "super" colour. A day the goal changed gets a ▲/▼ badge on
+// its top-right corner (a CSS ::after, so the mini-squares stay as they are).
+import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill, dayKey, dayLabel, daySessions, earnedOn, goalChangeOn, goalOf, goalText, heatmapStart } from '../model.js';
 import { formatMoney } from '../money.js';
 import { formatDuration } from '../timer.js';
 import { store } from '../store.js';
@@ -60,7 +61,10 @@ function dayTitle(t, d, k, n) {
   const money = t.money.enabled;
   const cur = t.money.currency;
   const earned = money ? earnedOn(t, k) : 0;
-  const head = `${dayLabel(d)} — ${n} ${t.unit}${earned ? ` · ${formatMoney(earned, cur)}` : ''}`;
+  const change = goalChangeOn(t, k);
+  const head = `${dayLabel(d)} — ${n} ${t.unit}${earned ? ` · ${formatMoney(earned, cur)}` : ''}`
+    + (change ? `
+GOAL ${goalText(change.from)} → ${goalText(change.to)}` : '');
   if (!t.focus.enabled) return head;
   const { sessions, other, otherCents } = daySessions(t, k);
   if (!sessions.length) return head;
@@ -92,7 +96,12 @@ export function renderHeatmap() {
     const k = dayKey(d);
     const n = countOf(t, k);
     const fill = dayFill(n, goalOf(t, k), N * N);
-    const before = paint(c, fill, `${k === today ? 'today' : ''}${k > today ? ' future' : ''}`.trim());
+    const change = goalChangeOn(t, k);
+    const marks = [k === today && 'today', k > today && 'future', change && `goal-${change.dir}`].filter(Boolean).join(' ');
+    const hadBadge = c.classList.contains('goal-up') || c.classList.contains('goal-down');
+    const before = paint(c, fill, marks);
+    // Juice: a badge that just appeared (a goal change, not a tab switch) pops in.
+    if (change && !hadBadge && lastToday.id === t.id) retrigger(c, 'badge-in');
     c.dataset.key = k;
     c.title = dayTitle(t, d, k, n);
 
