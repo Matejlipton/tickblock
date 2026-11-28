@@ -2,11 +2,12 @@
 // SAVE +1 adds +1 (with the session's time when LOG TIME is ticked), DISCARD
 // drops the session. The LOG TIME box is remembered per tracker. It sits in the
 // middle of the window over the shade (style.css), which dims everything under the
-// tabs and swallows clicks: only the title bar and the tabs stay usable. Esc just
-// closes it: the session stays paused (a finished one stays done) until ■ / ✓ opens
-// it again. A tab switch hides it (hideEnd) without that. UI only: choices go out
-// through handlers.
+// tabs: only the title bar and the tabs stay usable. Esc, the × or a click on the
+// shade just closes it: the session stays paused (a finished one stays done) until
+// ■ / ✓ opens it again. A tab switch hides it (hideEnd) without that. UI only:
+// choices go out through handlers.
 import { $ } from './dom.js';
+import { ICONS, pixelIcon } from './pixels.js';
 
 /**
  * @typedef {{
@@ -24,7 +25,8 @@ panel.innerHTML =
   '<div class="end-label"><span class="sq"></span><span class="end-title"></span></div>' +
   '<div class="end-row"><button class="end-save">SAVE +1</button><button class="end-discard">DISCARD</button></div>' +
   '<button class="end-log" role="checkbox" aria-checked="true" title="Remembered for this tracker">' +
-  '<span class="end-box"></span>LOG TIME</button>';
+  '<span class="end-box"></span>LOG TIME</button>' +
+  '<button class="box-x" title="Close (Esc)" aria-label="Close"></button>';
 const title = /** @type {HTMLElement} */ (panel.querySelector('.end-title'));
 const save = /** @type {HTMLButtonElement} */ (panel.querySelector('.end-save'));
 const log = /** @type {HTMLButtonElement} */ (panel.querySelector('.end-log'));
@@ -38,6 +40,7 @@ TICK.forEach((row, r) => [...row].forEach((bit, c) => {
   tick.append(px);
 }));
 /** @type {HTMLElement} */ (log.querySelector('.end-box')).append(tick);
+/** @type {HTMLElement} */ (panel.querySelector('.box-x')).append(pixelIcon(ICONS.close));
 
 let open = false;
 /** @type {EndHandlers | null} */
@@ -74,7 +77,7 @@ export function hideEnd() {
   if (open) close();
 }
 
-/** Close without choosing (Esc). */
+/** Close without choosing (Esc, ×, a click on the shade). */
 export function cancelEnd() {
   if (!open) return;
   const h = handlers;
@@ -102,8 +105,12 @@ log.addEventListener('click', () => {
   showLogTime(on);
   handlers?.onLogTime(on);
 });
-// A click on the shade keeps focus where it was (SAVE, or the modal amount box's input).
-$('shade').addEventListener('mousedown', (e) => e.preventDefault());
+/** @type {HTMLElement} */ (panel.querySelector('.box-x')).addEventListener('click', cancelEnd);
+// A click on the shade closes it (the title bar and tabs are above the shade, so
+// minimizing or switching tabs doesn't). Pressing on the shade doesn't move focus.
+const shade = $('shade');
+shade.addEventListener('mousedown', (e) => e.preventDefault());
+shade.addEventListener('click', cancelEnd);
 
 const buttons = () => /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('button')]);
 /**
