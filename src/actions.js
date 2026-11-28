@@ -18,9 +18,9 @@ import { addTracker, applyPreset, blocksFocusOff, deleteTracker, renameTracker a
 import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
 import { $, el, retrigger } from './ui/dom.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
-import { cancelEnd, focusedLabel, isEndOpen, openEnd } from './ui/endsession.js';
+import { cancelEnd, endKey, focusedLabel, hideEnd, isEndOpen, openEnd } from './ui/endsession.js';
 import { renderFocus, shakeFocusTime } from './ui/focus.js';
-import { gameCenter, gameTimeRect, kickGame, shakeGameTime } from './ui/game.js';
+import { gameCenter, kickGame, shakeGameTime } from './ui/game.js';
 import { closeLog, isLogOpen, openLog, submitLog } from './ui/logentry.js';
 import { closePopover, popoverKey } from './ui/popover.js';
 import { render } from './ui/render.js';
@@ -221,11 +221,19 @@ function adjustNextRun(dir) {
 }
 
 /**
- * ■ (or the tick once time is up): pause and ask SAVE +1 / DISCARD. Esc or a click
- * elsewhere just closes the popup: the session stays paused (or, once time is up,
- * done) — like after ❚❚ — and ■ / the tick opens it again.
+ * The session's tracker while its SAVE / DISCARD (or the amount box after SAVE) is
+ * waiting for an answer: switching away hides the box, switching back opens it again.
+ * Esc forgets it (the session stays paused / done until ■ / ✓). In memory only.
+ * @type {string | null}
+ */
+let endWaiting = null;
+
+/**
+ * ■ (or the tick once time is up): pause and ask SAVE +1 / DISCARD in the middle of the
+ * window. Esc just closes the box: the session stays paused (or, once time is up, done)
+ * — like after ❚❚ — and ■ / the tick opens it again.
  * @param {{ afterSlide?: boolean }} [opts] afterSlide = the card is sliding in after a
- *   tab switch; open once it has settled, so the popup lands under the well's time
+ *   tab switch; open once it has settled
  */
 export function askStopFocus(opts = {}) {
   const tm = store.state.timer;
@@ -235,14 +243,15 @@ export function askStopFocus(opts = {}) {
   pauseTimer(tm, nowMs()); // past its end this leaves 0 left = done
   persist();
   render();
+  endWaiting = t.id;
   const show = () => {
-    if (store.state.timer !== tm || isEndOpen() || activeTracker(store.state).id !== t.id) return;
+    if (store.state.timer !== tm || isEndOpen() || isAmountOpen() || activeTracker(store.state).id !== t.id) return;
     openEnd({
       onSave: saveFocus,
       onDiscard: discardFocus,
       onLogTime: (on) => { if (applyField(t, 'focusLogTime', on, { today: store.today })) persist(); }, // remembered per tracker
-      onCancel: () => {}, // closing it leaves the session paused (see above)
-    }, { sec: elapsedSec(tm, nowMs()), done: isDone(tm), logTime: t.focus.logTime, anchor: gameTimeRect() });
+      onCancel: () => { endWaiting = null; }, // Esc leaves the session paused (see above)
+    }, { sec: elapsedSec(tm, nowMs()), done: isDone(tm), logTime: t.focus.logTime });
   };
   if (opts.afterSlide && !reduceMotion) setTimeout(show, 340);
   else show();
@@ -260,14 +269,16 @@ function saveFocus() {
   const finish = (cents) => {
     if (store.state.timer !== tm) return; // already ended another way
     store.state.timer = null;
+    endWaiting = null;
     if (activeTracker(store.state).id !== t.id) switchTracker(t.id);
     commitAdd({ session: true, sec: logged ? sec : undefined, cents });
     if (done) turnOver(true);
     toast(logged ? `+1 · ${focusedLabel(sec)} logged` : '+1 · time not logged', 'white');
   };
   if (t.money.enabled && t.money.askEachTime) {
-    // Ask the amount like any +1; cancelling it leaves the session as it was.
-    openAmount({ onSubmit: (cents) => finish(cents) }, { cents: lastAmount(t), currency: t.money.currency });
+    // Ask the amount like any +1, in the middle like SAVE / DISCARD; Esc leaves the session as it was.
+    openAmount({ onSubmit: (cents) => finish(cents), onCancel: () => { endWaiting = null; } },
+      { cents: lastAmount(t), currency: t.money.currency }, { modal: true });
     return;
   }
   finish();
@@ -279,6 +290,7 @@ function discardFocus() {
   if (!tm) return;
   const done = isDone(tm);
   store.state.timer = null;
+  endWaiting = null;
   persist();
   render();
   if (done) turnOver(false);
@@ -383,7 +395,7 @@ function refuseFocusOff() {
   toast('Save or discard the focus session first', 'amber');
 }
 
-export { cancelEnd, isEndOpen };
+export { cancelEnd, endKey, isEndOpen };
 
 /* ---------- trackers / tabs ---------- */
 
@@ -402,11 +414,13 @@ export function switchTracker(id) {
   store.state.settings.activeTrackerId = id;
   store.nextRun = null; // a picked length is forgotten on tab switch
   persist();
+  hideEnd(); // SAVE / DISCARD waits (endWaiting) until its tab is back
   closeOverlays();
   render();
   refreshEditor(); // an open editor follows the active tracker
   slideCard(to > from);
   sfx.switch(to);
+  if (endWaiting === id && store.state.timer?.trackerId === id) askStopFocus({ afterSlide: true });
 }
 
 /** Next / previous tab, wrapping around (Ctrl+Tab / Ctrl+Shift+Tab). @param {number} delta */
