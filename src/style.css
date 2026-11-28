@@ -107,16 +107,17 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 @keyframes tabVal { from { opacity: 0; transform: translateX(-3px); } }
 .tab.active .tab-val { color: #000; opacity: .65; }
 .tab.renaming .tab-val { display: none; }
-/* The tab of a running focus session shows "▶ 12:04" instead of its name at rest. */
+/* The tab of a running focus session shows "▶ 12:04" instead of its name at rest, but only while
+   another tracker is on view: on the active tab the well already shows the time, so it keeps its name. */
 .tab-time { display: none; font-variant-numeric: tabular-nums; }
-.tab.timing .tab-time { display: inline; }
+.tab.timing:not(.active) .tab-time { display: inline; }
 /* A fixed width at rest (a little wider than other tabs, so "❚❚ 105:00" is never cut
    off), widening to max-content on hover like every tab: a width that's always
    max-content can't animate, which made this tab snap open. */
-.tab.timing { width: calc(var(--tab-w) + 20px); min-width: calc(var(--tab-w) + 20px); } /* min: a short name never shrinks it on hover */
-.tab.timing:hover, .tab.timing:focus-visible, .tab.timing.renaming { width: max-content; }
-.tab.timing .tab-val { display: none; }
-.tab.timing:not(:hover):not(:focus-visible) .tab-name { display: none; }
+.tab.timing:not(.active) { width: calc(var(--tab-w) + 20px); min-width: calc(var(--tab-w) + 20px); } /* min: a short name never shrinks it on hover */
+.tab.timing:not(.active):is(:hover, :focus-visible, .renaming) { width: max-content; }
+.tab.timing:not(.active) .tab-val { display: none; }
+.tab.timing:not(.active):not(:hover):not(:focus-visible) .tab-name { display: none; }
 .tab.timing:not(.paused) .tab-time { animation: tabPulse 2s ease-in-out infinite; }
 @keyframes tabPulse { 50% { opacity: .55; } }
 .tab-line {
