@@ -207,6 +207,27 @@ describe('normalizing loaded data', () => {
   });
 });
 
+describe('goal changes on load', () => {
+  it('keeps valid ones and drops bad keys, bad values and non-changes', () => {
+    const raw = { version: 2, trackers: [{ id: 'a', name: 'Tasks', goalChanges: {
+      '2026-11-20': { from: 4, to: 6 },
+      '2026-11-21': { from: null, to: 3 },
+      '2026-11-23': { from: 5, to: 5 },
+      '2026-11-24': { from: 'x', to: 2 },
+      '2026-02-30': { from: 1, to: 2 },
+      '2026-11-25': 7,
+    } }] };
+    assert.deepEqual(normalizeState(raw, NOW)?.trackers[0].goalChanges, {
+      '2026-11-20': { from: 4, to: 6 },
+      '2026-11-21': { from: null, to: 3 },
+    });
+  });
+
+  it('older files without the field load with none', () => {
+    assert.deepEqual(normalizeState({ version: 2, trackers: [{ id: 'a', name: 'Tasks' }] }, NOW)?.trackers[0].goalChanges, {});
+  });
+});
+
 describe('turning the focus timer off', () => {
   const T = '2026-11-22';
   const setup = () => {

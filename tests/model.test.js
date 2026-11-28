@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import {
   activeTracker, addDays, addEntry, barLit, averageLastDays, bestExcept, centsPerHour, countOf, dayKey, dayLabel, earnedOn, earnedTotal, earnedWeek,
   daySessions, entriesOf, focusSecOn, focusSecWeek, lastAmount, sessionsTotal,
-  checkerOrder, dayFill, goalMet, goalOf, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
+  checkerOrder, dayFill, goalChangeOn, goalMet, goalOf, goalText, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
   progress, removeLastEntry, setGoal, streakInfo, tabProgress, total, weekTotal,
 } from '../src/model.js';
 import { createTracker, newState } from '../src/trackers.js';
@@ -292,6 +292,58 @@ describe('changing a tracker', () => {
     assert.equal(setGoal(t, 0, T), 1);
     assert.equal(setGoal(t, 1e9, T), 100000);
     assert.equal(setGoal(t, 7.6, T), 8);
+  });
+});
+
+describe('goal changes', () => {
+  const LATER = '2026-11-25'; // mkTracker() trackers are created on T
+
+  it('records the day the goal went up or down, with before → after', () => {
+    const t = mkTracker();
+    setGoal(t, 12, LATER);
+    assert.deepEqual(t.goalChanges, { [LATER]: { from: 10, to: 12 } });
+    assert.deepEqual(goalChangeOn(t, LATER), { from: 10, to: 12, dir: 'up' });
+    setGoal(t, 4, '2026-11-26');
+    assert.equal(goalChangeOn(t, '2026-11-26')?.dir, 'down');
+    assert.equal(goalChangeOn(t, '2026-11-27'), null);
+  });
+
+  it('keeps one net change per day, and none once back where it started', () => {
+    const t = mkTracker();
+    for (const g of [11, 12, 13, 12]) setGoal(t, g, LATER);
+    assert.deepEqual(goalChangeOn(t, LATER), { from: 10, to: 12, dir: 'up' });
+    setGoal(t, 9, LATER);
+    assert.equal(goalChangeOn(t, LATER)?.dir, 'down');
+    setGoal(t, 10, LATER);
+    assert.deepEqual(t.goalChanges, {});
+  });
+
+  it('NO GOAL counts as below any goal', () => {
+    const t = mkTracker();
+    setGoal(t, null, LATER);
+    assert.deepEqual(goalChangeOn(t, LATER), { from: 10, to: null, dir: 'down' });
+    setGoal(t, 3, '2026-11-26');
+    assert.deepEqual(goalChangeOn(t, '2026-11-26'), { from: null, to: 3, dir: 'up' });
+    assert.equal(goalText(null), 'NONE');
+    assert.equal(goalText(3), '3');
+  });
+
+  it("a clamped value that doesn't change the goal records nothing", () => {
+    const t = mkTracker({}, { goal: 100000 });
+    setGoal(t, 1e9, LATER);
+    assert.deepEqual(t.goalChanges, {});
+  });
+
+  it('the day the tracker was created sets its starting goal, not a change', () => {
+    const t = mkTracker();
+    setGoal(t, 4, T);
+    assert.deepEqual(t.goalChanges, {});
+  });
+
+  it("works on a day with no entries and doesn't create one", () => {
+    const t = mkTracker();
+    setGoal(t, 12, LATER);
+    assert.deepEqual(t.days, {});
   });
 });
 

@@ -128,6 +128,7 @@ export function mergeState(s, incoming) {
       if (!target.days[key]) { target.days[key] = structuredClone(day); added++; }
       else if (countOf(inT, key) > countOf(target, key)) { target.days[key] = structuredClone(day); updated++; }
     }
+    for (const [key, c] of Object.entries(inT.goalChanges ?? {})) if (!target.goalChanges[key]) target.goalChanges[key] = { ...c };
   }
   return { added, updated, newTrackers };
 }

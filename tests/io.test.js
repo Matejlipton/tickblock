@@ -99,6 +99,16 @@ describe('merging', () => {
     assert.ok(s.trackers[1].days['2026-11-21'].events[0].manual);
   });
 
+  it("adds goal changes for days it doesn't have, keeps its own", () => {
+    const mine = mkTracker();
+    mine.goalChanges = { '2026-11-20': { from: 4, to: 6 } };
+    const s = stateWith(mine);
+    const theirs = structuredClone(mine);
+    theirs.goalChanges = { '2026-11-20': { from: 4, to: 2 }, '2026-11-21': { from: 6, to: null } };
+    mergeState(s, stateWith(theirs));
+    assert.deepEqual(mine.goalChanges, { '2026-11-20': { from: 4, to: 6 }, '2026-11-21': { from: 6, to: null } });
+  });
+
   it('treats the same id as the same tracker even after a rename', () => {
     const mine = createTracker({ name: 'Studies' }, NOW);
     const s = stateWith(mine);

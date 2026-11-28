@@ -37,6 +37,7 @@ export function createTracker(opts, nowIso, takenIds = []) {
     money: { enabled: false, rateCents: 0, currency: 'USD', askEachTime: false },
     focus: { enabled: false, minutes: 25, logTime: true },
     days: {},
+    goalChanges: {},
   };
 }
 
@@ -187,6 +188,14 @@ export function normalizeState(raw, nowIso) {
         if (events.length === 0) continue;
         const g = goalValue(rd.goal);
         base.days[key] = { goal: g === undefined ? base.goal : g, events };
+      }
+    }
+    if (isObj(rt.goalChanges)) {
+      for (const [key, rc] of Object.entries(rt.goalChanges)) {
+        if (!isDayKey(key) || !isObj(rc)) continue;
+        const from = goalValue(rc.from);
+        const to = goalValue(rc.to);
+        if (from !== undefined && to !== undefined && from !== to) base.goalChanges[key] = { from, to };
       }
     }
     trackers.push(base);
