@@ -20,12 +20,22 @@ function tauriApi(core, events) {
     setPinned: (on) => call('set_pinned', { on }),
     minimize: () => call('win_minimize'),
     close: () => call('win_close'),
+    /** Hide the window into the tray (the X button set to TO TRAY). */
+    hideToTray: () => call('win_hide'),
+    /** Exit the app (Quit in the tray menu, after saving). */
+    quit: () => call('win_quit'),
+    /** Quit was picked in the tray menu: save, then call quit(). @param {() => void} cb */
+    onTrayQuit: (cb) => events.listen('tray-quit', () => cb()),
     /** Mirror the focus timer onto the taskbar (title + progress bar). @param {import('./timer.js').Snapshot} snapshot */
     timerSync: (snapshot) => call('timer_sync', { snapshot }),
     /** Time's up, noticed by the Rust side (it keeps time while the window is minimized). @param {() => void} cb */
     onTimerFinished: (cb) => events.listen('focus-finished', () => cb()),
     /** Something the Rust side couldn't do (e.g. show a notification). @param {(msg: string) => void} cb */
     onTimerWarning: (cb) => events.listen('focus-warning', (/** @type {{ payload: string }} */ e) => cb(e.payload)),
+    /** A click on the "focus done" notification: its SAVE +1 / DISCARD buttons, or the toast itself (`open`). @param {(action: 'save' | 'discard' | 'open') => void} cb */
+    onFocusAction: (cb) => events.listen('focus-action', (/** @type {{ payload: 'save' | 'discard' | 'open' }} */ e) => cb(e.payload)),
+    /** Bring the window back from the tray / minimized. */
+    showWindow: () => call('win_show'),
   };
 }
 
@@ -44,9 +54,14 @@ function previewApi() {
     setPinned: async () => {},
     minimize: async () => {},
     close: async () => {},
+    hideToTray: async () => {},
+    quit: async () => {},
+    onTrayQuit: async () => {},
     timerSync: async () => {},
     onTimerFinished: async () => {},
     onTimerWarning: async () => {},
+    onFocusAction: async () => {},
+    showWindow: async () => {},
   };
 }
 

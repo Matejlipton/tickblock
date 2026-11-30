@@ -205,6 +205,22 @@ describe('normalizing loaded data', () => {
     assert.equal(s.settings.activeTrackerId, 'a');
     assert.equal(s.settings.sound, true);
   });
+
+  it('X button setting: starts at ask, kept when valid, bad or missing values fall back', () => {
+    const s = newState(NOW);
+    assert.equal(s.settings.closeAction, 'ask');
+    for (const closeAction of ['quit', 'tray', 'ask']) {
+      const raw = JSON.parse(JSON.stringify(s));
+      raw.settings.closeAction = closeAction;
+      assert.deepEqual(normalizeState(raw, NOW)?.settings, { ...s.settings, closeAction });
+    }
+    const old = JSON.parse(JSON.stringify(s)); // a file from before the setting
+    delete old.settings.closeAction;
+    assert.deepEqual(normalizeState(old, NOW)?.settings, s.settings);
+    const bad = JSON.parse(JSON.stringify(s));
+    bad.settings.closeAction = 'explode';
+    assert.deepEqual(normalizeState(bad, NOW)?.settings, s.settings);
+  });
 });
 
 describe('goal changes on load', () => {

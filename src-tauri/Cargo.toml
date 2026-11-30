@@ -8,13 +8,17 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
-tauri-plugin-notification = "2"
 tokio = { version = "1", features = ["sync", "time", "macros"] }  # already in Tauri; adds the timer + select!
 serde = { version = "1", features = ["derive"] }  # Serialize for command results only
 serde_json = "1"
+
+# The "focus done" toast with SAVE +1 / DISCARD buttons (focus.rs); both already come with Tauri.
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.8"
+windows = { version = "0.62", features = ["UI_Notifications"] }
 
 [profile.release]
 codegen-units = 1

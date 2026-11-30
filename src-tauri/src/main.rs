@@ -2,10 +2,12 @@
 // history file as text, keeps backups, recovers a damaged file, shows file
 // dialogs and controls the window (and hides the page while minimized).
 // All rules about trackers live in JS (src/).
-// focus.rs mirrors the focus timer onto the taskbar and ends it on time in the background.
+// focus.rs mirrors the focus timer onto the taskbar and ends it on time in the background;
+// tray.rs is the tray icon (Show · Quit) and hiding the window into it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod focus;
+mod tray;
 
 use serde::Serialize;
 use std::fs;
@@ -268,25 +270,52 @@ fn win_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|e| e.to_string())
 }
 
+/// The X button set to "to tray": hide the window, keep running.
+#[tauri::command]
+fn win_hide(window: WebviewWindow) -> Result<(), String> {
+    tray::hide(&window)
+}
+
+/// Bring the window back (SAVE +1 on the focus toast, when it needs the amount box).
+#[tauri::command]
+fn win_show(app: tauri::AppHandle) {
+    tray::show_main(&app);
+}
+
+/// Quit in the tray menu, once the page has saved.
+#[tauri::command]
+fn win_quit(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 static PAGE_SHOWN: AtomicBool = AtomicBool::new(true);
 
-/// Minimized: tell WebView2 the page is out of sight. wry never does, so a minimized window
+/// Tell WebView2 whether the page is in sight. wry never does, so a minimized window
 /// kept painting (looping CSS animations, the focus well redrawn every 250 ms) at ~5% GPU.
 /// Hidden, it stops painting, and the page's `visibilitychange` stops the JS tick;
-/// focus.rs keeps time meanwhile. Restoring shows it again and the page catches up.
-fn sleep_when_minimized(window: &tauri::Window, event: &tauri::WindowEvent) {
-    if !matches!(event, tauri::WindowEvent::Resized(_)) {
+/// focus.rs keeps time meanwhile. Shown again, the page catches up.
+fn show_page(app: &tauri::AppHandle, shown: bool) {
+    if PAGE_SHOWN.swap(shown, Ordering::Relaxed) == shown {
         return;
     }
-    let shown = !window.is_minimized().unwrap_or(false);
-    if PAGE_SHOWN.swap(shown, Ordering::Relaxed) == shown {
-        return; // resizing, not minimizing / restoring
-    }
-    if let Some(w) = window.app_handle().get_webview_window("main") {
+    if let Some(w) = app.get_webview_window("main") {
         let _ = w.with_webview(move |page| unsafe {
             let _ = page.controller().SetIsVisible(shown);
         });
     }
+}
+
+/// Minimized: hide the page. Restored: show it again.
+fn sleep_when_minimized(window: &tauri::Window, event: &tauri::WindowEvent) {
+    if !matches!(event, tauri::WindowEvent::Resized(_)) {
+        return;
+    }
+    let minimized = window.is_minimized().unwrap_or(false);
+    // Hidden into the tray but not minimized (the X button): a resize there changes nothing.
+    if !minimized && !window.is_visible().unwrap_or(true) {
+        return;
+    }
+    show_page(window.app_handle(), !minimized);
 }
 
 fn main() {
@@ -294,21 +323,15 @@ fn main() {
         // Must be the first plugin. A second launch (e.g. double-clicking the
         // shortcut again) focuses the running window instead of starting a copy
         // that would save its own state over this one's.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
-        }))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_main(app)))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_notification::init())
         .on_window_event(sleep_when_minimized)
         .setup(|app| {
             let dir = app.path().document_dir()?.join(DATA_FOLDER);
             fs::create_dir_all(dir.join("backups"))?;
             app.manage(Store { dir, read_only: AtomicBool::new(false) });
             app.manage(focus::start(app.handle().clone()));
+            tray::build(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -321,6 +344,9 @@ fn main() {
             set_pinned,
             win_minimize,
             win_close,
+            win_hide,
+            win_show,
+            win_quit,
             focus::timer_sync
         ])
         .run(tauri::generate_context!())
