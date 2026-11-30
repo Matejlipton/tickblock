@@ -21,6 +21,7 @@ $('goalMinus').addEventListener('click', () => act.changeGoal(-1));
 $('goalPlus').addEventListener('click', () => act.changeGoal(+1));
 el.soundBtn.addEventListener('click', act.toggleSound);
 el.pin.addEventListener('click', act.togglePin);
+$('closeActBtn').addEventListener('click', act.cycleCloseAction);
 $('minBtn').addEventListener('click', act.minimizeWindow);
 $('closeBtn').addEventListener('click', act.closeWindow);
 $('exportBtn').addEventListener('click', act.exportHistory);
@@ -118,6 +119,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (isMenuOpen()) closeMenu();
+    else if (act.isCloseAskOpen()) act.cancelCloseAsk();
     else if (act.isEndOpen()) act.cancelEnd();
     else if (act.isAmountOpen()) act.closeAmount();
     else if (act.isLogOpen()) act.closeLog();
@@ -128,6 +130,11 @@ document.addEventListener('keydown', (e) => {
   const t = e.target;
   const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
   if (typing) return;
+  // X BUTTON box open: its own keys only.
+  if (act.isCloseAskOpen()) {
+    if (!act.closeAskKey(e) && !(t instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' '))) e.preventDefault();
+    return;
+  }
   // SAVE / DISCARD open: its own keys, plus switching tabs (which hides it); nothing else.
   if (act.isEndOpen()) {
     if (act.endKey(e)) return;
@@ -194,6 +201,7 @@ addEventListener('focus', checkDay);
     for (const note of notes) toast(note, 'amber');
     act.finishFocusOnBoot();
     act.listenForTimer();
+    act.listenForTray();
   } catch (e) {
     render();
     toast(`COULDN'T LOAD HISTORY: ${e}`, 'amber');

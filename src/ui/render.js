@@ -24,4 +24,5 @@ export function render(opts = {}) {
   el.soundBtn.classList.toggle('off', !settings.sound);
   el.soundLbl.textContent = settings.sound ? 'SOUND' : 'MUTED';
   el.pin.classList.toggle('on', settings.pinned);
+  el.closeActLbl.textContent = `X: ${settings.closeAction.toUpperCase()}`;
 }

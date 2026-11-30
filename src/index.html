@@ -91,7 +91,8 @@
 
   <!-- Footer menu (ui/menu.js): unfolds upward from the ≡ button. -->
   <div class="menu" id="menu" role="menu" aria-label="Menu">
-    <button id="soundBtn" role="menuitem" style="--i: 3" title="Sound on/off"><span class="sq amber"></span><span id="soundLbl">SOUND</span></button>
+    <button id="soundBtn" role="menuitem" style="--i: 4" data-stay title="Sound on/off"><span class="sq amber"></span><span id="soundLbl">SOUND</span></button>
+    <button id="closeActBtn" role="menuitem" style="--i: 3" data-stay title="What the X button does: quit, or hide Tickblock into the tray (the ^ icons on the taskbar)"><span class="sq orange"></span><span id="closeActLbl">X: ASK</span></button>
     <button id="exportBtn" role="menuitem" style="--i: 2" title="Save a copy as JSON or CSV"><span class="sq magenta"></span>EXPORT</button>
     <button id="importBtn" role="menuitem" style="--i: 1" title="Merge a JSON or CSV file into your history"><span class="sq cyan"></span>IMPORT</button>
     <button id="folderBtn" role="menuitem" style="--i: 0" title="Open the data folder"><span class="sq white"></span>DATA</button>
@@ -112,6 +113,7 @@
   <div class="amount" id="amount" role="dialog" aria-label="Amount for this +1"></div>
   <div class="logbox" id="logEntry" role="dialog" aria-label="Log a +1 by hand"></div>
   <div class="end-panel" id="endPanel" role="dialog" aria-label="End focus session"></div>
+  <div class="end-panel ask-panel" id="closeAsk" role="dialog" aria-label="What the X button does"></div>
 
   <div id="flash"></div>
   <canvas id="fx"></canvas>

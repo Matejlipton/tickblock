@@ -2,17 +2,17 @@
 // changes, the UI sends a small snapshot here (`timer_sync`). A task on Tauri's async
 // runtime mirrors it onto the taskbar (window title + progress bar), and when time runs
 // out it tells the page (`focus-finished`) and, if the window isn't focused, shows a
-// Windows notification and flashes the taskbar button. WebView2 slows page timers in a
+// Windows notification (SAVE +1 / DISCARD buttons → `focus-action`) and flashes the taskbar button. WebView2 slows page timers in a
 // minimized window, so this is what makes a session end on time in the background.
 //
 // It does no work while idle or paused. While running it sleeps until the next moment
 // something visible changes (the title's minute, the bar's next 1 %, or the end).
+// While a finished session waits for an answer, the tray icon shows a ✓ (tray::set_done).
 
 use serde::Deserialize;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::window::{ProgressBarState, ProgressBarStatus};
 use tauri::{AppHandle, Emitter, Manager, State, UserAttentionType};
-use tauri_plugin_notification::NotificationExt;
 use tokio::sync::watch;
 
 /// Longest single sleep. A monotonic sleep may not count time the PC spent asleep,
@@ -61,6 +61,8 @@ pub struct View {
     pub bar: Bar,
     /// running, and its time is up
     pub finished: bool,
+    /// time's up and the session waits for SAVE +1 / DISCARD (the tray shows a ✓)
+    pub done: bool,
 }
 
 pub fn now_ms() -> f64 {
@@ -93,20 +95,22 @@ fn percent(s: &Snapshot, left: f64) -> u64 {
 /// What the taskbar should show for this snapshot at this moment.
 pub fn view(s: &Snapshot, now_ms: f64) -> View {
     let left = remaining(s, now_ms);
-    let done = View { title: format!("✓ DONE · {APP}"), bar: Bar::Normal(100), finished: false };
+    let done = View { title: format!("✓ DONE · {APP}"), bar: Bar::Normal(100), finished: false, done: true };
     match s.kind {
-        Kind::Idle => View { title: APP.into(), bar: Bar::Off, finished: false },
+        Kind::Idle => View { title: APP.into(), bar: Bar::Off, finished: false, done: false },
         Kind::Done => done,
         Kind::Running if left <= 0.0 => View { finished: true, ..done },
         Kind::Running => View {
             title: format!("▶ {} MIN · {APP}", minutes_left(left)),
             bar: Bar::Normal(percent(s, left)),
             finished: false,
+            done: false,
         },
         Kind::Paused => View {
             title: format!("❚❚ {} MIN · {APP}", minutes_left(left)),
             bar: Bar::Paused(percent(s, left)),
             finished: false,
+            done: false,
         },
     }
 }
@@ -159,11 +163,22 @@ pub fn start(app: AppHandle) -> FocusWatch {
         let mut handled_end: Option<f64> = None; // the session end we already announced
         let mut last_running_end: Option<f64> = None;
         let mut warned = false;
+        let mut tray_done = false;
+        let mut toast_up = false; // a toast was shown for the session now waiting
         loop {
             let snap = rx.borrow_and_update().clone();
             let now = now_ms();
             let v = view(&snap, now);
             apply(&app, &v, &mut shown);
+            if v.done != tray_done {
+                tray_done = v.done;
+                crate::tray::set_done(&app, v.done);
+            }
+            // answered in the app (or a new session started): the toast has nothing left to ask
+            if !v.done && toast_up {
+                toast_up = false;
+                clear_toasts(&app);
+            }
 
             // Time's up, noticed here (running past its end) or by the page first (it
             // sent `done` for the session that was running, right at its end).
@@ -175,7 +190,7 @@ pub fn start(app: AppHandle) -> FocusWatch {
             if let Some(end) = ended {
                 if handled_end != Some(end) {
                     handled_end = Some(end);
-                    announce(&app, &snap, &mut warned);
+                    toast_up |= announce(&app, &snap, &mut warned);
                 }
             }
             last_running_end = if snap.kind == Kind::Running { snap.ends_at } else { None };
@@ -220,23 +235,76 @@ fn apply(app: &AppHandle, v: &View, shown: &mut Option<(String, Bar)>) {
 }
 
 /// Tell the page, and if the window isn't in front: notification + taskbar flash.
-fn announce(app: &AppHandle, s: &Snapshot, warned: &mut bool) {
+/// Returns whether a notification was sent.
+fn announce(app: &AppHandle, s: &Snapshot, warned: &mut bool) -> bool {
     let _ = app.emit("focus-finished", ());
-    let Some(w) = app.get_webview_window("main") else { return };
+    let Some(w) = app.get_webview_window("main") else { return false };
     if w.is_focused().unwrap_or(false) {
-        return;
+        return false;
     }
     let _ = w.request_user_attention(Some(UserAttentionType::Critical));
     let mins = (s.duration_sec / 60.0).round().max(1.0);
     let name = if s.tracker_name.is_empty() { "Focus" } else { s.tracker_name.as_str() };
-    let shown = app.notification().builder().title("Focus done").body(format!("{name} · {mins} min")).show();
-    if let Err(e) = shown {
-        if !*warned {
-            *warned = true;
-            let _ = app.emit("focus-warning", format!("Couldn't show a notification: {e}"));
+    let body = format!("{name} · {mins} min");
+    match show_toast(app, &body) {
+        Ok(()) => true,
+        Err(e) => {
+            if !*warned {
+                *warned = true;
+                let _ = app.emit("focus-warning", format!("Couldn't show a notification: {e}"));
+            }
+            false
         }
     }
 }
+
+/// "Focus done" with SAVE +1 / DISCARD. A reminder toast stays on screen until it's
+/// answered (a plain one moves to the Action Center, where its buttons report nothing).
+/// A button sends `focus-action` with `save` / `discard`; a click on the toast itself
+/// brings the window back and sends `open`.
+#[cfg(windows)]
+fn show_toast(app: &AppHandle, body: &str) -> Result<(), String> {
+    use tauri_winrt_notification::{Scenario, Toast};
+    let handle = app.clone();
+    Toast::new(&app.config().identifier)
+        .title("Focus done")
+        .text1(body)
+        .scenario(Scenario::Reminder)
+        .add_button("Save +1", "save")
+        .add_button("Discard", "discard")
+        .on_activated(move |action| {
+            let action = match action.as_deref() {
+                Some(a @ ("save" | "discard")) => a.to_string(),
+                _ => {
+                    crate::tray::show_main(&handle);
+                    "open".to_string()
+                }
+            };
+            let _ = handle.emit("focus-action", action);
+            Ok(())
+        })
+        .show()
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(not(windows))]
+fn show_toast(_app: &AppHandle, _body: &str) -> Result<(), String> {
+    Err("notifications are only built for Windows".into())
+}
+
+/// Remove this app's toasts (the session they asked about was answered in the app).
+#[cfg(windows)]
+fn clear_toasts(app: &AppHandle) {
+    use windows::core::HSTRING;
+    use windows::UI::Notifications::ToastNotificationManager;
+    let id = HSTRING::from(app.config().identifier.as_str());
+    if let Ok(history) = ToastNotificationManager::History() {
+        let _ = history.ClearWithId(&id);
+    }
+}
+
+#[cfg(not(windows))]
+fn clear_toasts(_app: &AppHandle) {}
 
 #[cfg(test)]
 mod tests {
@@ -274,7 +342,9 @@ mod tests {
         assert_eq!(v.bar, Bar::Paused(51));
 
         let done = Snapshot { kind: Kind::Done, ..Default::default() };
-        assert_eq!(view(&done, NOW), View { title: "✓ DONE · Tickblock".into(), bar: Bar::Normal(100), finished: false });
+        assert_eq!(view(&done, NOW), View { title: "✓ DONE · Tickblock".into(), bar: Bar::Normal(100), finished: false, done: true });
+        assert!(!view(&running(724.0, 1500.0), NOW).done);
+        assert!(!view(&paused(0.0, 1500.0), NOW).done); // the UI sends `done` for that
 
         let idle = view(&Snapshot::default(), NOW);
         assert_eq!((idle.title.as_str(), idle.bar), ("Tickblock", Bar::Off));
@@ -283,7 +353,7 @@ mod tests {
     #[test]
     fn running_past_its_end_is_finished() {
         let v = view(&running(-5.0, 1500.0), NOW);
-        assert!(v.finished);
+        assert!(v.finished && v.done);
         assert_eq!(v.title, "✓ DONE · Tickblock");
         assert_eq!(next_wake(&running(-5.0, 1500.0), NOW), None);
     }

@@ -1,7 +1,7 @@
-// Footer menu: the ≡ button in the bottom-left unfolds SOUND / EXPORT / IMPORT /
-// DATA upward. UI only — the items' clicks are wired in main.js like before.
-// Choosing an item closes the menu, except SOUND, which toggles in place so you
-// can see the new state. Esc, a click elsewhere or ≡ again closes it.
+// Footer menu: the ≡ button in the bottom-left unfolds SOUND / X: / EXPORT /
+// IMPORT / DATA upward. UI only — the items' clicks are wired in main.js like before.
+// Choosing an item closes the menu, except the toggles marked data-stay (SOUND, X:),
+// which change in place so you can see the new state. Esc, a click elsewhere or ≡ again closes it.
 import { $ } from './dom.js';
 
 const btn = $('menuBtn');
@@ -28,7 +28,7 @@ export function closeMenu() {
 btn.addEventListener('click', () => (isMenuOpen() ? closeMenu() : openMenu()));
 menu.addEventListener('click', (e) => {
   const item = e.target instanceof Element ? e.target.closest('button') : null;
-  if (item && item.id !== 'soundBtn') closeMenu();
+  if (item && !item.hasAttribute('data-stay')) closeMenu();
 });
 document.addEventListener('pointerdown', (e) => {
   if (!isMenuOpen() || !(e.target instanceof Node)) return;

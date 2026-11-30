@@ -16,6 +16,7 @@ import {
 } from './timer.js';
 import { addTracker, applyPreset, blocksFocusOff, deleteTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
 import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
+import { cancelCloseAsk, closeAskKey, isCloseAskOpen, openCloseAsk } from './ui/closeask.js';
 import { $, el, retrigger } from './ui/dom.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
 import { cancelEnd, endKey, focusedLabel, hideEnd, isEndOpen, openEnd } from './ui/endsession.js';
@@ -375,6 +376,32 @@ function syncTaskbar() {
 export function listenForTimer() {
   api.onTimerFinished(tickFocus).catch(reportFailure('Timer events'));
   api.onTimerWarning((msg) => toast(msg, 'amber')).catch(reportFailure('Timer events'));
+  api.onFocusAction(focusAction).catch(reportFailure('Timer events'));
+}
+
+/**
+ * The "focus done" notification was clicked: SAVE +1 / DISCARD answer the waiting session
+ * without opening the window (a money tracker that asks the amount brings it back for the
+ * amount box). `open` = the toast itself; the Rust side already showed the window, where
+ * SAVE / DISCARD is waiting. A click after the session was answered in the app does nothing.
+ * @param {'save' | 'discard' | 'open'} action
+ */
+function focusAction(action) {
+  tickFocus(); // the page may not have noticed time running out yet
+  const tm = store.state.timer;
+  const t = timerTracker();
+  if (!tm || !t || !isDone(tm) || action === 'open' || isAmountOpen()) return; // amount box open = SAVE already chosen in the app
+  hideEnd();
+  if (action === 'discard') discardFocus();
+  else {
+    if (t.money.enabled && t.money.askEachTime) {
+      api.showWindow().catch(reportFailure('Show window'));
+      if (activeTracker(store.state).id !== t.id) switchTracker(t.id);
+    }
+    saveFocus();
+  }
+  // The page's tick is stopped while the window is hidden: tell the taskbar / tray now (✓ off).
+  syncTaskbar();
 }
 
 /** On launch: a session that ran out while the app was closed, or was left waiting, asks SAVE +1 / DISCARD. */
@@ -607,7 +634,54 @@ export async function importHistory() {
 export const openDataFolder = () => api.openFolder().catch(reportFailure('Open folder'));
 export const minimizeWindow = () => api.minimize().catch(reportFailure('Minimize'));
 
-export async function closeWindow() {
+/* ---------- window: X, tray ---------- */
+
+/** Save, then close the window (which ends the app). */
+async function quitApp() {
   await flushSaves();
   api.close().catch(reportFailure('Close'));
 }
+
+const hideToTray = () => api.hideToTray().catch(reportFailure('Hide to tray'));
+
+/** The title bar's X: QUIT or TO TRAY as saved; the first time it asks (ui/closeask.js). */
+export function closeWindow() {
+  const how = store.state.settings.closeAction;
+  if (how === 'quit') quitApp();
+  else if (how === 'tray') hideToTray();
+  else if (!isCloseAskOpen()) {
+    closeAmount();
+    closeLog();
+    closePopover();
+    openCloseAsk(chooseCloseAction);
+  }
+}
+
+/** The answer in the X BUTTON box: remember it, then do it. @param {'quit' | 'tray'} choice */
+function chooseCloseAction(choice) {
+  store.state.settings.closeAction = choice;
+  persist();
+  render();
+  sfx.tick(1);
+  if (choice === 'quit') quitApp();
+  else hideToTray();
+}
+
+/** ≡ menu: X: QUIT ↔ X: TRAY (X: ASK, the unchosen start, goes to QUIT). */
+export function cycleCloseAction() {
+  const s = store.state.settings;
+  s.closeAction = s.closeAction === 'quit' ? 'tray' : 'quit';
+  persist();
+  render();
+  sfx.tick(s.closeAction === 'tray' ? 1 : -1);
+}
+
+/** Quit in the tray menu: save first, then exit. */
+export function listenForTray() {
+  api.onTrayQuit(async () => {
+    await flushSaves();
+    api.quit().catch(reportFailure('Quit'));
+  }).catch(reportFailure('Tray events'));
+}
+
+export { cancelCloseAsk, closeAskKey, isCloseAskOpen };

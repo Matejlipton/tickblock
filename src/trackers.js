@@ -41,12 +41,15 @@ export function createTracker(opts, nowIso, takenIds = []) {
   };
 }
 
+/** What the title bar's X can do; 'ask' = not chosen yet (the first click asks). */
+export const CLOSE_ACTIONS = ['ask', 'quit', 'tray'];
+
 /** A fresh state with one "Tasks" tracker. @param {string} nowIso @returns {State} */
 export function newState(nowIso) {
   const t = createTracker({ name: 'Tasks', color: 'green', unit: 'tasks', goal: 10 }, nowIso);
   return {
     version: VERSION,
-    settings: { sound: true, pinned: false, activeTrackerId: t.id, currency: 'USD' },
+    settings: { sound: true, pinned: false, activeTrackerId: t.id, currency: 'USD', closeAction: 'ask' },
     trackers: [t],
     timer: null,
   };
@@ -210,6 +213,7 @@ export function normalizeState(raw, nowIso) {
       pinned: rs.pinned === true,
       activeTrackerId: typeof rs.activeTrackerId === 'string' ? rs.activeTrackerId : trackers[0].id,
       currency: typeof rs.currency === 'string' ? rs.currency : 'USD',
+      closeAction: CLOSE_ACTIONS.includes(rs.closeAction) ? rs.closeAction : 'ask',
     },
     trackers,
     // a session only belongs to a tracker that still has its focus timer on
