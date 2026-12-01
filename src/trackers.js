@@ -49,7 +49,7 @@ export function newState(nowIso) {
   const t = createTracker({ name: 'Tasks', color: 'green', unit: 'tasks', goal: 10 }, nowIso);
   return {
     version: VERSION,
-    settings: { sound: true, pinned: false, activeTrackerId: t.id, currency: 'USD', closeAction: 'ask' },
+    settings: { sound: true, pinned: false, activeTrackerId: t.id, currency: 'USD', closeAction: 'ask', statsFolded: false },
     trackers: [t],
     timer: null,
   };
@@ -214,6 +214,7 @@ export function normalizeState(raw, nowIso) {
       activeTrackerId: typeof rs.activeTrackerId === 'string' ? rs.activeTrackerId : trackers[0].id,
       currency: typeof rs.currency === 'string' ? rs.currency : 'USD',
       closeAction: CLOSE_ACTIONS.includes(rs.closeAction) ? rs.closeAction : 'ask',
+      statsFolded: rs.statsFolded === true,
     },
     trackers,
     // a session only belongs to a tracker that still has its focus timer on

@@ -21,6 +21,7 @@ $('goalMinus').addEventListener('click', () => act.changeGoal(-1));
 $('goalPlus').addEventListener('click', () => act.changeGoal(+1));
 el.soundBtn.addEventListener('click', act.toggleSound);
 el.pin.addEventListener('click', act.togglePin);
+el.fold.addEventListener('click', act.toggleStatsFold);
 $('closeActBtn').addEventListener('click', act.cycleCloseAction);
 $('minBtn').addEventListener('click', act.minimizeWindow);
 $('closeBtn').addEventListener('click', act.closeWindow);
@@ -198,6 +199,7 @@ addEventListener('focus', checkDay);
       if (prevBest > 0 && countOf(t, today) > prevBest) celebrateOnce('best', t.id, today);
     }
     render();
+    if (state.settings.statsFolded) act.applyFold();
     for (const note of notes) toast(note, 'amber');
     act.finishFocusOnBoot();
     act.listenForTimer();

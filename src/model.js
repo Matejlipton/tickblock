@@ -24,7 +24,7 @@
  * }} Tracker
  *   goalChanges = days the goal was changed (net change that day; shown as ▲/▼ on the heatmap)
  * @typedef {'ask' | 'quit' | 'tray'} CloseAction what the title bar's X does ('ask' = not chosen yet)
- * @typedef {{ sound: boolean, pinned: boolean, activeTrackerId: string, currency: string, closeAction: CloseAction }} Settings
+ * @typedef {{ sound: boolean, pinned: boolean, activeTrackerId: string, currency: string, closeAction: CloseAction, statsFolded: boolean }} Settings
  * @typedef {{ version: 2, settings: Settings, trackers: Tracker[], timer: null | import('./timer.js').Timer }} State
  */
 

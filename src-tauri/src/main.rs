@@ -12,7 +12,7 @@ mod tray;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
@@ -260,6 +260,59 @@ fn set_pinned(window: WebviewWindow, on: bool) -> Result<(), String> {
     window.set_always_on_top(on).map_err(|e| e.to_string())
 }
 
+static RESIZE_GEN: AtomicU64 = AtomicU64::new(0);
+/// Where a running resize is heading (physical px + 1; 0 = none running).
+static RESIZE_TARGET: AtomicU64 = AtomicU64::new(0);
+const RESIZE_STEP_MS: u64 = 12;
+
+/// Height at step `i` of `steps` when going `from` → `to` (ease-out), whole px.
+fn eased_height(from: f64, to: f64, i: u64, steps: u64) -> f64 {
+    let t = i as f64 / steps.max(1) as f64;
+    let e = 1.0 - (1.0 - t).powi(3);
+    (from + (to - from) * e).round()
+}
+
+/// Folding the stat tiles: make the window `dy` CSS px taller (negative = shorter) in fine
+/// steps over `ms` (0 = at once). The top edge stays put. Worked out in physical px from the
+/// running resize's target (or the current height), so fold + unfold lands exactly where it
+/// started, even mid-animation and at any display scale. A newer call stops a running one.
+/// Maximized / fullscreen windows keep their size (only the row folds).
+#[tauri::command]
+fn animate_height(window: WebviewWindow, dy: f64, ms: u64) -> Result<(), String> {
+    if window.is_maximized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false) {
+        return Ok(());
+    }
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    let (width, from) = (size.width, size.height as f64);
+    let base = match RESIZE_TARGET.load(Ordering::Relaxed) {
+        0 => from,
+        t => (t - 1) as f64,
+    };
+    let to = (base + (dy * scale).round()).max(1.0);
+    let gen = RESIZE_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    if ms == 0 {
+        RESIZE_TARGET.store(0, Ordering::Relaxed);
+        return window.set_size(tauri::PhysicalSize::new(width, to as u32)).map_err(|e| e.to_string());
+    }
+    RESIZE_TARGET.store(to as u64 + 1, Ordering::Relaxed);
+    std::thread::spawn(move || {
+        let steps = (ms / RESIZE_STEP_MS).max(1);
+        for i in 1..=steps {
+            if RESIZE_GEN.load(Ordering::Relaxed) != gen {
+                return;
+            }
+            let h = eased_height(from, to, i, steps);
+            let _ = window.set_size(tauri::PhysicalSize::new(width, h as u32));
+            if i < steps {
+                std::thread::sleep(std::time::Duration::from_millis(RESIZE_STEP_MS));
+            }
+        }
+        let _ = RESIZE_TARGET.compare_exchange(to as u64 + 1, 0, Ordering::Relaxed, Ordering::Relaxed);
+    });
+    Ok(())
+}
+
 #[tauri::command]
 fn win_minimize(window: WebviewWindow) -> Result<(), String> {
     window.minimize().map_err(|e| e.to_string())
@@ -342,6 +395,7 @@ fn main() {
             pick_import_file,
             open_data_folder,
             set_pinned,
+            animate_height,
             win_minimize,
             win_close,
             win_hide,
@@ -356,6 +410,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn window_height_eases_out_and_lands_exactly() {
+        assert_eq!(eased_height(740.0, 644.0, 0, 13), 740.0);
+        assert_eq!(eased_height(740.0, 644.0, 13, 13), 644.0);
+        assert_eq!(eased_height(644.0, 740.0, 13, 13), 740.0);
+        // ease-out: the first step moves further than the last one
+        let first = 740.0 - eased_height(740.0, 644.0, 1, 13);
+        let last = eased_height(740.0, 644.0, 12, 13) - 644.0;
+        assert!(first > last);
+        assert_eq!(eased_height(740.0, 644.0, 1, 0), 644.0); // no steps = straight there
+    }
 
     #[test]
     fn day_keys_must_be_real_dates() {
