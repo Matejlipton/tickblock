@@ -153,6 +153,27 @@ export function deleteTracker(s, id) {
   return true;
 }
 
+/**
+ * Move a tracker to another tab position. `toIndex` counts visible tabs only; the
+ * tracker goes just before the visible tracker now at that place (after the last
+ * one if `toIndex` is past the end), so archived trackers keep their places.
+ * Returns whether the order changed. @param {State} s @param {string} id @param {number} toIndex
+ */
+export function moveTracker(s, id, toIndex) {
+  const visible = visibleTrackers(s);
+  const from = visible.findIndex((t) => t.id === id);
+  if (from < 0 || !Number.isInteger(toIndex)) return false;
+  const to = Math.max(0, Math.min(visible.length - 1, toIndex));
+  if (to === from) return false;
+  const t = visible[from];
+  const rest = s.trackers.filter((x) => x !== t);
+  const others = visible.filter((x) => x !== t);
+  const at = to < others.length ? rest.indexOf(others[to]) : rest.indexOf(others[others.length - 1]) + 1;
+  rest.splice(at, 0, t);
+  s.trackers = rest;
+  return true;
+}
+
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const num = (x, fallback) => (typeof x === 'number' && Number.isFinite(x) ? x : fallback);
 const goalValue = (g) => (g === null ? null : typeof g === 'number' && Number.isFinite(g) ? Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.round(g))) : undefined);

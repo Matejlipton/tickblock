@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { goalOf } from '../src/model.js';
 import {
   PRESETS, addTracker, applyPreset, blocksFocusOff, createTracker, deleteTracker, newState, newTrackerId, nextColor, nextTrackerName,
-  normalizeState, renameTracker, visibleTrackers,
+  moveTracker, normalizeState, renameTracker, visibleTrackers,
 } from '../src/trackers.js';
 import { NOW, mkTracker } from './helpers.js';
 
@@ -309,5 +309,55 @@ describe('focus entries on load', () => {
     const raw = JSON.parse(JSON.stringify(s));
     raw.trackers[0].focus = { enabled: true, minutes: 30, breakMinutes: 5, autoBreak: true, logTime: false };
     assert.deepEqual(normalizeState(raw, NOW)?.trackers[0].focus, { enabled: true, minutes: 30, logTime: false });
+  });
+});
+
+describe('moveTracker', () => {
+  const ids = (s) => s.trackers.map((t) => t.name);
+  const mk = (...names) => {
+    const s = newState(NOW);
+    s.trackers = names.map((name) => mkTracker({}, { name }));
+    s.settings.activeTrackerId = s.trackers[0].id;
+    return s;
+  };
+  const idOf = (s, name) => s.trackers.find((t) => t.name === name).id;
+
+  it('moves a tab right and left', () => {
+    const s = mk('A', 'B', 'C', 'D');
+    assert.equal(moveTracker(s, idOf(s, 'A'), 2), true);
+    assert.deepEqual(ids(s), ['B', 'C', 'A', 'D']);
+    assert.equal(moveTracker(s, idOf(s, 'D'), 0), true);
+    assert.deepEqual(ids(s), ['D', 'B', 'C', 'A']);
+  });
+
+  it('moves to the last place, clamping past the end', () => {
+    const s = mk('A', 'B', 'C');
+    assert.equal(moveTracker(s, idOf(s, 'A'), 9), true);
+    assert.deepEqual(ids(s), ['B', 'C', 'A']);
+  });
+
+  it('same place, unknown id or a bad index changes nothing', () => {
+    const s = mk('A', 'B', 'C');
+    assert.equal(moveTracker(s, idOf(s, 'B'), 1), false);
+    assert.equal(moveTracker(s, 'nope', 0), false);
+    assert.equal(moveTracker(s, idOf(s, 'B'), NaN), false);
+    assert.deepEqual(ids(s), ['A', 'B', 'C']);
+  });
+
+  it('counts visible tabs only; archived trackers keep their places', () => {
+    const s = mk('A', 'X', 'B', 'C');
+    s.trackers[1].archived = true;
+    assert.deepEqual(visibleTrackers(s).map((t) => t.name), ['A', 'B', 'C']);
+    assert.equal(moveTracker(s, idOf(s, 'C'), 1), true); // before B
+    assert.deepEqual(ids(s), ['A', 'X', 'C', 'B']);
+    assert.equal(moveTracker(s, idOf(s, 'A'), 2), true); // to the end
+    assert.deepEqual(ids(s), ['X', 'C', 'B', 'A']);
+  });
+
+  it('leaves the active tracker alone', () => {
+    const s = mk('A', 'B', 'C');
+    const active = s.settings.activeTrackerId;
+    moveTracker(s, active, 2);
+    assert.equal(s.settings.activeTrackerId, active);
   });
 });

@@ -161,6 +161,27 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 .tab.hit::after { animation: tabFlash .6s ease-out; }
 @keyframes tabPop { 0% { transform: scale(1); } 35% { transform: scale(1.12); } 100% { transform: scale(1); } }
 @keyframes tabFlash { 0% { opacity: .95; } 100% { opacity: 0; } }
+/* Dragging a tab to move it (ui/tabdrag.js): every tab stays at its rest width (no hover
+   lens), the dragged one lifts and follows the pointer, the others slide aside. */
+.tabs.reordering { scroll-behavior: auto; cursor: grabbing; }
+.tabs.reordering .tab { transition: transform .18s var(--pop-soft), background .2s, color .2s, border-color .2s; }
+.tabs.reordering .tab:not(.timing),
+.tabs.reordering .tab.timing.active { width: var(--tab-w); }
+.tabs.reordering .tab.timing:not(.active) { width: calc(var(--tab-w) + 20px); }
+.tabs.reordering .tab .tab-val { display: none; }
+.tabs.reordering .tab .tab-name { overflow: hidden; }
+.tabs.reordering .tab.timing:not(.active) .tab-name { display: none; }
+.tabs.reordering .tab:active:not(.dragging) { transform: none; }
+.tabs.settling .tab { transition: none; }
+.tabs.reordering .tab.dragging {
+  z-index: 2; cursor: grabbing; transition: none;
+  transform: translateX(var(--dx, 0px)) scale(1.06);
+  border-color: var(--c); box-shadow: 0 6px 18px -6px var(--c);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabs.reordering .tab { transition: none; }
+  .tabs.reordering .tab.dragging { transform: translateX(var(--dx, 0px)); }
+}
 .tab-input {
   font: inherit; letter-spacing: inherit; text-transform: uppercase; color: inherit;
   background: transparent; border: 0; border-bottom: 1px solid currentColor; outline: none; padding: 0; min-width: 6ch;
