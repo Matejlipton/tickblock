@@ -677,7 +677,8 @@ footer {
 @keyframes gmBack { from { opacity: 0; transform: translateY(6px); } }
 .game { position: absolute; inset: 0; overflow: hidden; }
 .game[hidden] { display: none; }
-.gm-stage { position: absolute; left: 0; top: 0; width: 390px; height: 212px; }
+/* The well is drawn 390 × 212; the card is taller (the 14-week heatmap), so it sits centred. */
+.gm-stage { position: absolute; left: 0; top: calc(50% - 106px); width: 390px; height: 212px; }
 .gm-stage.in { animation: gmIn .38s var(--pop); }
 @keyframes gmIn { from { opacity: 0; transform: translateY(10px); } }
 .gm-stage.kick .gm-blocks, .gm-stage.kick .gm-cat { animation: gmKick .35s var(--pop); transform-box: fill-box; transform-origin: center; }
