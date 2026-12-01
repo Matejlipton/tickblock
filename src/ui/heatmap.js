@@ -86,7 +86,7 @@ export function renderHeatmap() {
   const t = activeTracker(store.state);
   const start = heatmapStart(today, WEEKS);
 
-  el.heat.style.gridTemplateColumns = `repeat(${WEEKS}, 1fr)`;
+  el.heat.style.gridTemplateColumns = `repeat(${WEEKS}, var(--cell))`;
   if (el.heat.children.length !== WEEKS * 7) {
     el.heat.replaceChildren(...Array.from({ length: WEEKS * 7 }, () => makeCell()));
   }

@@ -355,7 +355,9 @@ html.fold-instant .stats, html.fold-instant .stats .stat { transition: none; }
 /* ---------- history ---------- */
 .history { display: flex; flex-direction: column; }
 .heat-wrap { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
-.heatmap { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; }
+/* Whole-pixel squares (24 px = 3 × 8 px minis, 2 px gaps, centred on a whole pixel) so the
+   squares, their minis and the ▲/▼ badges stay sharp; 14 × 24 + 13 × 2 = 362 of the 366 px. */
+.heatmap { --cell: 24px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, var(--cell)); gap: 2px; justify-content: center; }
 /* A day square = 3×3 mini-grid (ui/heatmap.js). Lit minis show progress in
    checkerboard order; goal hit = solid; 150%+ = solid "super" colour. */
 .cell {
