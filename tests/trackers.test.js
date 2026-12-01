@@ -221,6 +221,22 @@ describe('normalizing loaded data', () => {
     bad.settings.closeAction = 'explode';
     assert.deepEqual(normalizeState(bad, NOW)?.settings, s.settings);
   });
+
+  it('folded stat tiles: starts unfolded, true kept, bad or missing values fall back', () => {
+    const s = newState(NOW);
+    assert.equal(s.settings.statsFolded, false);
+    const folded = JSON.parse(JSON.stringify(s));
+    folded.settings.statsFolded = true;
+    assert.deepEqual(normalizeState(folded, NOW)?.settings, { ...s.settings, statsFolded: true });
+    const old = JSON.parse(JSON.stringify(s)); // a file from before the setting
+    delete old.settings.statsFolded;
+    assert.deepEqual(normalizeState(old, NOW)?.settings, s.settings);
+    for (const junk of ['yes', 1, null, {}]) {
+      const bad = JSON.parse(JSON.stringify(s));
+      bad.settings.statsFolded = junk;
+      assert.deepEqual(normalizeState(bad, NOW)?.settings, s.settings);
+    }
+  });
 });
 
 describe('goal changes on load', () => {

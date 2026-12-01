@@ -304,6 +304,28 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 .stat .v { font-size: 28px; font-weight: 500; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .stat .sub { font-family: var(--mono); font-size: 9px; letter-spacing: .08em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat .v.tick { animation: bump .42s var(--pop); }
+
+/* Fold the stat row (html.stats-folded, ui/fold.js): it collapses while the window shrinks by the
+   same height (in fine steps on the Rust side, same length + ease-out), so nothing else moves or grows.
+   The toggle is a short line sitting in the 10px gap above the row; .fold takes no height. */
+:root { --fold-ms: .16s; --fold-ease: cubic-bezier(.33, 1, .68, 1); } /* = FOLD_MS in ui/fold.js; ease-out like the window */
+.fold { height: 0; margin: -5px 0; position: relative; flex: none; }
+.fold-line {
+  position: absolute; left: 50%; top: -5px; width: 56px; height: 10px; transform: translateX(-50%);
+  display: grid; place-items: center;
+}
+.fold-line::before {
+  content: ''; width: 24px; height: 2px; background: var(--line-2);
+  transition: width .15s var(--fold-ease), background-color .15s;
+}
+.fold-line:hover::before, .fold-line:focus-visible::before { width: 32px; background: var(--accent); }
+.fold-line:focus-visible { outline: none; }
+.stats { height: var(--stats-h, auto); transition: height var(--fold-ms) var(--fold-ease), margin-top var(--fold-ms) var(--fold-ease); }
+.stats .stat { transition: opacity var(--fold-ms) var(--fold-ease); }
+.stats.folding, html.stats-folded .stats { overflow: hidden; }
+html.stats-folded .stats { height: 0; margin-top: -10px; pointer-events: none; }
+html.stats-folded .stats .stat { opacity: 0; }
+html.fold-instant .stats, html.fold-instant .stats .stat { transition: none; }
 .stat .v.long { font-size: 21px; } /* 5+ characters must fit a quarter of the window */
 .stat .v.longer { font-size: 17px; } /* 7+ (e.g. £123.45) */
 #streakStat.alive .v { color: var(--orange); }

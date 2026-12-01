@@ -18,6 +18,7 @@ import { addTracker, applyPreset, blocksFocusOff, deleteTracker, renameTracker a
 import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
 import { cancelCloseAsk, closeAskKey, isCloseAskOpen, openCloseAsk } from './ui/closeask.js';
 import { $, el, retrigger } from './ui/dom.js';
+import { FOLD_MS, foldDelta } from './ui/fold.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
 import { cancelEnd, endKey, focusedLabel, hideEnd, isEndOpen, openEnd } from './ui/endsession.js';
 import { renderFocus, shakeFocusTime } from './ui/focus.js';
@@ -600,6 +601,19 @@ export function togglePin() {
   applyPin(s.pinned);
   toast(s.pinned ? 'Pinned on top' : 'Unpinned', 'white');
 }
+
+/** Fold / unfold the stat tiles: the row collapses and the window loses (or gets back) its height. Silent. */
+export function toggleStatsFold() {
+  const s = store.state.settings;
+  const delta = foldDelta(); // measured while the row is still open
+  s.statsFolded = !s.statsFolded;
+  persist();
+  render();
+  api.animateHeight(s.statsFolded ? -delta : delta, reduceMotion ? 0 : FOLD_MS).catch(reportFailure('Fold'));
+}
+
+/** Boot with the row folded: the window starts full height, so shorten it at once. */
+export const applyFold = () => api.animateHeight(-foldDelta(), 0).catch(reportFailure('Fold'));
 
 export async function exportHistory() {
   try {

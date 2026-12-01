@@ -3,6 +3,7 @@ import { activeTracker } from '../model.js';
 import { store } from '../store.js';
 import { renderCard } from './card.js';
 import { el } from './dom.js';
+import { syncFold } from './fold.js';
 import { renderHeatmap } from './heatmap.js';
 import { refreshPopover } from './popover.js';
 import { renderStats } from './stats.js';
@@ -25,4 +26,8 @@ export function render(opts = {}) {
   el.soundLbl.textContent = settings.sound ? 'SOUND' : 'MUTED';
   el.pin.classList.toggle('on', settings.pinned);
   el.closeActLbl.textContent = `X: ${settings.closeAction.toUpperCase()}`;
+  syncFold(settings.statsFolded);
+  el.fold.setAttribute('aria-expanded', String(!settings.statsFolded));
+  el.fold.title = settings.statsFolded ? 'Show stats' : 'Fold stats';
+  el.fold.setAttribute('aria-label', el.fold.title);
 }

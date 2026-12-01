@@ -18,6 +18,8 @@ function tauriApi(core, events) {
     pickImportFile: () => call('pick_import_file'),
     openFolder: () => call('open_data_folder'),
     setPinned: (on) => call('set_pinned', { on }),
+    /** Make the window `dy` CSS px taller (negative = shorter) in fine steps over `ms` (0 = at once); the top edge stays. */
+    animateHeight: (dy, ms) => call('animate_height', { dy, ms }),
     minimize: () => call('win_minimize'),
     close: () => call('win_close'),
     /** Hide the window into the tray (the X button set to TO TRAY). */
@@ -52,6 +54,7 @@ function previewApi() {
     pickImportFile: async () => { throw new Error('Import works in the desktop app'); },
     openFolder: async () => {},
     setPinned: async () => {},
+    animateHeight: async () => {},
     minimize: async () => {},
     close: async () => {},
     hideToTray: async () => {},
