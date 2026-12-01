@@ -497,8 +497,10 @@ footer {
   box-shadow: 0 16px 40px -10px #000, 0 0 26px -10px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 .amount.open { display: block; animation: popIn .2s var(--pop); }
-.amount.modal { inset: 0; margin: auto; width: 300px; height: fit-content; padding: 16px; box-shadow: 0 24px 48px -12px #000, 0 0 26px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
+/* Modal: as wide as its label, the input sized for a few digits ("12.50"). */
+.amount.modal { inset: 0; margin: auto; width: fit-content; height: fit-content; padding: 16px; box-shadow: 0 24px 48px -12px #000, 0 0 26px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
 .amount.modal .amount-label { font-size: 12px; margin-bottom: 14px; padding-right: 24px; }
+.amount.modal .amount-input { flex: 1 0 auto; width: 7ch; }
 .amount:not(.modal) .box-x { display: none; }
 /* × in the corner of a centred box (END SESSION, the amount box after it): closes it.
    The same thin × as the window's close button. */
