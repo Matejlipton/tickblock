@@ -15,7 +15,7 @@ import { ICONS, drawPixels, pixelIcon, pixelSvg } from './pixels.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/* ---------- geometry (screen px; the card's inside is 390 × 212) ---------- */
+/* ---------- geometry (screen px; the well is 390 × 212, centred in the card in style.css) ---------- */
 const P = 2;                                   // one sprite pixel
 const CELL = 5 * P;                            // one block: a 5 × 5 sprite
 const WALL = 3 * P;
