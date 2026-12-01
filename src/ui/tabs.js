@@ -54,7 +54,7 @@ export function renderTabs() {
     b.setAttribute('aria-selected', String(t.id === active.id));
     // The lens shows name + count on hover; screen readers get them here.
     b.setAttribute('aria-label', `${t.name}, ${goal === null ? count : `${count} of ${goal}`}${done ? ', goal hit' : ''}`);
-    b.title = i < 9 ? `Ctrl+${i + 1} · double-click to rename` : 'Double-click to rename';
+    b.title = i < 9 ? `Ctrl+${i + 1} · double-click to rename · drag to move` : 'Double-click to rename · drag to move';
     const name = /** @type {HTMLElement} */ (b.querySelector('.tab-name'));
     if (!name.querySelector('input')) name.textContent = t.name;
     /** @type {HTMLElement} */ (b.querySelector('.tab-val')).textContent = goal === null ? String(count) : `${count}/${goal}`;

@@ -10,6 +10,7 @@ import { closeMenu, isMenuOpen } from './ui/menu.js';
 import { focusRoot } from './ui/focus.js';
 import { gameRoot } from './ui/game.js';
 import { tabAddButton, tabStrip } from './ui/tabs.js';
+import { enableTabDrag } from './ui/tabdrag.js';
 
 setSoundSource(() => store.state.settings.sound);
 onStoreError((msg) => toast(msg, 'amber'));
@@ -91,6 +92,8 @@ tabStrip.addEventListener('dblclick', (e) => {
   const tab = e.target instanceof Element ? e.target.closest('.tab') : null;
   if (tab instanceof HTMLElement && tab.dataset.id) act.startRename(tab.dataset.id);
 });
+// Drag a tab sideways to move it (registered after the click handler, but it swallows the click that ends a drag in the capture phase).
+enableTabDrag(tabStrip, act.tabDrag);
 // Right-click a tab: open the editor for that tracker.
 tabStrip.addEventListener('contextmenu', (e) => {
   const tab = e.target instanceof Element ? e.target.closest('.tab') : null;

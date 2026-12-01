@@ -137,6 +137,17 @@ export const sfx = (() => {
       if (!soundOn()) return;
       tone(note(dir > 0 ? 12 : 5), 0, 0.05, 'square', 0.03, 1);
     },
+    /** A tab picked up to be moved: a short rising blip. */
+    lift() {
+      if (!soundOn()) return;
+      tone(note(0), 0, 0.08, 'triangle', 0.04, 0.7);
+    },
+    /** A moved tab set down in its new place: a low thud. */
+    drop() {
+      if (!soundOn()) return;
+      tone(note(-12), 0, 0.1, 'square', 0.04, 1.2);
+      tone(note(-5), 0.03, 0.08, 'triangle', 0.03, 1);
+    },
     /** Session finished: a soft bell chord that rings out. */
     chime() {
       if (!soundOn()) return;

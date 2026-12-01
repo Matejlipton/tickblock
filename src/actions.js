@@ -14,7 +14,7 @@ import {
   ADJUST_SEC, adjustTimer, elapsedSec, finishTimer, formatDuration, isDone, isFinished, isPaused, nextRunMinutes, pauseTimer, resumeTimer, startTimer,
   stepMinutes, timerSnapshot,
 } from './timer.js';
-import { addTracker, applyPreset, blocksFocusOff, deleteTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
+import { addTracker, applyPreset, blocksFocusOff, deleteTracker, moveTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
 import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
 import { cancelCloseAsk, closeAskKey, isCloseAskOpen, openCloseAsk } from './ui/closeask.js';
 import { $, el, retrigger } from './ui/dom.js';
@@ -463,6 +463,21 @@ export function switchToIndex(index) {
   const t = visibleTrackers(store.state)[index];
   if (t) switchTracker(t.id);
 }
+
+/** A tab dragged to another place (ui/tabdrag.js). The active tracker stays. @param {string} id @param {number} toIndex */
+export function moveTab(id, toIndex) {
+  if (!moveTracker(store.state, id, toIndex)) return;
+  persist();
+  render();
+  sfx.drop();
+}
+
+/** Feedback while a tab is dragged; `drop` does the move. @type {import('./ui/tabdrag.js').DragHandlers} */
+export const tabDrag = {
+  lift: () => sfx.lift(),
+  slot: (dir) => sfx.tick(dir),
+  drop: moveTab,
+};
 
 /** "+" tab / Ctrl+T: add a tracker in the next free colour, select it, and open the editor on its name. */
 export function newTracker() {
