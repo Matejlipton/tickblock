@@ -260,8 +260,9 @@ fn announce(app: &AppHandle, s: &Snapshot, warned: &mut bool) -> bool {
 
 /// "Focus done" with SAVE +1 / DISCARD. A reminder toast stays on screen until it's
 /// answered (a plain one moves to the Action Center, where its buttons report nothing).
-/// A button sends `focus-action` with `save` / `discard`; a click on the toast itself
-/// brings the window back and sends `open`.
+/// A button sends `focus-action`: `save` saves right away; `discard` brings the window
+/// back and sends `discard`, where SAVE +1 / DISCARD asks first (nothing is dropped from
+/// the toast alone); a click on the toast itself brings the window back and sends `open`.
 #[cfg(windows)]
 fn show_toast(app: &AppHandle, body: &str) -> Result<(), String> {
     use tauri_winrt_notification::{Scenario, Toast};
@@ -271,10 +272,14 @@ fn show_toast(app: &AppHandle, body: &str) -> Result<(), String> {
         .text1(body)
         .scenario(Scenario::Reminder)
         .add_button("Save +1", "save")
-        .add_button("Discard", "discard")
+        .add_button("Discard…", "discard")
         .on_activated(move |action| {
             let action = match action.as_deref() {
-                Some(a @ ("save" | "discard")) => a.to_string(),
+                Some("save") => "save".to_string(),
+                Some("discard") => {
+                    crate::tray::show_main(&handle);
+                    "discard".to_string()
+                }
                 _ => {
                     crate::tray::show_main(&handle);
                     "open".to_string()
