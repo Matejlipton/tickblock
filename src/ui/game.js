@@ -11,6 +11,7 @@ import { SMALL } from '../pixelfont.js';
 import { store } from '../store.js';
 import { elapsedSec, formatClock, formatDuration, fraction, isDone, isPaused, remainingSec } from '../timer.js';
 import { retrigger } from './dom.js';
+import { miniButton, syncMiniButton } from './minibtn.js';
 import { ICONS, drawPixels, pixelIcon, pixelSvg } from './pixels.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -118,6 +119,9 @@ const ctrl = /** @type {HTMLElement} */ (root.querySelector('.gm-ctrl'));
 const primary = /** @type {HTMLButtonElement} */ (root.querySelector('[data-act="primary"]'));
 const stopBtn = /** @type {HTMLButtonElement} */ (root.querySelector('[data-act="stop"]'));
 stopBtn.append(pixelIcon(ICONS.stop));
+// The mini timer button in the top-right corner (the START unit, which has the other one, hides during the run).
+const mini = miniButton('gm-mini');
+root.append(mini);
 const icons = { play: pixelIcon(ICONS.play), pause: pixelIcon(ICONS.pause), check: pixelIcon(ICONS.check) };
 
 // Where the controls sit: over the well (CSS can't see the geometry constants).
@@ -244,6 +248,7 @@ export function renderGame() {
     retrigger(show ? stage : card, show ? 'in' : 'back');
     if (show) lastLanded = -1;
   }
+  if (show) syncMiniButton(mini);
   if (!show || !tm) {
     document.documentElement.classList.remove('focusing');
     return;

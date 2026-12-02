@@ -157,7 +157,7 @@ root.addEventListener('mouseleave', () => { if (!confirmBox.hidden) armAway(); }
 root.addEventListener('mouseenter', () => clearTimeout(awayTimer));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !confirmBox.hidden) closeConfirm(); });
 
-// × closes the mini timer (the main page closes the window and updates ≡ MINI).
+// × closes the mini timer (the main page closes the window and updates its button on the card).
 closeBtn.addEventListener('click', () => {
   closeBtn.classList.add('press');
   miniPage.send('close');
