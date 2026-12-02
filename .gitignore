@@ -6,3 +6,9 @@ src-tauri/gen/
 feedback.md
 # Local-only reference images (watermarked, not ours to publish)
 docs/refs/
+# Local-only: notes, plans and editor/assistant settings
+.claude/
+.idea/
+CLAUDE.md
+ROADMAP.md
+docs/

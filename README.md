@@ -65,7 +65,7 @@ If `history.json` ever gets damaged, the app keeps the damaged copy, restores th
 }
 ```
 
-Each tracker keeps its own days; each day lists one entry per +1 (`v` = how much it added, `manual` = added by editing a past day). Totals are always calculated from the entries. A day's `goal` is the goal that applied that day, so changing your goal doesn't rewrite your streak history. Full spec: [docs/design-multi-trackers.md](docs/design-multi-trackers.md).
+Each tracker keeps its own days; each day lists one entry per +1 (`v` = how much it added, `manual` = added by editing a past day). Totals are always calculated from the entries. A day's `goal` is the goal that applied that day, so changing your goal doesn't rewrite your streak history.
 
 ## Develop
 
@@ -84,5 +84,3 @@ npm run build      # -> src-tauri\target\release\tickblock.exe
 - `scripts/preview.py` — serves `src/` without caching, for previewing the UI in a browser.
 - `src-tauri/src/main.rs` — a small storage layer: reads/writes the file as text, backups, damaged-file recovery, file dialogs, single-instance lock.
 - `scripts/make_icon.py` → `app-icon.png`, then `npm run icon` regenerates `src-tauri/icons/`.
-
-Plans and to-dos live in [ROADMAP.md](ROADMAP.md); the code conventions are in [CLAUDE.md](CLAUDE.md).
