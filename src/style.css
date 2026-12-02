@@ -193,7 +193,9 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 .tab-add:hover { color: var(--accent); border-color: var(--accent); }
 .tab-add:active { transform: scale(.9); }
 
-main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 6px 10px; min-height: 0; }
+/* main takes its natural height (no flex: 1), so the footer sits right under the content and the
+   window is sized to end there (fitWindow in actions.js; the height is locked in main.rs). */
+main { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 6px 10px; min-height: 0; }
 
 /* ---------- cards ---------- */
 .card { background: var(--panel); border: 1px solid var(--line); }

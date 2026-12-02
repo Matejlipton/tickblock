@@ -739,8 +739,17 @@ export function toggleStatsFold() {
   api.animateHeight(s.statsFolded ? -delta : delta, reduceMotion ? 0 : FOLD_MS).catch(reportFailure('Fold'));
 }
 
-/** Boot with the row folded: the window starts full height, so shorten it at once. */
-export const applyFold = () => api.animateHeight(-foldDelta(), 0).catch(reportFailure('Fold'));
+/** The page's natural height in CSS px: down to the footer's bottom edge. */
+const pageHeight = () => document.querySelector('footer').getBoundingClientRect().bottom;
+
+/** Size the window to end exactly at the footer and lock its height there. Skipped mid-fold (the
+ *  fold resizes the window itself, then locks it); no-op when it already fits. */
+export function fitWindow() {
+  if (document.querySelector('.stats.folding')) return;
+  const h = pageHeight();
+  if (Math.abs(h - innerHeight) < 1) return;
+  api.fitHeight(h).catch(reportFailure('Window size'));
+}
 
 export async function exportHistory() {
   try {
