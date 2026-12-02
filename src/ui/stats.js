@@ -8,6 +8,7 @@ import {
   streakInfo, total, weekTotal,
 } from '../model.js';
 import { formatMoneyShort, formatRateShort } from '../money.js';
+import { valueParts } from '../statvalue.js';
 import { store } from '../store.js';
 import { formatDuration } from '../timer.js';
 import { el, retrigger } from './dom.js';
@@ -19,7 +20,7 @@ export function renderStats(opts) {
   const { streak, todayMet } = streakInfo(t, today);
   const atRisk = !todayMet && streak > 0;
 
-  let changed = setStat(el.streak, streak, opts.bump);
+  let changed = setStat(el.streak, `${streak}d`, opts.bump);
   el.streakStat.classList.toggle('alive', todayMet && streak > 0);
   el.streakStat.classList.toggle('at-risk', atRisk);
   el.streakSub.textContent = atRisk ? 'AT RISK' : streak === 1 ? 'DAY' : 'DAYS';
@@ -65,18 +66,24 @@ function tile(lbl, sub, label, subLabel) {
   if (sub.textContent !== subLabel) sub.textContent = subLabel;
 }
 
-/** Update a tile and pop it when it changed. Returns whether it changed. */
+/** Update a tile and pop it when it changed: numbers as text, units ($, h, m, d…) in dimmer spans. Returns whether it changed. */
 function setStat(node, value, animate) {
   const s = String(value);
   if (node.textContent === s) return false;
-  node.textContent = s;
+  node.replaceChildren(...valueParts(s).map((p, i) => {
+    if (!p.unit) return p.text;
+    const u = document.createElement('span');
+    u.className = i === 0 ? 'u lead' : 'u';
+    u.textContent = p.text;
+    return u;
+  }));
   if (animate) retrigger(node, 'tick');
   return true;
 }
 
 // Value sizes, biggest first. All four tiles share one: the biggest at which every value
 // fits its tile, so the row never mixes sizes. Measured, since characters differ in width.
-const SIZES = [28, 26, 24, 22, 20, 18, 16, 14];
+const SIZES = el.streakStat.closest('.stats.small') ? [24, 22, 20, 18, 16, 14, 12] : [28, 26, 24, 22, 20, 18, 16, 14];
 const values = [el.streak, el.best, el.week, el.total];
 const fits = (/** @type {HTMLElement} */ n) => n.scrollWidth <= n.clientWidth;
 

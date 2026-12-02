@@ -47,7 +47,7 @@ const words = new WeakMap();
 
 /**
  * A button label in pixel letters, one svg per character (class "px-word" on `box`), so
- * CSS can make each letter hop in turn (the letter wave; `--i` = its place). The box's
+ * CSS can reach each letter (`--i` = its place). The box's
  * flex gap is one blank pixel column. Cheap to call again with the same text.
  * @param {HTMLElement} box @param {string} text
  * @param {import('../pixelfont.js').Font} font @param {number} px screen px per pixel
@@ -65,12 +65,6 @@ export function drawWord(box, text, font, px) {
     s.style.setProperty('--i', String(i));
     return s;
   }));
-}
-
-/** Forget what `box` shows (after its content was replaced by plain text). @param {HTMLElement} box */
-export function clearWord(box) {
-  words.delete(box);
-  box.classList.remove('px-word');
 }
 
 /** 5×5 pixel icons for the focus buttons. */

@@ -1,10 +1,7 @@
 // The mini timer button: a small "window on top" line icon (a frame with a bar in its
-// top-right corner) that opens / closes the mini window. Two copies: one at the top-right
-// card's header next to the edit button (ui/focus.js, shown with the ▶ START unit), one in
-// the top-right corner of the focus well (ui/game.js), since the START unit hides during
-// this tracker's run. Both only show on
-// trackers with the focus timer, because their parents only do. Grey when the mini is
-// closed, accent while it's open. Read-only: clicks are wired in main.js via `data-act`.
+// top-right corner) that opens / closes the mini window. It sits in the today card's header
+// next to the edit button (ui/focus.js), on trackers with the focus timer, also during a
+// run. Grey when the mini is closed, accent while it's open. Read-only: clicks are wired in main.js via `data-act`.
 import { store } from '../store.js';
 import { retrigger } from './dom.js';
 
