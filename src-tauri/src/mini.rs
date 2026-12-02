@@ -472,6 +472,15 @@ fn build(app: &AppHandle) -> Result<(), String> {
     let win = w.clone();
     w.on_window_event(move |e| match e {
         // Our own snaps and slides move it too; only the user's moves are saved / docked.
+        // Minimized anyway (it has no minimize button, but Windows can still do it): Windows
+        // parks it as a 160×28 strip at the bottom-left, which isn't a drag (it would dock
+        // to the left edge there). Ignore that move and bring it back.
+        WindowEvent::Moved(_) if win.is_minimized().unwrap_or(false) => {}
+        WindowEvent::Resized(_) if win.is_minimized().unwrap_or(false) => {
+            QUIET_UNTIL.store(now_ms() + 250, Ordering::Relaxed); // back where it was: not a user move
+            let _ = win.unminimize();
+            keep_on_top(&win);
+        }
         WindowEvent::Moved(p) if now_ms() >= QUIET_UNTIL.load(Ordering::Relaxed) => {
             moved(&handle, p.x, p.y);
         }
