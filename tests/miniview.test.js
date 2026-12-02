@@ -24,7 +24,7 @@ describe('mini timer view', () => {
     const v = miniView(s, null);
     assert.equal(v.kind, 'off');
     assert.equal(v.name, 'Tasks');
-    assert.deepEqual(miniDisplay(v, T0), { clock: '', fraction: 0, icon: null, buttons: [], state: 'off' });
+    assert.deepEqual(miniDisplay(v, T0), { clock: '', fraction: 0, main: null, sub: null, state: 'off' });
   });
 
   it('idle: the active tracker and its next run length (a one-off pick wins)', () => {
@@ -34,7 +34,8 @@ describe('mini timer view', () => {
     assert.equal(v.kind, 'idle');
     assert.equal(v.color, 'cyan');
     assert.equal(miniDisplay(v, T0).clock, '25:00');
-    assert.deepEqual(miniDisplay(v, T0).buttons, ['start']);
+    assert.equal(miniDisplay(v, T0).main, 'start');
+    assert.equal(miniDisplay(v, T0).sub, null);
     assert.equal(miniDisplay(miniView(s, { trackerId: studies.id, minutes: 40 }), T0).clock, '40:00');
     assert.equal(miniDisplay(miniView(s, { trackerId: 'other', minutes: 40 }), T0).clock, '25:00');
   });
@@ -48,8 +49,7 @@ describe('mini timer view', () => {
     const d = miniDisplay(v, T0 + 10 * 60_000);
     assert.equal(d.clock, '15:00');
     assert.equal(d.fraction, 0.4);
-    assert.equal(d.icon, 'play');
-    assert.deepEqual(d.buttons, ['pause', 'stop']);
+    assert.deepEqual([d.main, d.sub], ['pause', 'stop']);
   });
 
   it('paused and done', () => {
@@ -58,14 +58,13 @@ describe('mini timer view', () => {
     pauseTimer(s.timer, T0 + 5 * 60_000);
     const p = miniDisplay(miniView(s, null), T0 + 99 * 60_000); // frozen: time passing changes nothing
     assert.equal(p.clock, '20:00');
-    assert.equal(p.icon, 'pause');
-    assert.deepEqual(p.buttons, ['resume', 'stop']);
+    assert.deepEqual([p.main, p.sub], ['resume', 'stop']);
     finishTimer(s.timer);
     const d = miniDisplay(miniView(s, null), T0);
     assert.equal(d.state, 'done');
     assert.equal(d.clock, '00:00');
     assert.equal(d.fraction, 1);
-    assert.deepEqual(d.buttons, ['save', 'discard']);
+    assert.deepEqual([d.main, d.sub], ['save', 'discard']);
   });
 
   it('a running session past its end already shows as done', () => {
@@ -73,8 +72,7 @@ describe('mini timer view', () => {
     s.timer = startTimer(studies.id, 25, T0, NOW);
     const d = miniDisplay(miniView(s, null), T0 + 26 * 60_000);
     assert.equal(d.state, 'done');
-    assert.equal(d.icon, 'check');
-    assert.deepEqual(d.buttons, ['save', 'discard']);
+    assert.deepEqual([d.main, d.sub], ['save', 'discard']);
   });
 
   it('a session whose tracker is gone falls back to the active tracker', () => {
