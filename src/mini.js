@@ -4,7 +4,7 @@
 // (`mini-action`). Between updates it ticks the clock itself from `endsAt`, once a
 // second and only while a session runs. Opened in a normal browser it shows a demo.
 import { miniPage } from './api.js';
-import { miniDisplay, miniNextTickMs } from './miniview.js';
+import { miniDisplay, miniNextTickMs, stepOpacity } from './miniview.js';
 import { SMALL } from './pixelfont.js';
 import { ICONS, drawPixels, pixelIcon, pixelSvg } from './ui/pixels.js';
 import { hexOf } from './ui/theme.js';
@@ -111,6 +111,40 @@ closeBtn.addEventListener('click', () => {
   closeBtn.classList.add('press');
   miniPage.send('close');
 });
+
+// Wheel over it: resting opacity (it's solid while hovered, mini.css). A short % readout
+// shows the level; saved in mini.json shortly after the wheel stops.
+const pctEl = $('pct');
+let opacity = 100;
+let pctTimer = 0;
+let saveTimer = 0;
+/** @param {number} pct */
+function applyOpacity(pct) {
+  opacity = pct;
+  root.style.setProperty('--rest-opacity', String(pct / 100));
+}
+root.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const next = stepOpacity(opacity, e.deltaY);
+  pctEl.textContent = `OPACITY ${next}%`;
+  pctEl.classList.add('show');
+  clearTimeout(pctTimer);
+  pctTimer = window.setTimeout(() => pctEl.classList.remove('show'), 900);
+  if (next === opacity) return;
+  applyOpacity(next);
+  clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    miniPage.setOpacity(opacity).catch((err) => console.error('mini opacity', err));
+  }, 400);
+}, { passive: false });
+// Mouse leaves: drop the readout at once, so the bar fades back to its resting level clean.
+root.addEventListener('mouseleave', () => {
+  clearTimeout(pctTimer);
+  pctEl.classList.add('gone');
+  pctEl.classList.remove('show');
+});
+root.addEventListener('mouseenter', () => pctEl.classList.remove('gone'));
+miniPage.getOpacity().then((p) => applyOpacity(stepOpacity(p, 0))).catch((err) => console.error('mini opacity', err));
 
 // Drag by anything but a button; a double-click brings the main window back.
 root.addEventListener('mousedown', (e) => {

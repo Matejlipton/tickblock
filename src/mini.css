@@ -1,5 +1,6 @@
 /* The mini timer window (mini.html): 200×56, black, a 1px accent border, square
-   corners. --accent = the session's tracker colour (set from mini.js). */
+   corners. --accent = the session's tracker colour (set from mini.js). The window itself is
+   transparent: .mini fades to --rest-opacity (wheel, mini.js) and is solid while hovered. */
 @property --accent { syntax: '<color>'; inherits: true; initial-value: #6bff1f; }
 
 :root {
@@ -14,7 +15,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 100%; height: 100%; background: var(--bg); overflow: hidden; }
+html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
 body { color: var(--text); font-family: var(--mono); user-select: none; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
@@ -23,8 +24,22 @@ button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
   position: relative; width: 100%; height: 100%;
   border: 1px solid var(--accent);
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 0 10px 4px;
+  padding: 0 18px 4px; /* same both sides; the right one leaves the × room */
+  background: var(--bg);
+  opacity: var(--rest-opacity, 1); transition: opacity .25s ease;
 }
+.mini:hover { opacity: 1; }
+
+/* wheel readout: the resting opacity in %, briefly, over the whole bar (not the progress line) */
+.pct {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 4px; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg); color: var(--accent);
+  font-size: 10px; letter-spacing: .08em;
+  opacity: 0; pointer-events: none; transition: opacity .14s;
+}
+.pct.show { opacity: 1; }
+.pct.gone { transition-duration: .05s; } /* mouse left: out at once */
 
 /* left: state icon + tracker name; on hover the buttons take their place */
 .left { position: relative; flex: 1; min-width: 0; height: 24px; }
@@ -48,9 +63,9 @@ button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
   background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .14s, transform .12s var(--pop);
 }
 .close svg.icon { width: 6px; height: 6px; }
-.close svg.icon .on { fill: var(--dim); }
+.close svg.icon .on { fill: color-mix(in srgb, var(--accent) 80%, #fff); transition: fill .12s; }
 .mini:hover .close { opacity: 1; pointer-events: auto; }
-.close:hover svg.icon .on { fill: var(--text); }
+.close:hover svg.icon .on { fill: color-mix(in srgb, var(--accent) 40%, #fff); }
 .close:active, .close.press { transform: scale(.8); }
 
 .btns button {
@@ -86,6 +101,6 @@ svg.icon .on { fill: var(--text); }
 
 @media (prefers-reduced-motion: reduce) {
   :root { transition: none; }
-  .info, .btns, .btns button, .bar i, .close { transition: none; }
+  .mini, .pct, .info, .btns, .btns button, .bar i, .close { transition: none; }
   .mini[data-state="done"] .bar i { animation: none; }
 }

@@ -108,6 +108,10 @@ export const miniPage = core
     send: (action) => window.__TAURI__.event.emit('mini-action', action),
     /** Move the window with the mouse (native move loop). */
     drag: () => window.__TAURI__.window.getCurrentWindow().startDragging(),
+    /** @returns {Promise<number>} saved resting opacity, % */
+    getOpacity: () => core.invoke('mini_get_opacity'),
+    /** @param {number} pct */
+    setOpacity: (pct) => core.invoke('mini_set_opacity', { pct }),
   }
   : {
     isPreview: true,
@@ -115,4 +119,6 @@ export const miniPage = core
     onView: async () => {},
     send: async (/** @type {MiniAction} */ action) => console.log('mini-action', action),
     drag: async () => {},
+    getOpacity: async () => { try { return Number(localStorage.getItem('tickblock-mini-opacity') ?? 100); } catch { return 100; } },
+    setOpacity: async (/** @type {number} */ pct) => { try { localStorage.setItem('tickblock-mini-opacity', String(pct)); } catch { /* private mode */ } },
   };

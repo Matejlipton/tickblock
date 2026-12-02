@@ -3,7 +3,8 @@
 // runs its buttons (`mini-action`); both are plain events between the two pages. This
 // file only builds, places and remembers the window.
 //
-// mini.json in the app config folder holds { open, x, y } (physical px, outer position).
+// mini.json in the app config folder holds { open, x, y, opacity } (x/y in physical px, outer
+// position; opacity in % of the resting look, the wheel sets it, see stepOpacity in miniview.js).
 // It's window state, not tracker data, so it stays out of the Documents data folder.
 // `open` is cleared only when the user closes the mini window, not when the app quits,
 // so it comes back on the next launch.
@@ -30,6 +31,12 @@ pub struct Saved {
     pub open: bool,
     pub x: Option<i32>,
     pub y: Option<i32>,
+    pub opacity: Option<u8>,
+}
+
+/// Resting opacity in %: 20–100, 100 when unset.
+pub fn clamp_opacity(pct: Option<u8>) -> u8 {
+    pct.unwrap_or(100).clamp(20, 100)
 }
 
 /// Managed state: what mini.json holds.
@@ -164,7 +171,8 @@ fn build(app: &AppHandle) -> Result<(), String> {
         .minimizable(false)
         .always_on_top(true)
         .skip_taskbar(true)
-        .background_color(tauri::window::Color(0, 0, 0, 255))
+        .transparent(true) // the page fades itself (mini.css), the desktop shows through
+        .background_color(tauri::window::Color(0, 0, 0, 0))
         .visible(false)
         .build()
         .map_err(|e| e.to_string())?;
@@ -233,6 +241,18 @@ pub fn mini_close(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// The mini page asks for its saved opacity on load (%).
+#[tauri::command]
+pub fn mini_get_opacity(app: AppHandle) -> u8 {
+    clamp_opacity(app.state::<MiniState>().0.lock().ok().and_then(|s| s.opacity))
+}
+
+/// The wheel changed it: remember it.
+#[tauri::command]
+pub fn mini_set_opacity(app: AppHandle, pct: u8) -> Result<(), String> {
+    update(&app, |s| s.opacity = Some(clamp_opacity(Some(pct))))
+}
+
 #[tauri::command]
 pub fn mini_is_open(app: AppHandle) -> bool {
     app.get_webview_window(LABEL).is_some()
@@ -298,8 +318,16 @@ mod tests {
     #[test]
     fn saved_state_reads_old_or_partial_files() {
         let s: Saved = serde_json::from_str(r#"{"open":true}"#).unwrap();
-        assert_eq!(s, Saved { open: true, x: None, y: None });
+        assert_eq!(s, Saved { open: true, x: None, y: None, opacity: None });
         let s: Saved = serde_json::from_str(r#"{"open":false,"x":-5,"y":10,"extra":1}"#).unwrap();
         assert_eq!((s.x, s.y), (Some(-5), Some(10)));
+    }
+
+    #[test]
+    fn opacity_defaults_to_solid_and_stays_in_range() {
+        assert_eq!(clamp_opacity(None), 100);
+        assert_eq!(clamp_opacity(Some(60)), 60);
+        assert_eq!(clamp_opacity(Some(0)), 20);
+        assert_eq!(clamp_opacity(Some(250)), 100);
     }
 }

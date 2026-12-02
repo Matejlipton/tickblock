@@ -61,6 +61,20 @@ export function miniDisplay(v, nowMs) {
   return { clock: '', fraction: 0, icon: null, buttons: [], state: 'off' };
 }
 
+/** The mini timer's resting opacity range and step, in %. */
+export const OPACITY = { min: 20, max: 100, step: 10 };
+
+/**
+ * One wheel notch over the mini timer: up (deltaY < 0) = more solid, down = more see-through,
+ * in 10% steps within 20–100. A bad saved value counts as 100.
+ * @param {number} pct @param {number} deltaY
+ */
+export function stepOpacity(pct, deltaY) {
+  const cur = Number.isFinite(pct) ? Math.round(pct / OPACITY.step) * OPACITY.step : OPACITY.max;
+  const next = deltaY < 0 ? cur + OPACITY.step : deltaY > 0 ? cur - OPACITY.step : cur;
+  return Math.max(OPACITY.min, Math.min(OPACITY.max, next));
+}
+
 /** Milliseconds until the mini clock next changes; null = it doesn't (only a running session ticks). @param {MiniView} v @param {number} nowMs */
 export function miniNextTickMs(v, nowMs) {
   if (v.kind !== 'running' || v.endsAt === null) return null;

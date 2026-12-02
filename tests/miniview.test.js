@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { miniDisplay, miniNextTickMs, miniView } from '../src/miniview.js';
+import { miniDisplay, miniNextTickMs, miniView, stepOpacity } from '../src/miniview.js';
 import { addTracker, newState } from '../src/trackers.js';
 import { finishTimer, pauseTimer, startTimer } from '../src/timer.js';
 import { NOW } from './helpers.js';
@@ -99,5 +99,24 @@ describe('mini timer view', () => {
     s.timer = startTimer(studies.id, 25, T0, NOW);
     const v = miniView(s, null);
     assert.deepEqual(JSON.parse(JSON.stringify(v)), v);
+  });
+});
+
+describe('mini timer opacity', () => {
+  it('wheel up = more solid, down = more see-through, in 10% steps', () => {
+    assert.equal(stepOpacity(100, 100), 90);
+    assert.equal(stepOpacity(50, -100), 60);
+    assert.equal(stepOpacity(50, 0), 50);
+  });
+
+  it('stays within 20–100', () => {
+    assert.equal(stepOpacity(20, 100), 20);
+    assert.equal(stepOpacity(100, -100), 100);
+  });
+
+  it('snaps odd or bad saved values', () => {
+    assert.equal(stepOpacity(57, 100), 50);
+    assert.equal(stepOpacity(Number.NaN, 100), 90);
+    assert.equal(stepOpacity(5, 100), 20);
   });
 });
