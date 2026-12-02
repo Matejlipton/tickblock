@@ -7,7 +7,7 @@ import { $, el } from './ui/dom.js';
 import { closePopover, openPopover } from './ui/popover.js';
 import { render } from './ui/render.js';
 import { closeMenu, isMenuOpen } from './ui/menu.js';
-import { focusRoot } from './ui/focus.js';
+import { bandMini, focusRoot } from './ui/focus.js';
 import { gameRoot } from './ui/game.js';
 import { tabAddButton, tabStrip } from './ui/tabs.js';
 import { enableTabDrag } from './ui/tabdrag.js';
@@ -65,6 +65,8 @@ for (const root of [focusRoot, gameRoot]) {
   });
   root.addEventListener('pointerleave', stopHold);
 }
+// The mini button in the card's header sits outside both roots.
+bandMini.addEventListener('click', act.toggleMini);
 addEventListener('pointerup', stopHold);
 addEventListener('pointercancel', stopHold);
 

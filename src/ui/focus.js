@@ -70,3 +70,4 @@ export function renderFocus() {
 export const shakeFocusTime = () => retrigger(time, 'shake');
 
 export const focusRoot = root;
+export const bandMini = mini;
