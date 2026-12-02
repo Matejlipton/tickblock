@@ -15,11 +15,11 @@ import { ICONS, drawPixels, pixelIcon, pixelSvg } from './pixels.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/* ---------- geometry (screen px; the well is 390 × 212, centred in the card in style.css) ---------- */
+/* ---------- geometry (screen px; the well is 350 × 212, centred in the card in style.css) ---------- */
 const P = 2;                                   // one sprite pixel
 const CELL = 5 * P;                            // one block: a 5 × 5 sprite
 const WALL = 3 * P;
-const PW = 390;
+const PW = 350;
 const PH = 212;
 const WELL_W = COLS * CELL;
 const WELL_X = Math.round((PW - (WELL_W + 2 * WALL)) / 2); // the left wall's outer edge
