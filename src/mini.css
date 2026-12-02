@@ -110,6 +110,36 @@ svg.icon .on { fill: var(--text); }
 .close:hover svg.icon .on { fill: color-mix(in srgb, var(--accent) 40%, #fff); }
 .close:active, .close.press { transform: scale(.8); }
 
+/* Time's up + ✕ asks first (mini.js): the question over KEEP (grey, like the small button)
+   and DISCARD (accent, like the big one), covering the whole bar. */
+.confirm {
+  position: absolute; inset: 0; z-index: 3;
+  display: flex; flex-direction: column; justify-content: center; gap: 7px;
+  padding: 0 14px;
+  background: var(--bg);
+  animation: confirmIn .16s ease-out;
+}
+@keyframes confirmIn { from { opacity: 0; transform: translateY(3px); } }
+.confirm .q { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--text); }
+.confirm .row { display: flex; gap: 6px; }
+.confirm button {
+  flex: 1; height: 24px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 2px;
+  transition: background .12s, border-color .12s, transform .12s var(--pop);
+}
+.confirm button:active, .confirm button.press { transform: scale(.92); }
+.confirm .keep { background: var(--panel); border: 1px solid var(--line-2); }
+.confirm .keep:hover { border-color: var(--accent); }
+.confirm .keep .on { fill: var(--text); }
+.confirm .drop { background: var(--accent); }
+.confirm .drop:hover { background: color-mix(in srgb, var(--accent) 80%, #fff); }
+.confirm .drop .on { fill: #000; }
+.confirm .px-word { display: flex; align-items: center; }
+.confirm .px-word svg { display: block; }
+.confirm .px-word .off { fill: none; }
+.mini:has(.confirm:not([hidden])) .close { display: none; } /* × would sit on the question */
+
 /* Docked under a screen edge (mini.rs), only a 4px strip is on screen: a progress bar.
    Top edge: a horizontal bar over the bottom edge. Left / right edge: a vertical bar on
    the side that stays out, filling bottom to top. Out from under the edge, the ring shows
@@ -133,6 +163,7 @@ svg.icon .on { fill: var(--text); }
 
 @media (prefers-reduced-motion: reduce) {
   :root { transition: none; }
-  .mini, .pct, .name, .btns button, .close, .mini:hover .close, .bar, .vbar { transition: none; }
+  .mini, .pct, .name, .btns button, .confirm button, .close, .mini:hover .close, .bar, .vbar { transition: none; }
+  .confirm { animation: none; }
   .mini[data-state="done"] :is(.ring .prog, .bar i, .vbar i) { animation: none; }
 }

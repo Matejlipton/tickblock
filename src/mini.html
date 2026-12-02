@@ -27,6 +27,14 @@
         <button class="main" id="mainBtn" hidden></button>
       </div>
     </div>
+    <!-- Time's up + ✕: asks before dropping the session (mini.js). -->
+    <div class="confirm" id="confirm" hidden role="alertdialog" aria-labelledby="confirmQ">
+      <span class="q" id="confirmQ" title="Nothing is logged">Discard session?</span>
+      <div class="row">
+        <button class="keep" id="keepBtn" title="Keep it (Esc)" aria-label="Keep the session"></button>
+        <button class="drop" id="dropBtn" title="Discard the session" aria-label="Discard the session, nothing is logged"></button>
+      </div>
+    </div>
     <button class="close" id="closeBtn" title="Close the mini timer" aria-label="Close the mini timer"></button>
     <div class="bar"><i id="fill"></i></div>
     <div class="vbar"><i id="vfill"></i></div>

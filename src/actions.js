@@ -394,15 +394,27 @@ export function listenForTimer() {
 }
 
 /**
- * The "focus done" notification was clicked: SAVE +1 / DISCARD answer the waiting session
- * without opening the window (a money tracker that asks the amount brings it back for the
- * amount box). `open` = the toast itself; the Rust side already showed the window, where
+ * The "focus done" notification was clicked: SAVE +1 answers the waiting session without
+ * opening the window (a money tracker that asks the amount brings it back for the amount
+ * box). DISCARD… asks first: the Rust side already showed the window, and SAVE / DISCARD
+ * opens on the session's tab. `open` = the toast itself; the window is back, where
  * SAVE / DISCARD is waiting. A click after the session was answered in the app does nothing.
  * @param {'save' | 'discard' | 'open'} action
  */
 function focusAction(action) {
   tickFocus(); // the page may not have noticed time running out yet
-  answerDone(action);
+  if (action === 'discard') askDiscard();
+  else answerDone(action);
+}
+
+/** DISCARD… from the notification: show SAVE +1 / DISCARD for the finished session, on its tab. */
+function askDiscard() {
+  const tm = store.state.timer;
+  const t = timerTracker();
+  if (!tm || !t || !isDone(tm) || isAmountOpen()) return;
+  api.showWindow().catch(reportFailure('Show window'));
+  if (activeTracker(store.state).id !== t.id) { switchTracker(t.id); askStopFocus({ afterSlide: true }); }
+  else askStopFocus();
 }
 
 /**
