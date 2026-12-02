@@ -5,7 +5,8 @@
 // card, and this button hides. While another tab has the session it shows that
 // session's time, dimmed, and clicking it goes there. Hovering it shows ‹ › either side
 // of the time (← → too) to pick a one-off length for the next run (store.nextRun).
-// The mini timer button sits just outside the button's top-right corner.
+// The mini timer button sits in the card's header, left of the edit button, while this
+// unit shows (during this tracker's run the well has its own).
 // Read-only: it draws store.state; clicks are wired in main.js via `data-act`.
 import { activeTracker } from '../model.js';
 import { SMALL } from '../pixelfont.js';
@@ -38,9 +39,9 @@ const time = /** @type {HTMLElement} */ (root.querySelector('.ft'));
 const clock = /** @type {HTMLElement} */ (root.querySelector('.ft-clock'));
 const clockSvg = pixelSvg('ft-digits');
 clock.append(clockSvg);
-// The mini timer button, just outside START's top-right corner (ui/minibtn.js).
-const mini = miniButton('fs-mini');
-root.append(mini);
+// The mini timer button in the card's header, left of the edit button (ui/minibtn.js).
+const mini = miniButton('band-btn band-mini');
+$('editBtn').before(mini);
 
 /** Redraw the start button and the focus well. Cheap: called every tick while a timer runs. */
 export function renderFocus() {
@@ -50,6 +51,7 @@ export function renderFocus() {
   const tm = state.timer;
   const mine = !!tm && tm.trackerId === t.id;
   root.hidden = !t.focus.enabled || mine;
+  mini.hidden = root.hidden;
   if (root.hidden) return;
   syncMiniButton(mini);
   const busy = !!tm;
@@ -68,3 +70,4 @@ export function renderFocus() {
 export const shakeFocusTime = () => retrigger(time, 'shake');
 
 export const focusRoot = root;
+export const bandMini = mini;

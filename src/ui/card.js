@@ -50,10 +50,10 @@ export function renderCard(opts) {
   rowWidth = row.clientWidth;
   const { today } = store;
   const t = activeTracker(store.state);
-  const { count, goal, done, pct } = progress(t, today);
+  const { count, goal, done } = progress(t, today);
 
   el.date.textContent = `TODAY · ${dayLabel(parseDayKey(today))}`;
-  el.bandRight.textContent = done ? 'GOAL HIT' : pct === null ? '' : `${pct}%`;
+  el.bandRight.textContent = done ? 'GOAL HIT' : '';
   el.card.classList.toggle('done', done);
 
   el.chip.textContent = goal === null ? 'NO GOAL' : `/ ${goal}`;

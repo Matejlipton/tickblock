@@ -663,12 +663,13 @@ footer {
 .mini-btn:hover { color: var(--text); background: var(--panel-2); }
 .mini-btn:active { transform: scale(.85); }
 .mini-btn.on { color: var(--accent); }
-.focus .mini-btn svg, .game .mini-btn svg { display: block; stroke: currentColor; fill: none; stroke-width: 1.2; }
-.focus .mini-btn .mb-bar, .game .mini-btn .mb-bar { fill: currentColor; stroke: none; }
+.band .mini-btn svg, .game .mini-btn svg { display: block; stroke: currentColor; fill: none; stroke-width: 1.2; }
+.band .mini-btn .mb-bar, .game .mini-btn .mb-bar { fill: currentColor; stroke: none; }
 .mini-btn.pop { animation: miniPop .3s var(--pop); }
 @keyframes miniPop { 40% { transform: scale(1.25); } }
-.fs-mini { position: absolute; top: -14px; right: -15px; width: 13px; height: 13px; }
-.fs-mini svg { width: 12px; height: 12px; }
+.band-mini[hidden] { display: none; }
+.band-mini svg { width: 14px; height: 14px; }
+.today.done .band-mini.on { color: #000; }
 .gm-mini { position: absolute; top: 8px; right: 8px; z-index: 2; width: 18px; height: 18px; }
 .gm-mini svg { width: 14px; height: 14px; }
 .ft { display: flex; align-items: center; gap: 3px; height: 16px; }
