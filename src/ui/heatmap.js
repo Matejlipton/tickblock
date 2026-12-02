@@ -1,4 +1,4 @@
-// 12-week history grid (columns = weeks Mon–Sun) plus the 7-day average.
+// 16-week history grid (columns = weeks Mon–Sun) plus the 7-day average.
 // Each day is a 3×3 mini-grid (no gaps) that fills in checkerboard order with that day's
 // progress (model.js checkerOrder / dayFill); a day that hit its goal is solid,
 // 150%+ is solid in the "super" colour. A day the goal changed gets a ▲/▼ badge on
@@ -9,7 +9,7 @@ import { formatDuration } from '../timer.js';
 import { store } from '../store.js';
 import { $, el, retrigger } from './dom.js';
 
-const WEEKS = 12; // the "LAST 12 WEEKS" band in index.html says the same
+const WEEKS = 16; // the "LAST 16 WEEKS" band in index.html says the same
 const N = 3;
 const ORDER = checkerOrder(N);
 
