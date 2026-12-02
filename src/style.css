@@ -60,7 +60,7 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 .titlebar {
   height: 44px; flex: none;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 0 6px 0 14px;
+  padding: 0 6px;
 }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--muted); }
 /* pointer-events: none lets a drag that starts on the logo reach the drag region behind it */
@@ -76,9 +76,9 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 
 /* ---------- tab strip ---------- */
 .tabs {
-  flex: none; display: flex; gap: 4px; padding: 0 14px 10px;
+  flex: none; display: flex; gap: 4px; padding: 0 6px 10px;
   overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth;
-  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 6px), transparent 100%);
 }
 .tabs::-webkit-scrollbar { display: none; }
 /* Tabs are all the same width at rest (name cut off, no count). Hovering or
@@ -193,7 +193,7 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 .tab-add:hover { color: var(--accent); border-color: var(--accent); }
 .tab-add:active { transform: scale(.9); }
 
-main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14px 10px; min-height: 0; }
+main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 6px 10px; min-height: 0; }
 
 /* ---------- cards ---------- */
 .card { background: var(--panel); border: 1px solid var(--line); }
@@ -398,7 +398,7 @@ html.fold-instant .stats, html.fold-instant .stats .stat { transition: none; }
 /* ---------- footer ---------- */
 footer {
   flex: none; display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 14px; border-top: 1px solid var(--line);
+  padding: 10px 6px; border-top: 1px solid var(--line);
   font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--muted);
 }
 .goal-edit { display: flex; align-items: center; gap: 6px; }

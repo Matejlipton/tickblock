@@ -12,9 +12,9 @@
       {
         "label": "main",
         "title": "Tickblock",
-        "width": 380,
+        "width": 364,
         "height": 730,
-        "minWidth": 380,
+        "minWidth": 364,
         "minHeight": 600,
         "decorations": false,
         "center": true,
