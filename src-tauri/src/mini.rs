@@ -79,9 +79,10 @@ pub fn clamp_opacity(pct: Option<u8>) -> u8 {
 /// Managed state: what mini.json holds.
 pub struct MiniState(Mutex<Saved>);
 
-static MOVE_GEN: AtomicU64 = AtomicU64::new(0);
-/// Bumped on every user move: a pending "drag over?" check that sees a newer one gives up.
-static SETTLE_GEN: AtomicU64 = AtomicU64::new(0);
+/// When the user last moved the window (ms since START).
+static LAST_MOVE: AtomicU64 = AtomicU64::new(0);
+/// The thread that waits for a move to end (save + dock) is running.
+static AFTER_MOVE: AtomicBool = AtomicBool::new(false);
 /// Bumped on every slide: a running slide that sees a newer one stops.
 static SLIDE_GEN: AtomicU64 = AtomicU64::new(0);
 /// Docked and slid in (only the strip shows).
@@ -308,24 +309,6 @@ fn docked_spots(app: &AppHandle, w: &WebviewWindow) -> Option<((i32, i32), (i32,
     (found == edge).then(|| dock_positions(&m, edge, x, y, ww, wh, px(w, STRIP)))
 }
 
-/// After a user move: once the window stands still with the buttons up, dock or undock.
-fn settle_later(app: &AppHandle) {
-    let gen = SETTLE_GEN.fetch_add(1, Ordering::Relaxed) + 1;
-    let app = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(SETTLE_MS));
-        while button_down() {
-            if SETTLE_GEN.load(Ordering::Relaxed) != gen {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        if SETTLE_GEN.load(Ordering::Relaxed) == gen {
-            settle(&app);
-        }
-    });
-}
-
 /// The drag is over: at a free edge → snap to it, dock and slide under it; elsewhere → undock.
 fn settle(app: &AppHandle) {
     let Some(w) = app.get_webview_window(LABEL) else { return };
@@ -490,8 +473,7 @@ fn build(app: &AppHandle) -> Result<(), String> {
     w.on_window_event(move |e| match e {
         // Our own snaps and slides move it too; only the user's moves are saved / docked.
         WindowEvent::Moved(p) if now_ms() >= QUIET_UNTIL.load(Ordering::Relaxed) => {
-            remember_spot(&handle, p.x, p.y);
-            settle_later(&handle);
+            moved(&handle, p.x, p.y);
         }
         // Windows can drop "on top" (after a fullscreen app, for example): ask again.
         WindowEvent::Focused(false) => keep_on_top(&win),
@@ -507,18 +489,41 @@ fn build(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Save where the window was moved to, once it has stopped moving for a moment.
-fn remember_spot(app: &AppHandle, x: i32, y: i32) {
+/// The user moved the window: remember the spot, then (one thread per drag, not per Moved
+/// event) save it once the window stands still SAVE_DELAY_MS, and dock / undock once it has
+/// stood still SETTLE_MS with the buttons up.
+fn moved(app: &AppHandle, x: i32, y: i32) {
     if let Ok(mut s) = app.state::<MiniState>().0.lock() {
         s.x = Some(x);
         s.y = Some(y);
     }
-    let gen = MOVE_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    LAST_MOVE.store(now_ms(), Ordering::Relaxed);
+    if AFTER_MOVE.swap(true, Ordering::AcqRel) {
+        return; // the running thread sees this move
+    }
     let app = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(SAVE_DELAY_MS));
-        if MOVE_GEN.load(Ordering::Relaxed) == gen {
-            let _ = update(&app, |_| {});
+        // the last move each step was done for
+        let (mut settled, mut saved) = (None, None);
+        loop {
+            std::thread::sleep(Duration::from_millis(40));
+            let last = LAST_MOVE.load(Ordering::Relaxed);
+            let still = now_ms().saturating_sub(last);
+            if settled != Some(last) && still >= SETTLE_MS && !button_down() {
+                settle(&app);
+                settled = Some(last);
+            }
+            if saved != Some(last) && still >= SAVE_DELAY_MS {
+                let _ = update(&app, |_| {});
+                saved = Some(last);
+            }
+            if settled == Some(last) && saved == Some(last) {
+                AFTER_MOVE.store(false, Ordering::Release);
+                // A move that came in just now saw the flag still set and left it to us.
+                if LAST_MOVE.load(Ordering::Relaxed) == last || AFTER_MOVE.swap(true, Ordering::AcqRel) {
+                    return;
+                }
+            }
         }
     });
 }

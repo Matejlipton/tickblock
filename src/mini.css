@@ -88,10 +88,10 @@ button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ring rect { fill: none; stroke-width: 2; }
 .ring .track { stroke: var(--track); }
-.ring .prog { stroke: var(--accent); transition: stroke-dasharray .4s linear; }
+.ring .prog { stroke: var(--accent); } /* no transition: it steps once a second, ~0.1px, and easing it repainted ~24 frames a second */
 .mini[data-state="paused"] .ring .prog { opacity: .55; }
-.mini[data-state="done"] .ring .prog { animation: donePulse 1.1s ease-in-out infinite; }
-@keyframes donePulse { 50% { opacity: .35; } }
+.mini[data-state="done"] .ring .prog { animation: donePulse 1.1s steps(1) infinite; }
+@keyframes donePulse { 50% { opacity: .35; } } /* used with steps(1): a blink, 2 repaints a cycle instead of 60 fps for as long as it waits */
 
 /* 5×5 pixel icons (ICONS in ui/pixels.js) */
 svg.icon { display: block; width: 10px; height: 10px; }
@@ -120,19 +120,19 @@ svg.icon .on { fill: var(--text); }
   opacity: 0; pointer-events: none; transition: opacity .14s;
 }
 .bar { left: -1px; right: -1px; bottom: -1px; height: 4px; }
-.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s linear; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); }
 .vbar { top: -1px; bottom: -1px; width: 4px; }
 .mini[data-dock="left"] .vbar { right: -1px; }
 .mini[data-dock="right"] .vbar { left: -1px; }
 .mini[data-dock="top"][data-hidden="true"] .bar,
 .mini[data-dock="left"][data-hidden="true"] .vbar,
 .mini[data-dock="right"][data-hidden="true"] .vbar { opacity: 1; }
-.vbar i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--accent); transition: height .4s linear; }
+.vbar i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--accent); }
 .mini[data-state="paused"] :is(.bar, .vbar) i { opacity: .55; }
-.mini[data-state="done"] :is(.bar, .vbar) i { animation: donePulse 1.1s ease-in-out infinite; }
+.mini[data-state="done"] :is(.bar, .vbar) i { animation: donePulse 1.1s steps(1) infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   :root { transition: none; }
-  .mini, .pct, .name, .btns button, .ring .prog, .close, .mini:hover .close, .bar, .vbar, .bar i, .vbar i { transition: none; }
+  .mini, .pct, .name, .btns button, .close, .mini:hover .close, .bar, .vbar { transition: none; }
   .mini[data-state="done"] :is(.ring .prog, .bar i, .vbar i) { animation: none; }
 }
