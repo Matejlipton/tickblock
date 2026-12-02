@@ -1,0 +1,135 @@
+// @ts-check
+// Entry point of the mini timer window (mini.html). It keeps no state of its own: the
+// main page sends what to show (`mini-view`, see miniview.js) and runs its buttons
+// (`mini-action`). Between updates it ticks the clock itself from `endsAt`, once a
+// second and only while a session runs. Opened in a normal browser it shows a demo.
+import { miniPage } from './api.js';
+import { miniDisplay, miniNextTickMs } from './miniview.js';
+import { SMALL } from './pixelfont.js';
+import { ICONS, drawPixels, pixelIcon, pixelSvg } from './ui/pixels.js';
+import { hexOf } from './ui/theme.js';
+
+const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
+const root = $('mini');
+const nameEl = $('name');
+const stateIcon = $('stateIcon');
+const btns = $('btns');
+const timeBox = $('time');
+const fill = $('fill');
+const closeBtn = $('closeBtn');
+closeBtn.append(pixelIcon(ICONS.close));
+const timeSvg = pixelSvg('clock');
+const TIME_PX = 4;
+
+/** @type {Record<import('./miniview.js').MiniButton, { icon: string[], label: string, title: string }>} */
+const BUTTONS = {
+  start: { icon: ICONS.play, label: 'START', title: 'Start a focus run' },
+  pause: { icon: ICONS.pause, label: '', title: 'Pause' },
+  resume: { icon: ICONS.play, label: '', title: 'Resume' },
+  stop: { icon: ICONS.stop, label: '', title: 'End session (opens SAVE / DISCARD in the main window)' },
+};
+const STATE_ICONS = { play: ICONS.play, pause: ICONS.pause, check: ICONS.check };
+
+/** @type {import('./miniview.js').MiniView | null} */
+let view = null;
+let shown = { icon: '', buttons: '', color: '', name: '' };
+let tickTimer = 0;
+
+function draw() {
+  if (!view) return;
+  const now = Date.now();
+  const d = miniDisplay(view, now);
+  root.dataset.state = d.state;
+  if (view.color !== shown.color) {
+    shown.color = view.color;
+    document.documentElement.style.setProperty('--accent', hexOf(view.color));
+  }
+  if (view.name !== shown.name) {
+    shown.name = view.name;
+    nameEl.textContent = view.name;
+    root.title = view.name;
+  }
+  const icon = d.icon ?? '';
+  if (icon !== shown.icon) {
+    shown.icon = icon;
+    stateIcon.replaceChildren(...(d.icon ? [pixelIcon(STATE_ICONS[d.icon])] : []));
+  }
+  const keys = d.buttons.join(',');
+  if (keys !== shown.buttons) {
+    shown.buttons = keys;
+    btns.replaceChildren(...d.buttons.map((b) => {
+      const spec = BUTTONS[b];
+      const el = document.createElement('button');
+      el.dataset.act = b;
+      el.title = spec.title;
+      el.setAttribute('aria-label', spec.title);
+      el.append(pixelIcon(spec.icon));
+      if (spec.label) el.append(spec.label);
+      return el;
+    }));
+  }
+  if (d.clock) {
+    drawPixels(timeSvg, d.clock, SMALL, TIME_PX);
+    if (timeBox.firstChild !== timeSvg) timeBox.replaceChildren(timeSvg);
+  } else if (!timeBox.querySelector('.txt')) {
+    const txt = document.createElement('span');
+    txt.className = 'txt';
+    txt.textContent = 'NO TIMER';
+    timeBox.replaceChildren(txt);
+  }
+  fill.style.width = `${(d.fraction * 100).toFixed(2)}%`;
+  schedule(now);
+}
+
+/** Wake when the clock's second changes (running only). @param {number} now */
+function schedule(now) {
+  clearTimeout(tickTimer);
+  const ms = view ? miniNextTickMs(view, now) : null;
+  if (ms !== null) tickTimer = window.setTimeout(draw, ms);
+}
+
+/** @param {import('./miniview.js').MiniView} v */
+function show(v) {
+  view = v;
+  draw();
+}
+
+// Buttons: a quick press animation, then the main page does the work.
+btns.addEventListener('click', (e) => {
+  const b = e.target instanceof Element ? e.target.closest('button') : null;
+  if (!(b instanceof HTMLButtonElement) || !b.dataset.act) return;
+  b.classList.remove('press');
+  void b.offsetWidth;
+  b.classList.add('press');
+  setTimeout(() => b.classList.remove('press'), 140);
+  if (e.detail > 0) b.blur();
+  miniPage.send(/** @type {import('./miniview.js').MiniButton} */ (b.dataset.act));
+});
+
+// × closes the mini timer (the main page closes the window and updates ≡ MINI).
+closeBtn.addEventListener('click', () => {
+  closeBtn.classList.add('press');
+  miniPage.send('close');
+});
+
+// Drag by anything but a button; a double-click brings the main window back.
+root.addEventListener('mousedown', (e) => {
+  if (e.button !== 0 || e.detail > 1) return;
+  if (e.target instanceof Element && e.target.closest('button')) return;
+  miniPage.drag();
+});
+root.addEventListener('dblclick', (e) => {
+  if (e.target instanceof Element && e.target.closest('button')) return;
+  miniPage.send('show');
+});
+// After the PC wakes up the page may have missed ticks: redraw at once.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
+
+// Ask for the view only once listening, or the answer could arrive before the listener.
+miniPage.onView(show).then(() => miniPage.hello()).catch((e) => console.error('mini timer events', e));
+
+if (miniPage.isPreview) {
+  // Browser preview: a running demo session; try others from the console with __miniShow({...}).
+  /** @type {any} */ (window).__miniShow = show;
+  show({ kind: 'running', name: 'Studies', color: 'cyan', endsAt: Date.now() + 1477_000, remainingSec: 0, scaleSec: 1500, idleSec: 0 });
+}

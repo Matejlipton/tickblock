@@ -18,7 +18,7 @@ serde_json = "1"
 # The "focus done" toast with SAVE +1 / DISCARD buttons (focus.rs); both already come with Tauri.
 [target.'cfg(windows)'.dependencies]
 tauri-winrt-notification = "0.8"
-windows = { version = "0.62", features = ["UI_Notifications"] }
+windows = { version = "0.62", features = ["UI_Notifications", "Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }  # + the mini timer's Alt-Tab hiding (mini.rs)
 
 [profile.release]
 codegen-units = 1

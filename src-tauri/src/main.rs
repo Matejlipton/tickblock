@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod focus;
+mod mini;
 mod tray;
 
 use serde::Serialize;
@@ -358,6 +359,17 @@ fn show_page(app: &tauri::AppHandle, shown: bool) {
     }
 }
 
+/// Events of every window. The mini timer handles its own (mini.rs).
+fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
+    if window.label() != "main" {
+        return;
+    }
+    if matches!(event, tauri::WindowEvent::Destroyed) {
+        mini::main_closed(window.app_handle());
+    }
+    sleep_when_minimized(window, event);
+}
+
 /// Minimized: hide the page. Restored: show it again.
 fn sleep_when_minimized(window: &tauri::Window, event: &tauri::WindowEvent) {
     if !matches!(event, tauri::WindowEvent::Resized(_)) {
@@ -378,13 +390,15 @@ fn main() {
         // that would save its own state over this one's.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_main(app)))
         .plugin(tauri_plugin_dialog::init())
-        .on_window_event(sleep_when_minimized)
+        .on_window_event(on_window_event)
         .setup(|app| {
             let dir = app.path().document_dir()?.join(DATA_FOLDER);
             fs::create_dir_all(dir.join("backups"))?;
             app.manage(Store { dir, read_only: AtomicBool::new(false) });
             app.manage(focus::start(app.handle().clone()));
             tray::build(app.handle())?;
+            app.manage(mini::start(app.handle()));
+            mini::restore(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -401,7 +415,10 @@ fn main() {
             win_hide,
             win_show,
             win_quit,
-            focus::timer_sync
+            focus::timer_sync,
+            mini::mini_open,
+            mini::mini_close,
+            mini::mini_is_open
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tickblock");

@@ -38,8 +38,23 @@ function tauriApi(core, events) {
     onFocusAction: (cb) => events.listen('focus-action', (/** @type {{ payload: 'save' | 'discard' | 'open' }} */ e) => cb(e.payload)),
     /** Bring the window back from the tray / minimized. */
     showWindow: () => call('win_show'),
+    /** Open / close the mini timer window (remembered across restarts by the Rust side). */
+    miniOpen: () => call('mini_open'),
+    miniClose: () => call('mini_close'),
+    /** @returns {Promise<boolean>} */
+    miniIsOpen: () => call('mini_is_open'),
+    /** What the mini window should show. @param {import('./miniview.js').MiniView} view */
+    sendMiniView: (view) => events.emit('mini-view', view),
+    /** A mini window button (or its double-click: `show`). @param {(action: MiniAction) => void} cb */
+    onMiniAction: (cb) => events.listen('mini-action', (/** @type {{ payload: MiniAction }} */ e) => cb(e.payload)),
+    /** The mini window (re)loaded and needs the current view. @param {() => void} cb */
+    onMiniHello: (cb) => events.listen('mini-hello', () => cb()),
+    /** The mini window was closed some other way than the menu (e.g. Alt+F4). @param {() => void} cb */
+    onMiniClosed: (cb) => events.listen('mini-closed', () => cb()),
   };
 }
+
+/** @typedef {import('./miniview.js').MiniButton | 'show' | 'close'} MiniAction */
 
 function previewApi() {
   const KEY = 'tickblock-preview-v2';
@@ -65,8 +80,39 @@ function previewApi() {
     onTimerWarning: async () => {},
     onFocusAction: async () => {},
     showWindow: async () => {},
+    miniOpen: async () => { throw new Error('The mini timer works in the desktop app'); },
+    miniClose: async () => {},
+    miniIsOpen: async () => false,
+    sendMiniView: async () => {},
+    onMiniAction: async () => {},
+    onMiniHello: async () => {},
+    onMiniClosed: async () => {},
   };
 }
 
 const core = window.__TAURI__ && window.__TAURI__.core;
 export const api = core ? tauriApi(core, window.__TAURI__.event) : previewApi();
+
+/**
+ * The mini timer window's side (src/mini.js): it hears `mini-view` from the main page and
+ * answers with `mini-hello` (on load) and `mini-action` (its buttons). In a browser it
+ * does nothing, and the page shows a demo.
+ */
+export const miniPage = core
+  ? {
+    isPreview: false,
+    hello: () => window.__TAURI__.event.emit('mini-hello'),
+    /** @param {(view: import('./miniview.js').MiniView) => void} cb */
+    onView: (cb) => window.__TAURI__.event.listen('mini-view', (/** @type {{ payload: any }} */ e) => cb(e.payload)),
+    /** @param {MiniAction} action */
+    send: (action) => window.__TAURI__.event.emit('mini-action', action),
+    /** Move the window with the mouse (native move loop). */
+    drag: () => window.__TAURI__.window.getCurrentWindow().startDragging(),
+  }
+  : {
+    isPreview: true,
+    hello: async () => {},
+    onView: async () => {},
+    send: async (/** @type {MiniAction} */ action) => console.log('mini-action', action),
+    drag: async () => {},
+  };

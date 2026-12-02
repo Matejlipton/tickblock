@@ -8,6 +8,7 @@ import {
   removeLastEntry, setGoal, streakInfo, total,
 } from './model.js';
 import { clockText, minutesOfDay } from './manualentry.js';
+import { miniView } from './miniview.js';
 import { formatMoney } from './money.js';
 import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
 import {
@@ -177,16 +178,26 @@ export function focusPrimary() {
   if (tm && isFinished(tm, nowMs())) { finishFocus(); return; } // ran out a moment before the tick noticed
   if (tm && isDone(tm)) { askStopFocus(); return; }
   closeOverlays();
-  if (tm && !isPaused(tm)) {
+  if (tm) { pauseOrResume(tm); return; }
+  s.timer = startTimer(t.id, nextRunMinutes(store.nextRun, t), nowMs(), nowIso());
+  store.nextRun = null; // the pick was for this run only
+  persist();
+  render();
+  kickGame();
+  sfx.focusStart();
+}
+
+/** ❚❚ / ▶ on a session that isn't done: pause it, or carry on. @param {import('./timer.js').Timer} tm */
+function pauseOrResume(tm) {
+  if (!isPaused(tm)) {
     pauseTimer(tm, nowMs());
     persist();
     render();
     sfx.focusPause();
     return;
   }
-  if (tm) resumeTimer(tm, nowMs());
-  else s.timer = startTimer(t.id, nextRunMinutes(store.nextRun, t), nowMs(), nowIso());
-  store.nextRun = null; // the pick was for this run only
+  resumeTimer(tm, nowMs());
+  store.nextRun = null;
   persist();
   render();
   kickGame();
@@ -326,6 +337,7 @@ function finishFocus(whileClosed = false) {
   kickGame();
   sfx.chime();
   syncTaskbar();
+  syncMini();
   if (whileClosed) toast('Session finished while the app was closed', 'white');
   promptDone(switched);
 }
@@ -346,6 +358,7 @@ function promptDone(afterSlide) {
 export function tickFocus() {
   if (!store.loaded) return;
   syncTaskbar(); // also with no session, so SAVE / DISCARD clear the taskbar
+  syncMini();
   const tm = store.state.timer;
   if (!tm) return;
   if (isFinished(tm, nowMs())) { finishFocus(); return; }
@@ -403,6 +416,77 @@ function focusAction(action) {
   }
   // The page's tick is stopped while the window is hidden: tell the taskbar / tray now (✓ off).
   syncTaskbar();
+  syncMini();
+}
+
+/* ---------- mini timer (a small always-on-top window: src/mini.js, src-tauri/src/mini.rs) ---------- */
+// It's only a view: this page sends it what to show and runs its buttons, so the
+// timer's rules stay here. It works with the main window hidden in the tray too.
+
+let sentMini = '';
+let miniFailed = false;
+/** Send the mini window its view, only when it changed (or `force`, after it (re)loaded). @param {boolean} [force] */
+function syncMini(force = false) {
+  if (!store.miniOpen) return;
+  const view = JSON.stringify(miniView(store.state, store.nextRun));
+  if (view === sentMini && !force) return;
+  sentMini = view;
+  api.sendMiniView(JSON.parse(view)).catch((e) => {
+    sentMini = ''; // try again next tick, but only say so once
+    if (!miniFailed) { miniFailed = true; reportFailure('Mini timer')(e); }
+  });
+}
+
+/**
+ * A mini window button. START = ▶ on the active tab; ❚❚ / ▶ work on the session
+ * whatever tab it's on; ■ (also ✓ once time is up) brings the main window back with
+ * SAVE +1 / DISCARD on the session's tab; a double-click (`show`) just brings it back;
+ * × (`close`) closes the mini window, like ≡ MINI.
+ * @param {import('./api.js').MiniAction} action
+ */
+function miniAction(action) {
+  if (action === 'close') { if (store.miniOpen) toggleMini(); return; }
+  tickFocus(); // the page may not have noticed time running out yet (its tick stops while hidden)
+  const tm = store.state.timer;
+  if (action === 'show') {
+    api.showWindow().catch(reportFailure('Show window'));
+  } else if (action === 'start') {
+    if (!tm) focusPrimary();
+  } else if (action === 'pause' || action === 'resume') {
+    if (tm && !isDone(tm) && !isEndOpen() && isPaused(tm) === (action === 'resume')) pauseOrResume(tm);
+  } else if (action === 'stop') {
+    const t = timerTracker();
+    if (tm && t) {
+      api.showWindow().catch(reportFailure('Show window'));
+      if (activeTracker(store.state).id !== t.id) { switchTracker(t.id); askStopFocus({ afterSlide: true }); }
+      else askStopFocus();
+    }
+  }
+  syncTaskbar();
+  syncMini();
+}
+
+/** ≡ MINI / M: open or close the mini window. */
+export async function toggleMini() {
+  try {
+    if (store.miniOpen) await api.miniClose();
+    else await api.miniOpen();
+    store.miniOpen = !store.miniOpen;
+    render();
+    sfx.tick(store.miniOpen ? 1 : -1);
+    syncMini(true);
+  } catch (e) {
+    reportFailure('Mini timer')(e);
+  }
+}
+
+/** On launch: is the mini window open (it reopens by itself)? Then listen to it. */
+export function listenForMini() {
+  const opened = () => { store.miniOpen = true; render(); syncMini(true); };
+  api.miniIsOpen().then((open) => { if (open) opened(); }).catch(reportFailure('Mini timer'));
+  api.onMiniHello(opened).catch(reportFailure('Mini timer events'));
+  api.onMiniAction(miniAction).catch(reportFailure('Mini timer events'));
+  api.onMiniClosed(() => { store.miniOpen = false; render(); }).catch(reportFailure('Mini timer events'));
 }
 
 /** On launch: a session that ran out while the app was closed, or was left waiting, asks SAVE +1 / DISCARD. */

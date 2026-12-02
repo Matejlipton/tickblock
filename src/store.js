@@ -15,6 +15,8 @@ export const store = {
   loaded: false,
   /** The next run's one-off length, picked with ‹ › before starting. Never saved. @type {import('./timer.js').NextRun | null} */
   nextRun: null,
+  /** Whether the mini timer window is open (the Rust side remembers it). Never saved here. */
+  miniOpen: false,
 };
 
 /** Celebrations already shown, as `kind:trackerId:day`, so confetti never repeats. */

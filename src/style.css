@@ -443,6 +443,7 @@ footer {
 .menu button:active { transform: scale(.96); }
 #soundBtn.off .sq { background: var(--dim); }
 #soundBtn.off { color: var(--dim); }
+#miniBtn.off .sq { background: var(--dim); }
 
 /* ---------- tracker editor sheet ---------- */
 /* Covers everything below the tab strip, so tabs (and live colour changes) stay visible. */
