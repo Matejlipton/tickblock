@@ -226,13 +226,13 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 6px
 .today-body.swap-r { animation: swapR .32s var(--pop); }
 @keyframes swapL { from { opacity: 0; transform: translateX(-18px); } }
 @keyframes swapR { from { opacity: 0; transform: translateX(18px); } }
-/* The count row snaps to two shared lines: a 78 px band (= the focus ▶ + time, 13 pixels
-   of 6 px) with 20 px above (14 body padding + 6) and 20 px below (8 + the 12 gap).
+/* The count row snaps to two shared lines: a 69⅓ px band (= the focus ▶ + time, 13 pixels
+   of 5⅓ px) with 20 px above (14 body padding + 6) and 20 px below (8 + the 12 gap).
    The pixel count and the glass fill it top to bottom; the chip / unit and the
    clock / label are matching two-line stacks on its bottom edge (20 px + 6 + 16 px),
    so "/ 4" sits level with 25:00 and the unit level with FOCUS. Same height on
    every tab, so switching never moves the stats/heatmap. */
-.count-row { display: flex; align-items: stretch; gap: 14px; height: 92px; padding: 6px 0 8px; }
+.count-row { display: flex; align-items: stretch; gap: 14px; height: 83.333px; padding: 6px 0 8px; }
 .count-group { display: flex; align-items: flex-end; gap: 14px; min-width: 0; }
 .count { flex: none; line-height: 0; transform-origin: 20% 80%; }
 /* Pixel digits (ui/card.js, src/pixelfont.js): unlit pixels faint, like the timer and the empty glass. */
