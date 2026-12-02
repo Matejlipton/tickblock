@@ -24,6 +24,7 @@ el.soundBtn.addEventListener('click', act.toggleSound);
 el.pin.addEventListener('click', act.togglePin);
 el.fold.addEventListener('click', act.toggleStatsFold);
 $('closeActBtn').addEventListener('click', act.cycleCloseAction);
+el.miniBtn.addEventListener('click', act.toggleMini);
 $('minBtn').addEventListener('click', act.minimizeWindow);
 $('closeBtn').addEventListener('click', act.closeWindow);
 $('exportBtn').addEventListener('click', act.exportHistory);
@@ -175,6 +176,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault(); closePopover(); act.undoOne();
   } else if (key === 'f') {
     e.preventDefault(); closePopover(); act.focusPrimary();
+  } else if (key === 'm') {
+    e.preventDefault(); act.toggleMini();
   }
 });
 
@@ -207,6 +210,7 @@ addEventListener('focus', checkDay);
     act.finishFocusOnBoot();
     act.listenForTimer();
     act.listenForTray();
+    act.listenForMini();
   } catch (e) {
     render();
     toast(`COULDN'T LOAD HISTORY: ${e}`, 'amber');
