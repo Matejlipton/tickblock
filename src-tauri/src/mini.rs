@@ -575,6 +575,14 @@ pub fn mini_set_opacity(app: AppHandle, pct: u8) -> Result<(), String> {
     update(&app, |s| s.opacity = Some(clamp_opacity(Some(pct))))
 }
 
+/// ■ or a double-click: bring the main window up. Asked by the mini page itself, while
+/// Windows still lets this app take the foreground (the click just went to it), and
+/// without waiting for the main page, which sleeps while minimized.
+#[tauri::command]
+pub fn mini_show_main(app: AppHandle) {
+    crate::tray::show_main(&app);
+}
+
 #[tauri::command]
 pub fn mini_is_open(app: AppHandle) -> bool {
     app.get_webview_window(LABEL).is_some()

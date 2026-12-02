@@ -402,6 +402,15 @@ export function listenForTimer() {
  */
 function focusAction(action) {
   tickFocus(); // the page may not have noticed time running out yet
+  answerDone(action);
+}
+
+/**
+ * SAVE +1 / DISCARD for a finished session from outside the window (the notification, the
+ * mini timer's +1 / ✕). Does nothing unless a finished session is waiting.
+ * @param {'save' | 'discard' | 'open'} action
+ */
+function answerDone(action) {
   const tm = store.state.timer;
   const t = timerTracker();
   if (!tm || !t || !isDone(tm) || action === 'open' || isAmountOpen()) return; // amount box open = SAVE already chosen in the app
@@ -439,8 +448,10 @@ function syncMini(force = false) {
 
 /**
  * A mini window button. START = ▶ on the active tab; ❚❚ / ▶ work on the session
- * whatever tab it's on; ■ (also ✓ once time is up) brings the main window back with
- * SAVE +1 / DISCARD on the session's tab; a double-click (`show`) just brings it back;
+ * whatever tab it's on; ■ brings the main window back with SAVE +1 / DISCARD on the
+ * session's tab; once time is up +1 / ✕ save or discard right away, like the
+ * notification; a double-click (`show`) just brings it back (the mini page already asked
+ * Rust to show the window for ■ and `show`; asking again here is harmless);
  * × (`close`) closes the mini window, like ≡ MINI.
  * @param {import('./api.js').MiniAction} action
  */
@@ -452,6 +463,9 @@ function miniAction(action) {
     api.showWindow().catch(reportFailure('Show window'));
   } else if (action === 'start') {
     if (!tm) focusPrimary();
+  } else if (action === 'save' || action === 'discard') {
+    answerDone(action);
+    return; // answerDone already told the taskbar + mini
   } else if (action === 'pause' || action === 'resume') {
     if (tm && !isDone(tm) && !isEndOpen() && isPaused(tm) === (action === 'resume')) pauseOrResume(tm);
   } else if (action === 'stop') {

@@ -119,6 +119,8 @@ export const miniPage = core
     onDock: (cb) => window.__TAURI__.event.listen('mini-dock', (/** @type {{ payload: any }} */ e) => cb(e.payload)),
     /** Slide the docked window out from under its edge (or back). @param {boolean} out @param {boolean} instant */
     slide: (out, instant) => core.invoke('mini_slide', { out, instant }),
+    /** Bring the main window back (out of the tray / minimized) and to the front. */
+    showMain: () => core.invoke('mini_show_main'),
   }
   : {
     isPreview: true,
@@ -131,4 +133,5 @@ export const miniPage = core
     getDock: async () => (/** @type {MiniDock} */ ({ edge: null, hidden: false })),
     onDock: async () => {},
     slide: async () => {},
+    showMain: async () => {},
   };

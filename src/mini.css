@@ -84,6 +84,11 @@ button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .btns button:hover { border-color: var(--accent); }
 .btns button:active, .btns button.press { transform: scale(.88); }
 
+/* +1 (time's up) in pixel letters, in the accent like the done clock */
+.btns .px-word { display: flex; align-items: center; }
+.btns .px-word .on { fill: var(--accent); }
+.btns .px-word .off { fill: none; }
+
 /* 5×5 pixel icons (ICONS in ui/pixels.js) */
 svg.icon { display: block; width: 10px; height: 10px; }
 svg.icon .on { fill: var(--text); }

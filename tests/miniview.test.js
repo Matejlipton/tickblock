@@ -65,7 +65,7 @@ describe('mini timer view', () => {
     assert.equal(d.state, 'done');
     assert.equal(d.clock, '00:00');
     assert.equal(d.fraction, 1);
-    assert.deepEqual(d.buttons, ['stop']);
+    assert.deepEqual(d.buttons, ['save', 'discard']);
   });
 
   it('a running session past its end already shows as done', () => {
@@ -74,6 +74,7 @@ describe('mini timer view', () => {
     const d = miniDisplay(miniView(s, null), T0 + 26 * 60_000);
     assert.equal(d.state, 'done');
     assert.equal(d.icon, 'check');
+    assert.deepEqual(d.buttons, ['save', 'discard']);
   });
 
   it('a session whose tracker is gone falls back to the active tracker', () => {

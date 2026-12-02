@@ -40,12 +40,13 @@ export function miniView(state, nextRun) {
   };
 }
 
-/** @typedef {'start' | 'pause' | 'resume' | 'stop'} MiniButton */
+/** @typedef {'start' | 'pause' | 'resume' | 'stop' | 'save' | 'discard'} MiniButton */
 
 /**
  * The mini window right now: its clock text, how full the bar is (0…1, the same scale as
  * the focus well), the state icon and the buttons shown on hover. A running session past
- * its end shows as done (the main page finishes it a moment later).
+ * its end shows as done (the main page finishes it a moment later); done answers right
+ * there with +1 (save) / ✕ (discard), like the notification.
  * @param {MiniView} v @param {number} nowMs
  * @returns {{ clock: string, fraction: number, icon: 'play' | 'pause' | 'check' | null, buttons: MiniButton[], state: MiniView['kind'] }}
  */
@@ -55,7 +56,7 @@ export function miniDisplay(v, nowMs) {
     const left = Math.max(0, (v.endsAt - nowMs) / 1000);
     if (left > 0) return { clock: formatClock(left), fraction: bar(left), icon: 'play', buttons: ['pause', 'stop'], state: 'running' };
   }
-  if (v.kind === 'running' || v.kind === 'done') return { clock: formatClock(0), fraction: 1, icon: 'check', buttons: ['stop'], state: 'done' };
+  if (v.kind === 'running' || v.kind === 'done') return { clock: formatClock(0), fraction: 1, icon: 'check', buttons: ['save', 'discard'], state: 'done' };
   if (v.kind === 'paused') return { clock: formatClock(v.remainingSec), fraction: bar(v.remainingSec), icon: 'pause', buttons: ['resume', 'stop'], state: 'paused' };
   if (v.kind === 'idle') return { clock: formatClock(v.idleSec), fraction: 0, icon: null, buttons: ['start'], state: 'idle' };
   return { clock: '', fraction: 0, icon: null, buttons: [], state: 'off' };

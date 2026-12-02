@@ -6,7 +6,7 @@
 import { miniPage } from './api.js';
 import { miniDisplay, miniNextTickMs, stepOpacity } from './miniview.js';
 import { SMALL } from './pixelfont.js';
-import { ICONS, drawPixels, pixelIcon, pixelSvg } from './ui/pixels.js';
+import { ICONS, drawPixels, drawWord, pixelIcon, pixelSvg } from './ui/pixels.js';
 import { hexOf } from './ui/theme.js';
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -22,13 +22,17 @@ closeBtn.append(pixelIcon(ICONS.close));
 const timeSvg = pixelSvg('clock');
 const TIME_PX = 4;
 
-/** @type {Record<import('./miniview.js').MiniButton, { icon: string[], label: string, title: string }>} */
+/** `word` = a label in pixel letters instead of an icon. @type {Record<import('./miniview.js').MiniButton, { icon?: string[], word?: string, label?: string, title: string }>} */
 const BUTTONS = {
   start: { icon: ICONS.play, label: 'START', title: 'Start a focus run' },
-  pause: { icon: ICONS.pause, label: '', title: 'Pause' },
-  resume: { icon: ICONS.play, label: '', title: 'Resume' },
-  stop: { icon: ICONS.stop, label: '', title: 'End session (opens SAVE / DISCARD in the main window)' },
+  pause: { icon: ICONS.pause, title: 'Pause' },
+  resume: { icon: ICONS.play, title: 'Resume' },
+  stop: { icon: ICONS.stop, title: 'End session (opens SAVE / DISCARD in the main window)' },
+  save: { word: '+1', title: 'Save +1' },
+  discard: { icon: ICONS.close, title: 'Discard the session' },
 };
+/** These bring the main window up: asked of Rust straight from here, so it works even while the main page sleeps (minimized). */
+const SHOWS_MAIN = new Set(['stop', 'show']);
 const STATE_ICONS = { play: ICONS.play, pause: ICONS.pause, check: ICONS.check };
 
 /** @type {import('./miniview.js').MiniView | null} */
@@ -64,7 +68,12 @@ function draw() {
       el.dataset.act = b;
       el.title = spec.title;
       el.setAttribute('aria-label', spec.title);
-      el.append(pixelIcon(spec.icon));
+      if (spec.icon) el.append(pixelIcon(spec.icon));
+      if (spec.word) {
+        const w = document.createElement('span');
+        drawWord(w, spec.word, SMALL, 2);
+        el.append(w);
+      }
       if (spec.label) el.append(spec.label);
       return el;
     }));
@@ -105,7 +114,9 @@ btns.addEventListener('click', (e) => {
   b.classList.add('press');
   setTimeout(() => b.classList.remove('press'), 140);
   if (e.detail > 0) b.blur();
-  miniPage.send(/** @type {import('./miniview.js').MiniButton} */ (b.dataset.act));
+  const act = /** @type {import('./miniview.js').MiniButton} */ (b.dataset.act);
+  if (SHOWS_MAIN.has(act)) showMain();
+  miniPage.send(act);
 });
 
 // × closes the mini timer (the main page closes the window and updates ≡ MINI).
@@ -156,8 +167,14 @@ root.addEventListener('mousedown', (e) => {
 });
 root.addEventListener('dblclick', (e) => {
   if (e.target instanceof Element && e.target.closest('button')) return;
+  showMain();
   miniPage.send('show');
 });
+
+/** Bring the main window to the front (this window was just clicked, so Windows lets it). */
+function showMain() {
+  miniPage.showMain().catch((err) => console.error('mini show main', err));
+}
 // Edge docking (mini.rs): dropped at the top / left / right edge of the screen it slides
 // under it, leaving only the bar. The cursor on that strip slides it out; Rust slides it
 // back once the cursor has been away a moment.
