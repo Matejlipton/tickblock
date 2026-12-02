@@ -5,8 +5,8 @@
 // card, and this button hides. While another tab has the session it shows that
 // session's time, dimmed, and clicking it goes there. Hovering it shows ‹ › either side
 // of the time (← → too) to pick a one-off length for the next run (store.nextRun).
-// The mini timer button sits in the card's header, left of the edit button, while this
-// unit shows (during this tracker's run the well has its own).
+// The mini timer button sits in the card's header, left of the edit button, on every
+// focus tracker (also during its run).
 // Read-only: it draws store.state; clicks are wired in main.js via `data-act`.
 import { activeTracker } from '../model.js';
 import { SMALL } from '../pixelfont.js';
@@ -51,9 +51,9 @@ export function renderFocus() {
   const tm = state.timer;
   const mine = !!tm && tm.trackerId === t.id;
   root.hidden = !t.focus.enabled || mine;
-  mini.hidden = root.hidden;
+  mini.hidden = !t.focus.enabled;
+  if (!mini.hidden) syncMiniButton(mini);
   if (root.hidden) return;
-  syncMiniButton(mini);
   const busy = !!tm;
   const minutes = nextRunMinutes(store.nextRun, t);
   const text = formatClock(busy ? remainingSec(tm, Date.now()) : minutes * 60);
