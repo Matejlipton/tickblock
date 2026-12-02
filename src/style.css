@@ -639,9 +639,9 @@ footer {
 /* ---------- focus start button: ▶ + length (ui/focus.js) ---------- */
 /* One unit at the right of the count row: the button (44 tall, as wide as the time
    row, its top level with the count's top) with the time (3 × 5 digits of 3.2 px =
-   16 tall) 10 px under it, so it reads as the button's label. Hidden while this
+   16 tall) 9⅓ px under it, its bottom level with the count's bottom, so it reads as the button's label. Hidden while this
    tracker's session is on (the well in the history card has it). */
-.focus { position: relative; margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; height: 78px; }
+.focus { position: relative; margin-left: auto; flex: none; align-self: flex-end; display: flex; flex-direction: column; align-items: center; gap: 9.333px; height: 69.333px; } /* = the count's 13 × 5⅓ px: ▶ top level with its top, time level with its bottom */
 .focus svg, .game svg { stroke: none; } /* pixels are filled squares; the global svg rule strokes line icons */
 /* ▶ START on one line in 2.4 px pixels (3 whole screen pixels at 125% scaling),
    stretched to the time row's width (the unit is as wide as ‹ 25:00 ›). Only the ▶ glows. */
