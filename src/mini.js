@@ -5,7 +5,7 @@
 // second and only while a session runs. Opened in a normal browser it shows a demo.
 import { miniPage } from './api.js';
 import { miniDisplay, miniNextTickMs, stepOpacity } from './miniview.js';
-import { SMALL, fitPixel, layout } from './pixelfont.js';
+import { SMALL, THIN, fitPixel, layout } from './pixelfont.js';
 import { ICONS, drawPixels, drawWord, pixelIcon, pixelSvg } from './ui/pixels.js';
 import { hexOf } from './ui/theme.js';
 
@@ -22,8 +22,9 @@ const vfill = $('vfill');
 const closeBtn = $('closeBtn');
 closeBtn.append(pixelIcon(ICONS.close));
 const timeSvg = pixelSvg('clock');
-/** Pixel size of the time: 5 px, smaller only when a long run ("105:00") wouldn't fit. */
-const TIME_PX = { max: 5, min: 3 };
+/** Pixel size of the time (THIN digits): 2⅔ px = 4 screen pixels at 150%, shrinking in ⅔ steps
+    only when a long run ("105:00") wouldn't fit. */
+const TIME_PX = { max: 8 / 3, min: 2, step: 2 / 3 };
 
 /** `word` = a label in pixel letters instead of an icon. @type {Record<import('./miniview.js').MiniButton, { icon?: string[], word?: string, title: string }>} */
 const BUTTONS = {
@@ -77,7 +78,7 @@ function draw() {
   if (d.clock) {
     if (timeBox.firstChild !== timeSvg) timeBox.replaceChildren(timeSvg);
     const avail = timeBox.clientWidth; // what's left beside the buttons
-    drawPixels(timeSvg, d.clock, SMALL, fitPixel(layout(d.clock, SMALL).cols, avail, TIME_PX.max, TIME_PX.min));
+    drawPixels(timeSvg, d.clock, THIN, fitPixel(layout(d.clock, THIN).cols, avail, TIME_PX.max, TIME_PX.min, TIME_PX.step));
   } else if (!timeBox.querySelector('.txt-off')) {
     const txt = document.createElement('span');
     txt.className = 'txt-off';

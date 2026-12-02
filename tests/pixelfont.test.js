@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { BIG, SMALL, canDraw, fitPixel, layout } from '../src/pixelfont.js';
+import { BIG, SMALL, THIN, canDraw, fitPixel, layout } from '../src/pixelfont.js';
 
 const DIGITS = '0123456789'.split('');
 
 describe('pixel fonts', () => {
-  for (const [name, font, w, h] of /** @type {const} */ ([['BIG', BIG, 7, 13], ['SMALL', SMALL, 3, 5]])) {
+  for (const [name, font, w, h] of /** @type {const} */ ([['BIG', BIG, 7, 13], ['SMALL', SMALL, 3, 5], ['THIN', THIN, 5, 7]])) {
     it(`${name} has every digit at ${w}×${h}, only 0/1, all different`, () => {
       const seen = new Set();
       for (const d of DIGITS) {
@@ -19,6 +19,12 @@ describe('pixel fonts', () => {
       assert.equal(seen.size, DIGITS.length);
     });
   }
+
+  it('THIN has a colon and fits a long run in the mini timer', () => {
+    assert.equal(THIN[':'].length, 7);
+    assert.equal(layout('105:00', THIN).cols, 5 * 5 + 1 + 5);
+    assert.ok(layout('105:00', THIN).cols * (8 / 3) <= 122); // the room beside the ring
+  });
 
   it('BIG is 13 pixels tall: 13 × 6 px = the count row 78 px band', () => {
     assert.equal(BIG[0].length * 6, 78);

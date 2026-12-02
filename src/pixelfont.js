@@ -1,5 +1,6 @@
 // @ts-check
-// Pixel digits for the card: the big count (BIG) and the focus timer (SMALL).
+// Pixel digits for the card: the big count (BIG) and the focus timer (SMALL), plus
+// the mini timer's thin clock digits (THIN).
 // Both are the same square-pixel look as the blocks, heatmap and focus well.
 // Pure (no DOM) — drawn by ui/pixels.js, tested in tests/pixelfont.test.js.
 
@@ -60,6 +61,22 @@ export const BIG = {
   7: bands(FULL, RIGHT, RIGHT, RIGHT, RIGHT),
   8: bands(FULL, BOTH, FULL, BOTH, FULL),
   9: bands(FULL, BOTH, FULL, RIGHT, FULL),
+};
+
+/** 5×7 digits with thin 1-pixel strokes and rounded corners, for the mini timer's clock
+    (look "G", picked from a mock 2026-12-02: the 3×5 ones felt cramped there). */
+export const THIN = {
+  0: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  3: ['11111', '00010', '00100', '00010', '00001', '10001', '01110'],
+  4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  6: ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+  7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+  ':': ['0', '0', '1', '0', '1', '0', '0'],
 };
 
 /**
