@@ -76,7 +76,7 @@ function setStat(node, value, animate) {
 
 // Value sizes, biggest first. All four tiles share one: the biggest at which every value
 // fits its tile, so the row never mixes sizes. Measured, since characters differ in width.
-const SIZES = el.streakStat.closest('.stats.small') ? [13, 12, 11, 10, 9] : [28, 26, 24, 22, 20, 18, 16, 14];
+const SIZES = el.streakStat.closest('.stats.small') ? [24, 22, 20, 18, 16, 14, 12] : [28, 26, 24, 22, 20, 18, 16, 14];
 const values = [el.streak, el.best, el.week, el.total];
 const fits = (/** @type {HTMLElement} */ n) => n.scrollWidth <= n.clientWidth;
 

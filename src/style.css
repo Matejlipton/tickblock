@@ -286,32 +286,21 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 6px
 /* 44 tall like ▶ START; the 10 px it gave up is room above and below (window stays 730). */
 .actions { display: flex; gap: 8px; margin: 5px 0; }
 .btn-add {
-  flex: 1; height: 44px; background: var(--accent); color: #000;
-  font-family: var(--mono); font-size: 16px; font-weight: 700; letter-spacing: .08em;
-  display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
-  transition: transform .12s var(--pop), filter .15s, box-shadow .2s;
+  flex: 1; height: 44px; border: 3px solid var(--accent); background: transparent; color: var(--text);
+  font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: .08em;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px;
+  transition: transform .12s var(--pop), background .15s, box-shadow .2s;
   box-shadow: 0 0 0 0 transparent;
 }
-.btn-add:hover { filter: brightness(1.08); box-shadow: 0 0 28px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
-.add-chev { display: block; transition: transform .2s var(--pop); }
+.btn-add:hover { background: color-mix(in srgb, var(--accent) 14%, #000); box-shadow: 0 0 28px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
+#addLabel { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.add-chev { display: block; flex: none; transition: transform .2s var(--pop); }
 .btn-add:hover .add-chev { transform: translateX(2.667px); }
-/* Pixel button labels (ui/pixels.js drawWord): ▶ START, +1 SESSIONS, UNDO. Text that
-   the font can't spell stays normal text (ui/card.js). */
-.px-word { display: flex; align-items: center; }
-.px-word svg, .add-chev svg { stroke: none; } /* filled squares; the global svg rule strokes line icons */
-.px-word .off, .add-chev .off { fill: transparent; }
-:is(.btn-add, .btn-ghost) .on { fill: #000; }
-/* letter wave: on hover each letter hops up one pixel in turn (whole-pixel steps),
-   once every 2.6 s */
-:is(.focus:not(.busy) .fs-btn, .btn-add, .btn-ghost:enabled):is(:hover, :focus-visible) .px-letter {
-  animation: pxHop 2.6s steps(1) calc(var(--i) * 70ms) infinite;
-}
-@keyframes pxHop { 0% { translate: 0 calc(-1 * var(--px)); } 6%, 100% { translate: 0; } }
-@media (prefers-reduced-motion: reduce) { .px-letter { animation: none !important; } }
+/* +1 SESSIONS and UNDO: Cascadia Mono 15px bold, wide spacing (▶ START keeps its pixel letters). */
 .btn-add:active, .btn-add.press { transform: scale(.96); }
 .btn-ghost {
   height: 44px; padding: 0 16px; background: var(--text); color: #000;
-  font-family: var(--mono); font-size: 13px; letter-spacing: .08em; transition: transform .12s var(--pop), opacity .15s;
+  font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: .08em; transition: transform .12s var(--pop), opacity .15s;
 }
 .btn-ghost:hover { opacity: .88; }
 .btn-ghost:active { transform: scale(.94); }
@@ -325,7 +314,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 6px
 .stat .lbl .sq { width: 8px; height: 8px; }
 /* One size for all four values (fitStats in ui/stats.js); the row keeps 28px of height whatever the size,
    so a smaller value never pulls the line under it up. Its box is as wide as the text, to measure it. */
-.stat .v { width: max-content; max-width: 100%; height: 28px; font-size: 28px; font-weight: 500; line-height: 28px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.stat .v { width: max-content; max-width: 100%; white-space: nowrap; height: 28px; font-size: 28px; font-weight: 500; line-height: 28px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .stat .sub { max-width: 100%; font-family: var(--mono); font-size: 9px; letter-spacing: .08em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat .v.tick { animation: bump .42s var(--pop); }
 
@@ -353,12 +342,11 @@ html.fold-instant .stats, html.fold-instant .stats .stat { transition: none; }
 #streakStat.alive .v { color: var(--orange); }
 #streakStat.at-risk .sub { color: var(--orange); }
 
-/* Experiment (feature/stats-in-band): small tiles. Label over value, no sub line; the row gets much shorter
-   (fold.js measures it, so folding still matches). */
-.stats.small .stat { padding: 6px 6px 5px; gap: 3px; }
-.stats.small .stat .lbl { font-size: 8px; gap: 4px; }
-.stats.small .stat .lbl .sq { width: 6px; height: 6px; }
-.stats.small .stat .v { height: 13px; line-height: 13px; font-size: 13px; font-weight: 600; letter-spacing: 0; }
+/* Experiment (feature/stats-in-band): near-square tiles, label over value. Label over value, no sub line
+   (fold.js measures the row, so folding still matches). */
+.stats.small .stat { height: 70px; justify-content: center; padding: 6px; gap: 8px; } /* a little shorter than square, text in the middle */
+.stats.small .stat .lbl { font-size: 10px; font-weight: 600; gap: 5px; }
+.stats.small .stat .v { height: 24px; line-height: 24px; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
 .stats.small .stat .sub { display: none; }
 
 /* ---------- history ---------- */
@@ -651,16 +639,19 @@ footer {
 .focus { position: relative; margin-left: auto; flex: none; align-self: flex-end; display: flex; flex-direction: column; align-items: center; gap: 9.333px; height: 69.333px; } /* = the count's 13 × 5⅓ px: ▶ top level with its top, time level with its bottom */
 .focus svg, .game svg { stroke: none; } /* pixels are filled squares; the global svg rule strokes line icons */
 /* ▶ START on one line in 2.4 px pixels (3 whole screen pixels at 125% scaling),
-   stretched to the time row's width (the unit is as wide as ‹ 25:00 ›). Only the ▶ glows. */
+   stretched to the time row's width (the unit is as wide as ‹ 25:00 ›). A solid accent
+   block with black letters, styled like the +1 button. */
 .fs-btn {
   align-self: stretch; height: 44px; display: flex; align-items: center; justify-content: center; gap: 4.8px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  transition: transform .12s var(--pop), background .15s, border-color .15s;
+  background: var(--accent);
+  transition: transform .12s var(--pop), filter .15s, box-shadow .2s;
+  box-shadow: 0 0 0 0 transparent;
 }
-.fs-btn:hover { background: color-mix(in srgb, var(--accent) 14%, #000); border-color: var(--accent); }
+.fs-btn:hover { filter: brightness(1.08); box-shadow: 0 0 28px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
 .fs-btn:active { transform: scale(.95); }
-.fs-btn .icon { width: 12px; height: 12px; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 70%, transparent)); }
-.fs-btn .on { fill: var(--accent); }
+.fs-btn .icon { width: 12px; height: 12px; }
+.fs-word { display: flex; align-items: center; } /* START in pixel letters (ui/pixels.js drawWord) */
+.fs-btn .on { fill: #000; }
 .fs-btn .off { fill: transparent; }
 .focus.busy .fs-btn { opacity: var(--fade); }
 .focus.busy .fs-word { display: none; } /* another tab's session: the ▶ only goes there, it doesn't start */

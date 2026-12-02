@@ -1,5 +1,5 @@
 // The focus start button on the card, at the right of the count row: ▶ START in small
-// pixel letters (they hop in a wave on hover), as wide as the session length under it
+// pixel letters, as wide as the session length under it
 // in pixel digits. Click (or F) starts a session; from then
 // on the session lives in the focus well (ui/game.js), which takes over the history
 // card, and this button hides. While another tab has the session it shows that
@@ -30,7 +30,7 @@ root.innerHTML =
   '<button class="ft-arrow" data-act="more" aria-label="One minute more for the next run" title="+1 min (→)">›</button>' +
   '</div>';
 const button = /** @type {HTMLButtonElement} */ (root.querySelector('.fs-btn'));
-// ▶ START, one svg per letter so each can hop in turn on hover (the letter wave).
+// ▶ START in pixel letters (+1 / UNDO are bold mono text).
 const word = document.createElement('span');
 word.className = 'fs-word';
 drawWord(word, 'START', SMALL, WORD_PX);
