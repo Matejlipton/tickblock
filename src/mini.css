@@ -1,5 +1,5 @@
-/* The mini timer window (mini.html): 200×56, black, a 1px accent border, square
-   corners. --accent = the session's tracker colour (set from mini.js). The window itself is
+/* The mini timer window (mini.html): 200×64, black, a 1px accent border, slightly
+   rounded corners (3px, the user's pick; the main window stays square). --accent = the session's tracker colour (set from mini.js). The window itself is
    transparent: .mini fades to --rest-opacity (wheel, mini.js) and is solid while hovered. */
 @property --accent { syntax: '<color>'; inherits: true; initial-value: #6bff1f; }
 
@@ -25,6 +25,7 @@ button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
   border: 1px solid var(--accent);
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 0 18px 4px; /* same both sides; the right one leaves the × room */
+  border-radius: 3px; overflow: hidden; /* the window is transparent: the corners show the desktop */
   background: var(--bg);
   opacity: var(--rest-opacity, 1); transition: opacity .25s ease;
 }
@@ -43,7 +44,11 @@ button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 
 /* left: state icon + tracker name; on hover the buttons take their place */
 .left { position: relative; flex: 1; min-width: 0; height: 24px; }
-.info, .btns { position: absolute; inset: 0; display: flex; align-items: center; transition: opacity .14s, transform .18s var(--pop); }
+.info, .btns { position: absolute; inset: 0; display: flex; align-items: center; }
+/* back to the name when the mouse leaves: a short wait, then a slow ease (the swap in on
+   hover stays quick, below) */
+.info, .btns { transition: opacity .4s ease .3s, transform .45s ease .3s; }
+.mini:hover .info, .mini:hover .btns { transition: opacity .14s, transform .18s var(--pop); }
 .info { gap: 6px; }
 .state { display: flex; flex: none; }
 .state:empty { display: none; }
@@ -60,18 +65,19 @@ button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .close {
   position: fixed; top: 2px; right: 2px; width: 12px; height: 12px; z-index: 2;
   display: flex; align-items: center; justify-content: center;
-  background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .14s, transform .12s var(--pop);
+  border-radius: 2px;
+  background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .4s ease .3s, transform .12s var(--pop); /* fades with the buttons */
 }
 .close svg.icon { width: 6px; height: 6px; }
 .close svg.icon .on { fill: color-mix(in srgb, var(--accent) 80%, #fff); transition: fill .12s; }
-.mini:hover .close { opacity: 1; pointer-events: auto; }
+.mini:hover .close { opacity: 1; pointer-events: auto; transition: opacity .14s, transform .12s var(--pop); }
 .close:hover svg.icon .on { fill: color-mix(in srgb, var(--accent) 40%, #fff); }
 .close:active, .close.press { transform: scale(.8); }
 
 .btns button {
   height: 24px; min-width: 28px; padding: 0 7px;
   display: flex; align-items: center; justify-content: center; gap: 5px;
-  border: 1px solid var(--line-2); background: var(--panel);
+  border: 1px solid var(--line-2); border-radius: 2px; background: var(--panel);
   font-size: 10px; letter-spacing: .08em;
   transition: border-color .12s, transform .12s var(--pop);
 }
@@ -99,8 +105,26 @@ svg.icon .on { fill: var(--text); }
 .mini[data-state="done"] .bar i { animation: donePulse 1.1s ease-in-out infinite; }
 @keyframes donePulse { 50% { opacity: .35; } }
 
+/* Docked under a screen edge (mini.rs), only a 4px strip is on screen: the progress bar.
+   Top edge: the bar covers the bottom border so the strip is all bar. Left / right edge:
+   a vertical bar on the side that stays out, filling bottom to top. */
+.mini[data-hidden="true"] { border-radius: 0; overflow: visible; } /* a straight strip */
+.mini[data-dock="top"][data-hidden="true"] .bar { left: -1px; right: -1px; bottom: -1px; }
+.vbar {
+  position: absolute; top: -1px; bottom: -1px; width: 4px; z-index: 3;
+  background: color-mix(in srgb, var(--accent) 18%, #000);
+  opacity: 0; pointer-events: none; transition: opacity .14s;
+}
+.mini[data-dock="left"] .vbar { right: -1px; }
+.mini[data-dock="right"] .vbar { left: -1px; }
+.mini[data-dock="left"][data-hidden="true"] .vbar,
+.mini[data-dock="right"][data-hidden="true"] .vbar { opacity: 1; }
+.vbar i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--accent); transition: height .4s linear; }
+.mini[data-state="paused"] .vbar i { opacity: .55; }
+.mini[data-state="done"] .vbar i { animation: donePulse 1.1s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   :root { transition: none; }
-  .mini, .pct, .info, .btns, .btns button, .bar i, .close { transition: none; }
-  .mini[data-state="done"] .bar i { animation: none; }
+  .mini, .pct, .info, .btns, .mini:hover .info, .mini:hover .btns, .btns button, .bar i, .close, .mini:hover .close, .vbar, .vbar i { transition: none; }
+  .mini[data-state="done"] .bar i, .mini[data-state="done"] .vbar i { animation: none; }
 }

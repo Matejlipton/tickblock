@@ -420,7 +420,9 @@ fn main() {
             mini::mini_close,
             mini::mini_is_open,
             mini::mini_get_opacity,
-            mini::mini_set_opacity
+            mini::mini_set_opacity,
+            mini::mini_get_dock,
+            mini::mini_slide
         ])
         .run(tauri::generate_context!())
         .expect("error while running Tickblock");

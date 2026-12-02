@@ -98,6 +98,7 @@ export const api = core ? tauriApi(core, window.__TAURI__.event) : previewApi();
  * answers with `mini-hello` (on load) and `mini-action` (its buttons). In a browser it
  * does nothing, and the page shows a demo.
  */
+/** @typedef {{ edge: 'top' | 'left' | 'right' | null, hidden: boolean }} MiniDock */
 export const miniPage = core
   ? {
     isPreview: false,
@@ -112,6 +113,12 @@ export const miniPage = core
     getOpacity: () => core.invoke('mini_get_opacity'),
     /** @param {number} pct */
     setOpacity: (pct) => core.invoke('mini_set_opacity', { pct }),
+    /** @returns {Promise<MiniDock>} which screen edge it's docked to, and whether it's slid under it */
+    getDock: () => core.invoke('mini_get_dock'),
+    /** @param {(dock: MiniDock) => void} cb */
+    onDock: (cb) => window.__TAURI__.event.listen('mini-dock', (/** @type {{ payload: any }} */ e) => cb(e.payload)),
+    /** Slide the docked window out from under its edge (or back). @param {boolean} out @param {boolean} instant */
+    slide: (out, instant) => core.invoke('mini_slide', { out, instant }),
   }
   : {
     isPreview: true,
@@ -121,4 +128,7 @@ export const miniPage = core
     drag: async () => {},
     getOpacity: async () => { try { return Number(localStorage.getItem('tickblock-mini-opacity') ?? 100); } catch { return 100; } },
     setOpacity: async (/** @type {number} */ pct) => { try { localStorage.setItem('tickblock-mini-opacity', String(pct)); } catch { /* private mode */ } },
+    getDock: async () => (/** @type {MiniDock} */ ({ edge: null, hidden: false })),
+    onDock: async () => {},
+    slide: async () => {},
   };

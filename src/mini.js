@@ -16,6 +16,7 @@ const stateIcon = $('stateIcon');
 const btns = $('btns');
 const timeBox = $('time');
 const fill = $('fill');
+const vfill = $('vfill');
 const closeBtn = $('closeBtn');
 closeBtn.append(pixelIcon(ICONS.close));
 const timeSvg = pixelSvg('clock');
@@ -78,6 +79,7 @@ function draw() {
     timeBox.replaceChildren(txt);
   }
   fill.style.width = `${(d.fraction * 100).toFixed(2)}%`;
+  vfill.style.height = fill.style.width;
   schedule(now);
 }
 
@@ -156,6 +158,21 @@ root.addEventListener('dblclick', (e) => {
   if (e.target instanceof Element && e.target.closest('button')) return;
   miniPage.send('show');
 });
+// Edge docking (mini.rs): dropped at the top / left / right edge of the screen it slides
+// under it, leaving only the bar. The cursor on that strip slides it out; Rust slides it
+// back once the cursor has been away a moment.
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+/** @param {import('./api.js').MiniDock} d */
+function setDock(d) {
+  if (d.edge) root.dataset.dock = d.edge;
+  else delete root.dataset.dock;
+  root.dataset.hidden = String(Boolean(d.edge && d.hidden));
+}
+root.addEventListener('mouseenter', () => {
+  if (root.dataset.hidden === 'true') miniPage.slide(true, reduceMotion.matches).catch((err) => console.error('mini slide', err));
+});
+miniPage.onDock(setDock).then(() => miniPage.getDock()).then(setDock).catch((err) => console.error('mini dock', err));
+
 // After the PC wakes up the page may have missed ticks: redraw at once.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
 
@@ -165,5 +182,6 @@ miniPage.onView(show).then(() => miniPage.hello()).catch((e) => console.error('m
 if (miniPage.isPreview) {
   // Browser preview: a running demo session; try others from the console with __miniShow({...}).
   /** @type {any} */ (window).__miniShow = show;
+  /** @type {any} */ (window).__miniDock = (/** @type {'top' | 'left' | 'right' | null} */ edge, hidden = true) => setDock({ edge, hidden });
   show({ kind: 'running', name: 'Studies', color: 'cyan', endsAt: Date.now() + 1477_000, remainingSec: 0, scaleSec: 1500, idleSec: 0 });
 }

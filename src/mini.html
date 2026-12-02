@@ -8,7 +8,8 @@
 </head>
 <body>
   <!-- The mini timer (mini.js): a view of the focus session. Drag it anywhere but the
-       buttons; double-click brings the main window back. -->
+       buttons; double-click brings the main window back. Docked under a screen edge only
+       the progress bar shows (.bar at the top edge, .vbar at the left / right one). -->
   <div class="mini" id="mini" data-state="off">
     <div class="left">
       <div class="info">
@@ -20,6 +21,7 @@
     </div>
     <div class="time" id="time"></div>
     <div class="bar"><i id="fill"></i></div>
+    <div class="vbar"><i id="vfill"></i></div>
     <div class="pct" id="pct" aria-live="polite"></div>
   </div>
   <script type="module" src="mini.js"></script>
