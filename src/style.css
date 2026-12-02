@@ -444,7 +444,6 @@ footer {
 .menu button:active { transform: scale(.96); }
 #soundBtn.off .sq { background: var(--dim); }
 #soundBtn.off { color: var(--dim); }
-#miniBtn.off .sq { background: var(--dim); }
 
 /* ---------- tracker editor sheet ---------- */
 /* Covers everything below the tab strip, so tabs (and live colour changes) stay visible. */
@@ -657,6 +656,21 @@ footer {
 .fs-btn .off { fill: transparent; }
 .focus.busy .fs-btn { opacity: var(--fade); }
 .focus.busy .fs-word { display: none; } /* another tab's session: the ▶ only goes there, it doesn't start */
+/* The mini timer button (ui/minibtn.js): a line icon, grey, accent while the mini is open.
+   On the card it sits just outside START's top-right corner, in the card's padding; in the
+   well, in the history card's top-right corner. */
+.mini-btn { display: grid; place-items: center; color: var(--muted); transition: color .15s, background .15s, transform .12s var(--pop); }
+.mini-btn:hover { color: var(--text); background: var(--panel-2); }
+.mini-btn:active { transform: scale(.85); }
+.mini-btn.on { color: var(--accent); }
+.focus .mini-btn svg, .game .mini-btn svg { display: block; stroke: currentColor; fill: none; stroke-width: 1.2; }
+.focus .mini-btn .mb-bar, .game .mini-btn .mb-bar { fill: currentColor; stroke: none; }
+.mini-btn.pop { animation: miniPop .3s var(--pop); }
+@keyframes miniPop { 40% { transform: scale(1.25); } }
+.fs-mini { position: absolute; top: -14px; right: -15px; width: 13px; height: 13px; }
+.fs-mini svg { width: 12px; height: 12px; }
+.gm-mini { position: absolute; top: 8px; right: 8px; z-index: 2; width: 18px; height: 18px; }
+.gm-mini svg { width: 14px; height: 14px; }
 .ft { display: flex; align-items: center; gap: 3px; height: 16px; }
 .ft-clock { display: flex; justify-content: center; }
 .ft-digits, .gm-digits, .gm-n { display: block; overflow: visible; }

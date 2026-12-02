@@ -23,6 +23,7 @@ import { FOLD_MS, foldDelta } from './ui/fold.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
 import { cancelEnd, endKey, focusedLabel, hideEnd, isEndOpen, openEnd } from './ui/endsession.js';
 import { renderFocus, shakeFocusTime } from './ui/focus.js';
+import { popMiniButtons } from './ui/minibtn.js';
 import { gameCenter, kickGame, shakeGameTime } from './ui/game.js';
 import { closeLog, isLogOpen, openLog, submitLog } from './ui/logentry.js';
 import { closePopover, popoverKey } from './ui/popover.js';
@@ -464,7 +465,7 @@ function syncMini(force = false) {
  * session's tab; once time is up +1 / ✕ save or discard right away, like the
  * notification; a double-click (`show`) just brings it back (the mini page already asked
  * Rust to show the window for ■ and `show`; asking again here is harmless);
- * × (`close`) closes the mini window, like ≡ MINI.
+ * × (`close`) closes the mini window, like its button on the card.
  * @param {import('./api.js').MiniAction} action
  */
 function miniAction(action) {
@@ -492,13 +493,14 @@ function miniAction(action) {
   syncMini();
 }
 
-/** ≡ MINI / M: open or close the mini window. */
+/** The mini button (on the card / in the well) or M: open or close the mini window. */
 export async function toggleMini() {
   try {
     if (store.miniOpen) await api.miniClose();
     else await api.miniOpen();
     store.miniOpen = !store.miniOpen;
     render();
+    popMiniButtons();
     sfx.tick(store.miniOpen ? 1 : -1);
     syncMini(true);
   } catch (e) {

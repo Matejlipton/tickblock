@@ -26,8 +26,6 @@ export function render(opts = {}) {
   el.soundLbl.textContent = settings.sound ? 'SOUND' : 'MUTED';
   el.pin.classList.toggle('on', settings.pinned);
   el.closeActLbl.textContent = `X: ${settings.closeAction.toUpperCase()}`;
-  el.miniBtn.classList.toggle('off', !store.miniOpen);
-  el.miniLbl.textContent = store.miniOpen ? 'MINI: ON' : 'MINI: OFF';
   syncFold(settings.statsFolded);
   el.fold.setAttribute('aria-expanded', String(!settings.statsFolded));
   el.fold.title = settings.statsFolded ? 'Show stats' : 'Fold stats';

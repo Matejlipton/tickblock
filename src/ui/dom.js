@@ -13,7 +13,7 @@ export const el = {
   bestSub: $('bestSub'), weekSub: $('weekSub'), totalSub: $('totalSub'),
   heat: $('heatmap'), avg: $('avg'),
   goalVal: $('goalVal'), soundBtn: $('soundBtn'), soundLbl: $('soundLbl'), pin: $('pinBtn'),
-  closeActLbl: $('closeActLbl'), fold: $('foldBtn'), miniBtn: $('miniBtn'), miniLbl: $('miniLbl'),
+  closeActLbl: $('closeActLbl'), fold: $('foldBtn'),
   pop: $('popover'), popDate: $('popDate'), popGoal: $('popGoal'), popCount: $('popCount'),
   flash: $('flash'), hint: $('hint'),
 };

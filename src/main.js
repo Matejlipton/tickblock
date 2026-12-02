@@ -24,7 +24,6 @@ el.soundBtn.addEventListener('click', act.toggleSound);
 el.pin.addEventListener('click', act.togglePin);
 el.fold.addEventListener('click', act.toggleStatsFold);
 $('closeActBtn').addEventListener('click', act.cycleCloseAction);
-el.miniBtn.addEventListener('click', act.toggleMini);
 $('minBtn').addEventListener('click', act.minimizeWindow);
 $('closeBtn').addEventListener('click', act.closeWindow);
 $('exportBtn').addEventListener('click', act.exportHistory);
@@ -51,6 +50,7 @@ for (const root of [focusRoot, gameRoot]) {
     const what = b instanceof HTMLElement ? b.dataset.act : '';
     if (what === 'primary') act.focusPrimary();
     else if (what === 'stop') act.askStopFocus();
+    else if (what === 'mini') act.toggleMini();
     else if ((what === 'less' || what === 'more') && e.detail === 0) act.adjustFocus(what === 'more' ? 1 : -1); // keyboard
     // The icon inside may have just been swapped, so the document-level blur below can't find this button.
     if (b instanceof HTMLElement && e.detail > 0) b.blur();
