@@ -2,12 +2,12 @@
 //   counter          BEST · WEEK · TOTAL (counts)
 //   money            TODAY · WEEK · TOTAL (earned)
 //   focus            TODAY · WEEK (focused time) · SESSIONS
-//   money + focus    TODAY (earned) · FOCUS (today) · PER HOUR (earned per focused hour)
+//   money + focus    TODAY (earned) · FOCUS (today) · RATE (earned per focused hour)
 import {
   activeTracker, bestExcept, centsPerHour, earnedOn, earnedTotal, earnedWeek, focusSecOn, focusSecWeek, sessionsTotal,
   streakInfo, total, weekTotal,
 } from '../model.js';
-import { formatMoneyShort } from '../money.js';
+import { formatMoneyShort, formatRateShort } from '../money.js';
 import { store } from '../store.js';
 import { formatDuration } from '../timer.js';
 import { el, retrigger } from './dom.js';
@@ -19,7 +19,7 @@ export function renderStats(opts) {
   const { streak, todayMet } = streakInfo(t, today);
   const atRisk = !todayMet && streak > 0;
 
-  setStat(el.streak, streak, opts.bump);
+  let changed = setStat(el.streak, streak, opts.bump);
   el.streakStat.classList.toggle('alive', todayMet && streak > 0);
   el.streakStat.classList.toggle('at-risk', atRisk);
   el.streakSub.textContent = atRisk ? 'AT RISK' : streak === 1 ? 'DAY' : 'DAYS';
@@ -29,33 +29,34 @@ export function renderStats(opts) {
     const rate = centsPerHour(t);
     tile(el.bestLbl, el.bestSub, 'TODAY', 'EARNED');
     tile(el.weekLbl, el.weekSub, 'FOCUS', 'TODAY');
-    tile(el.totalLbl, el.totalSub, 'PER HOUR', 'FOCUSED');
-    setStat(el.best, formatMoneyShort(earnedOn(t, today), cur), opts.bump);
-    setStat(el.week, formatDuration(focusSecOn(t, today)), opts.bump);
-    setStat(el.total, rate === null ? '—' : formatMoneyShort(rate, cur), opts.bump);
+    tile(el.totalLbl, el.totalSub, 'RATE', 'PER HOUR');
+    changed = setStat(el.best, formatMoneyShort(earnedOn(t, today), cur), opts.bump) || changed;
+    changed = setStat(el.week, formatDuration(focusSecOn(t, today)), opts.bump) || changed;
+    changed = setStat(el.total, rate === null ? '—' : formatRateShort(rate, cur), opts.bump) || changed;
   } else if (t.focus.enabled) {
     tile(el.bestLbl, el.bestSub, 'TODAY', 'FOCUSED');
     tile(el.weekLbl, el.weekSub, 'WEEK', 'FOCUSED');
     tile(el.totalLbl, el.totalSub, 'SESSIONS', 'ALL TIME');
-    setStat(el.best, formatDuration(focusSecOn(t, today)), opts.bump);
-    setStat(el.week, formatDuration(focusSecWeek(t, today)), opts.bump);
-    setStat(el.total, sessionsTotal(t), opts.bump);
+    changed = setStat(el.best, formatDuration(focusSecOn(t, today)), opts.bump) || changed;
+    changed = setStat(el.week, formatDuration(focusSecWeek(t, today)), opts.bump) || changed;
+    changed = setStat(el.total, sessionsTotal(t), opts.bump) || changed;
   } else if (t.money.enabled) {
     const cur = t.money.currency;
     tile(el.bestLbl, el.bestSub, 'TODAY', 'EARNED');
     tile(el.weekLbl, el.weekSub, 'WEEK', 'MON–SUN');
     tile(el.totalLbl, el.totalSub, 'TOTAL', 'ALL TIME');
-    setStat(el.best, formatMoneyShort(earnedOn(t, today), cur), opts.bump);
-    setStat(el.week, formatMoneyShort(earnedWeek(t, today), cur), opts.bump);
-    setStat(el.total, formatMoneyShort(earnedTotal(t), cur), opts.bump);
+    changed = setStat(el.best, formatMoneyShort(earnedOn(t, today), cur), opts.bump) || changed;
+    changed = setStat(el.week, formatMoneyShort(earnedWeek(t, today), cur), opts.bump) || changed;
+    changed = setStat(el.total, formatMoneyShort(earnedTotal(t), cur), opts.bump) || changed;
   } else {
     tile(el.bestLbl, el.bestSub, 'BEST', 'ONE DAY');
     tile(el.weekLbl, el.weekSub, 'WEEK', 'MON–SUN');
     tile(el.totalLbl, el.totalSub, 'TOTAL', 'ALL TIME');
-    setStat(el.best, bestExcept(t, null), opts.bump);
-    setStat(el.week, weekTotal(t, today), opts.bump);
-    setStat(el.total, total(t), opts.bump);
+    changed = setStat(el.best, bestExcept(t, null), opts.bump) || changed;
+    changed = setStat(el.week, weekTotal(t, today), opts.bump) || changed;
+    changed = setStat(el.total, total(t), opts.bump) || changed;
   }
+  if (changed) fitStats();
 }
 
 /** @param {HTMLElement} lbl @param {HTMLElement} sub @param {string} label @param {string} subLabel */
@@ -64,12 +65,33 @@ function tile(lbl, sub, label, subLabel) {
   if (sub.textContent !== subLabel) sub.textContent = subLabel;
 }
 
-/** Update a tile, pop it when it changed, shrink long values so they fit. */
+/** Update a tile and pop it when it changed. Returns whether it changed. */
 function setStat(node, value, animate) {
   const s = String(value);
-  if (node.textContent === s) return;
+  if (node.textContent === s) return false;
   node.textContent = s;
-  node.classList.toggle('long', s.length >= 5 && s.length < 7);
-  node.classList.toggle('longer', s.length >= 7);
   if (animate) retrigger(node, 'tick');
+  return true;
 }
+
+// Value sizes, biggest first. All four tiles share one: the biggest at which every value
+// fits its tile, so the row never mixes sizes. Measured, since characters differ in width.
+const SIZES = [28, 26, 24, 22, 20, 18, 16, 14];
+const values = [el.streak, el.best, el.week, el.total];
+const fits = (/** @type {HTMLElement} */ n) => n.scrollWidth <= n.clientWidth;
+
+function fitStats() {
+  for (const px of SIZES) {
+    for (const n of values) n.style.fontSize = `${px}px`;
+    if (values.every(fits)) return;
+  }
+}
+
+// The tiles get wider with the window, so a resize fits the values again.
+let tileWidth = 0;
+new ResizeObserver(() => {
+  const w = el.streakStat.clientWidth;
+  if (w === tileWidth) return;
+  tileWidth = w;
+  fitStats();
+}).observe(el.streakStat);

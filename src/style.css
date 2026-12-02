@@ -320,11 +320,13 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 6px
 
 /* ---------- stats ---------- */
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.stat { background: var(--panel); border: 1px solid var(--line); padding: 10px 10px 9px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.stat .lbl { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; }
+.stat { background: var(--panel); border: 1px solid var(--line); padding: 10px 10px 9px; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.stat .lbl { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; }
 .stat .lbl .sq { width: 8px; height: 8px; }
-.stat .v { font-size: 28px; font-weight: 500; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.stat .sub { font-family: var(--mono); font-size: 9px; letter-spacing: .08em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* One size for all four values (fitStats in ui/stats.js); the row keeps 28px of height whatever the size,
+   so a smaller value never pulls the line under it up. Its box is as wide as the text, to measure it. */
+.stat .v { width: max-content; max-width: 100%; height: 28px; font-size: 28px; font-weight: 500; line-height: 28px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.stat .sub { max-width: 100%; font-family: var(--mono); font-size: 9px; letter-spacing: .08em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat .v.tick { animation: bump .42s var(--pop); }
 
 /* Fold the stat row (html.stats-folded, ui/fold.js): it collapses while the window shrinks by the
@@ -348,8 +350,6 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 6px
 html.stats-folded .stats { height: 0; margin-top: -10px; pointer-events: none; }
 html.stats-folded .stats .stat { opacity: 0; }
 html.fold-instant .stats, html.fold-instant .stats .stat { transition: none; }
-.stat .v.long { font-size: 21px; } /* 5+ characters must fit a quarter of the window */
-.stat .v.longer { font-size: 17px; } /* 7+ (e.g. £123.45) */
 #streakStat.alive .v { color: var(--orange); }
 #streakStat.at-risk .sub { color: var(--orange); }
 

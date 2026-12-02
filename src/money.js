@@ -28,17 +28,26 @@ export function formatMoney(cents, code) {
 }
 
 /**
- * Compact amount for small tiles: "£9.75", "£123.45", "£1,235" (no pence from 1,000),
- * "£12.3k" from 10,000, "£123k" from 100,000.
+ * Compact amount for small tiles: "£9.75", "£123.45", "£20" (whole amounts drop ".00"),
+ * "£1,235" (no pence from 1,000), "£12.3k" from 10,000, "£123k" from 100,000.
  * @param {number} cents @param {string} code
  */
 export function formatMoneyShort(cents, code) {
   const currency = isCurrency(code) ? code : 'USD';
   const units = cents / 100;
-  if (units < 1000) return formatMoney(cents, currency);
+  if (units < 1000 && cents % 100 !== 0) return formatMoney(cents, currency);
   if (units < 10000) return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(units);
   const k = units / 1000;
   return `${currencySymbol(currency)}${k < 100 ? (Math.floor(k * 10) / 10).toString() : Math.floor(k).toString()}k`;
+}
+
+/**
+ * A per-hour rate for a small tile: rounded to whole money ("£19.99" → "£20"), since pence
+ * on a rate say little and would shrink the whole stat row. Under 1 it keeps them ("£0.40").
+ * @param {number} cents @param {string} code
+ */
+export function formatRateShort(cents, code) {
+  return formatMoneyShort(cents < 100 ? cents : Math.round(cents / 100) * 100, code);
 }
 
 /** Plain "1.75" for an input field. @param {number} cents */

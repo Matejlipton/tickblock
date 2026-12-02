@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { MAX_CENTS, centsToInput, currencySymbol, formatMoney, formatMoneyShort, isCurrency, parseMoney } from '../src/money.js';
+import { MAX_CENTS, centsToInput, currencySymbol, formatMoney, formatMoneyShort, formatRateShort, isCurrency, parseMoney } from '../src/money.js';
 
 describe('money', () => {
   it('formats cents in the tracker currency', () => {
@@ -12,9 +12,14 @@ describe('money', () => {
     assert.equal(centsToInput(150), '1.50');
   });
 
+  it('rounds a rate to whole money, keeping pence under 1', () => {
+    const cases = [[1999, '£20'], [1949, '£19'], [1950, '£20'], [100, '£1'], [40, '£0.40'], [0, '£0'], [1234567, '£12.3k']];
+    for (const [cents, text] of cases) assert.equal(formatRateShort(cents, 'GBP'), text, String(cents));
+  });
+
   it('shortens big amounts for small tiles', () => {
     const cases = [[975, '£9.75'], [12345, '£123.45'], [99999, '£999.99'], [123456, '£1,235'], [999999, '£10,000'],
-      [1234567, '£12.3k'], [9999999, '£99.9k'], [12345678, '£123k'], [0, '£0.00']];
+      [1234567, '£12.3k'], [9999999, '£99.9k'], [12345678, '£123k'], [0, '£0'], [2000, '£20'], [99900, '£999'], [1999, '£19.99']];
     for (const [cents, text] of cases) assert.equal(formatMoneyShort(cents, 'GBP'), text, String(cents));
   });
 
