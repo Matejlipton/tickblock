@@ -20,6 +20,8 @@ function tauriApi(core, events) {
     setPinned: (on) => call('set_pinned', { on }),
     /** Make the window `dy` CSS px taller (negative = shorter) in fine steps over `ms` (0 = at once); the top edge stays. */
     animateHeight: (dy, ms) => call('animate_height', { dy, ms }),
+    /** Make the window exactly `h` CSS px tall and lock its height (the bottom edge can't be dragged). */
+    fitHeight: (h) => call('fit_height', { h }),
     minimize: () => call('win_minimize'),
     close: () => call('win_close'),
     /** Hide the window into the tray (the X button set to TO TRAY). */
@@ -70,6 +72,7 @@ function previewApi() {
     openFolder: async () => {},
     setPinned: async () => {},
     animateHeight: async () => {},
+    fitHeight: async () => {},
     minimize: async () => {},
     close: async () => {},
     hideToTray: async () => {},

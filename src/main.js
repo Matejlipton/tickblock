@@ -207,7 +207,11 @@ addEventListener('focus', checkDay);
       if (prevBest > 0 && countOf(t, today) > prevBest) celebrateOnce('best', t.id, today);
     }
     render();
-    if (state.settings.statsFolded) act.applyFold();
+    act.fitWindow();
+    // Keep the window's bottom edge on the footer when the content's height changes (fonts, a fold ending…).
+    const main = document.querySelector('main');
+    new ResizeObserver(() => act.fitWindow()).observe(main);
+    main.addEventListener('transitionend', (e) => { if (e.propertyName === 'height') act.fitWindow(); });
     for (const note of notes) toast(note, 'amber');
     act.finishFocusOnBoot();
     act.listenForTimer();
@@ -215,6 +219,7 @@ addEventListener('focus', checkDay);
     act.listenForMini();
   } catch (e) {
     render();
+    act.fitWindow();
     toast(`COULDN'T LOAD HISTORY: ${e}`, 'amber');
   }
 })();

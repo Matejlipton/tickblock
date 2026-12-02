@@ -261,6 +261,41 @@ fn set_pinned(window: WebviewWindow, on: bool) -> Result<(), String> {
     window.set_always_on_top(on).map_err(|e| e.to_string())
 }
 
+/// The window's height is locked to the page's (see `fit_height`): min = max height, so the
+/// bottom edge can't be dragged and the footer stays at the window's end. The width stays free.
+const MIN_WIDTH: f64 = 364.0;
+const MAX_WIDTH: u32 = 100_000;
+
+fn lock_height(window: &WebviewWindow, h: u32) {
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let min_w = (MIN_WIDTH * scale).round() as u32;
+    let _ = window.set_min_size(Some(tauri::PhysicalSize::new(min_w, h)));
+    let _ = window.set_max_size(Some(tauri::PhysicalSize::new(MAX_WIDTH, h)));
+}
+
+fn unlock_height(window: &WebviewWindow) {
+    let _ = window.set_max_size(None::<tauri::PhysicalSize<u32>>);
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(MIN_WIDTH, 1.0)));
+}
+
+/// Make the window exactly `h` CSS px tall (the page's natural height) and lock it there.
+/// Stops a running fold resize. Maximized / fullscreen windows are left alone.
+#[tauri::command]
+fn fit_height(window: WebviewWindow, h: f64) -> Result<(), String> {
+    if window.is_maximized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false) {
+        return Ok(());
+    }
+    RESIZE_GEN.fetch_add(1, Ordering::Relaxed);
+    RESIZE_TARGET.store(0, Ordering::Relaxed);
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let width = window.inner_size().map_err(|e| e.to_string())?.width;
+    let to = (h * scale).ceil().max(1.0) as u32;
+    unlock_height(&window);
+    window.set_size(tauri::PhysicalSize::new(width, to)).map_err(|e| e.to_string())?;
+    lock_height(&window, to);
+    Ok(())
+}
+
 static RESIZE_GEN: AtomicU64 = AtomicU64::new(0);
 /// Where a running resize is heading (physical px + 1; 0 = none running).
 static RESIZE_TARGET: AtomicU64 = AtomicU64::new(0);
@@ -292,9 +327,12 @@ fn animate_height(window: WebviewWindow, dy: f64, ms: u64) -> Result<(), String>
     };
     let to = (base + (dy * scale).round()).max(1.0);
     let gen = RESIZE_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    unlock_height(&window);
     if ms == 0 {
         RESIZE_TARGET.store(0, Ordering::Relaxed);
-        return window.set_size(tauri::PhysicalSize::new(width, to as u32)).map_err(|e| e.to_string());
+        window.set_size(tauri::PhysicalSize::new(width, to as u32)).map_err(|e| e.to_string())?;
+        lock_height(&window, to as u32);
+        return Ok(());
     }
     RESIZE_TARGET.store(to as u64 + 1, Ordering::Relaxed);
     std::thread::spawn(move || {
@@ -305,6 +343,9 @@ fn animate_height(window: WebviewWindow, dy: f64, ms: u64) -> Result<(), String>
             }
             let h = eased_height(from, to, i, steps);
             let _ = window.set_size(tauri::PhysicalSize::new(width, h as u32));
+            if i == steps {
+                lock_height(&window, h as u32);
+            }
             if i < steps {
                 std::thread::sleep(std::time::Duration::from_millis(RESIZE_STEP_MS));
             }
@@ -410,6 +451,7 @@ fn main() {
             open_data_folder,
             set_pinned,
             animate_height,
+            fit_height,
             win_minimize,
             win_close,
             win_hide,
