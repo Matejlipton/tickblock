@@ -88,11 +88,12 @@ export function layout(text, font) {
 }
 
 /**
- * The biggest whole pixel size (max…min) at which `cols` pixels fit in `avail` px,
- * so long counts shrink instead of overflowing. Never below `min`.
- * @param {number} cols @param {number} avail @param {number} [max] @param {number} [min]
+ * The biggest pixel size (max, max − step, … down to min) at which `cols` pixels fit in
+ * `avail` px, so long counts shrink instead of overflowing. Never below `min`. A step of
+ * ⅔ keeps every size on whole screen pixels at 150% scaling.
+ * @param {number} cols @param {number} avail @param {number} [max] @param {number} [min] @param {number} [step]
  */
-export function fitPixel(cols, avail, max = 6, min = 3) {
-  for (let px = max; px > min; px--) if (cols * px <= avail) return px;
+export function fitPixel(cols, avail, max = 6, min = 3, step = 1) {
+  for (let k = 0; max - k * step > min + 1e-9; k++) if (cols * (max - k * step) <= avail + 1e-9) return max - k * step;
   return min;
 }

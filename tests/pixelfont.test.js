@@ -82,4 +82,12 @@ describe('pixel fonts', () => {
     assert.equal(fitPixel(31, 10), 3);
     assert.equal(fitPixel(0, 0), 6);
   });
+  it('fitPixel steps down by `step` (⅔ px = whole screen pixels at 150%)', () => {
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`);
+    near(fitPixel(15, 80, 16 / 3, 8 / 3, 2 / 3), 16 / 3);
+    near(fitPixel(15, 79, 16 / 3, 8 / 3, 2 / 3), 14 / 3);
+    near(fitPixel(15, 70, 16 / 3, 8 / 3, 2 / 3), 14 / 3);
+    near(fitPixel(15, 60, 16 / 3, 8 / 3, 2 / 3), 4);
+    near(fitPixel(15, 1, 16 / 3, 8 / 3, 2 / 3), 8 / 3);
+  });
 });

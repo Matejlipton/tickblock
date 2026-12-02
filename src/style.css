@@ -283,9 +283,10 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 }
 .bonus { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--amber); margin-top: -6px; }
 
-.actions { display: flex; gap: 8px; }
+/* 44 tall like ▶ START; the 10 px it gave up is room above and below (window stays 730). */
+.actions { display: flex; gap: 8px; margin: 5px 0; }
 .btn-add {
-  flex: 1; height: 54px; background: var(--accent); color: #000;
+  flex: 1; height: 44px; background: var(--accent); color: #000;
   font-family: var(--mono); font-size: 16px; font-weight: 700; letter-spacing: .08em;
   display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
   transition: transform .12s var(--pop), filter .15s, box-shadow .2s;
@@ -293,7 +294,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 }
 .btn-add:hover { filter: brightness(1.08); box-shadow: 0 0 28px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
 .add-chev { display: block; transition: transform .2s var(--pop); }
-.btn-add:hover .add-chev { transform: translateX(3.2px); }
+.btn-add:hover .add-chev { transform: translateX(2.667px); }
 /* Pixel button labels (ui/pixels.js drawWord): ▶ START, +1 SESSIONS, UNDO. Text that
    the font can't spell stays normal text (ui/card.js). */
 .px-word { display: flex; align-items: center; }
@@ -309,7 +310,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 14p
 @media (prefers-reduced-motion: reduce) { .px-letter { animation: none !important; } }
 .btn-add:active, .btn-add.press { transform: scale(.96); }
 .btn-ghost {
-  height: 54px; padding: 0 16px; background: var(--text); color: #000;
+  height: 44px; padding: 0 16px; background: var(--text); color: #000;
   font-family: var(--mono); font-size: 13px; letter-spacing: .08em; transition: transform .12s var(--pop), opacity .15s;
 }
 .btn-ghost:hover { opacity: .88; }

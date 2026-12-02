@@ -6,10 +6,11 @@ import { $, el, retrigger } from './dom.js';
 import { focusRoot, renderFocus } from './focus.js';
 import { clearWord, drawPixels, drawWord, pixelSvg } from './pixels.js';
 
-// +1 and UNDO labels in pixel letters, like ▶ START: 3.2 px = 4 whole screen pixels
+// +1 and UNDO labels in pixel letters, like ▶ START: ⅔ steps = whole screen pixels at 150%,
+// 2⅔ px = 4 of them
 // at 125% scaling. A label the font can't spell (é, ł, 0.5…) or that wouldn't fit
 // the button falls back to normal text.
-const LABEL_PX = 3.2;
+const LABEL_PX = 8 / 3;
 const ADD_PAD = 2 * 18 + 5 * LABEL_PX + 12; // side padding + the ▶ + room between
 const chev = pixelSvg('add-chev-px');
 drawPixels(chev, '>', SMALL, LABEL_PX);
@@ -25,9 +26,9 @@ const BAR_INSET = 4; // 2 px frame + 2 px padding on each side
 const STAGGER_MS = 8; // newly lit stripes light up left to right
 let lastOn = -1;
 
-// The big count is drawn in BIG pixel digits on a 6 px grid, so a 13-pixel digit
-// fills the count row's 78 px band, like the focus ▶ + time beside it.
-const COUNT_PX = 6;
+// The big count is drawn in BIG pixel digits, 13 rows of 5⅓ px = 69 px, sitting on the
+// bottom of the count row's 78 px band (level with SESSIONS; the ▶ + time beside it stay 78).
+const COUNT_PX = 16 / 3; // 13 rows = 69 px; shrinks in ⅔ px steps (whole pixels at 150%)
 const UNIT_ROOM = 66; // "SESSIONS"
 const countSvg = pixelSvg('count-digits');
 el.count.append(countSvg);
@@ -79,7 +80,7 @@ function renderCount(text) {
   const metaW = Math.max(el.chip.offsetWidth, Math.min(el.unitLabel.scrollWidth, UNIT_ROOM));
   const focusW = focusRoot.hidden ? 0 : focusRoot.offsetWidth + gap(row);
   const avail = row.clientWidth - focusW - gap(group) - metaW;
-  drawPixels(countSvg, text, BIG, fitPixel(layout(text, BIG).cols, avail, COUNT_PX));
+  drawPixels(countSvg, text, BIG, fitPixel(layout(text, BIG).cols, avail, COUNT_PX, 8 / 3, 2 / 3));
   el.count.setAttribute('aria-label', text);
 }
 
