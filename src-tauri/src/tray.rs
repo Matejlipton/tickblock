@@ -25,9 +25,31 @@ pub fn show_main(app: &AppHandle) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+        to_front(&w);
         crate::show_page(app, true);
     }
 }
+
+/// Make sure it really is restored and in front: tao's set_focus() goes by its own idea of
+/// the window's state and quietly does nothing when that says minimized or hidden.
+#[cfg(windows)]
+fn to_front(w: &WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
+    let Ok(h) = w.hwnd() else { return };
+    let hwnd = HWND(h.0 as _);
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        if GetForegroundWindow() != hwnd {
+            let _ = SetForegroundWindow(hwnd);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn to_front(_w: &WebviewWindow) {}
 
 /// Quit in the tray menu: ask the page to save and quit; exit anyway if it doesn't answer in time.
 fn request_quit(app: &AppHandle) {

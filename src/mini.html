@@ -7,19 +7,27 @@
   <link rel="stylesheet" href="mini.css">
 </head>
 <body>
-  <!-- The mini timer (mini.js): a view of the focus session. Drag it anywhere but the
-       buttons; double-click brings the main window back. Docked under a screen edge only
-       the progress bar shows (.bar at the top edge, .vbar at the left / right one). -->
+  <!-- The mini timer (mini.js): a view of the focus session. Left: the tracker name over
+       the time. Right: a small button and the big accent one, inside a square ring that
+       fills as the session runs. Drag it anywhere but the buttons; double-click brings the
+       main window back. Docked under a screen edge only a progress strip shows (.bar at
+       the top edge, .vbar at the left / right one). -->
   <div class="mini" id="mini" data-state="off">
-    <div class="left">
-      <div class="info">
-        <span class="state" id="stateIcon"></span>
-        <span class="name" id="name"></span>
-      </div>
-      <div class="btns" id="btns"></div>
-      <button class="close" id="closeBtn" title="Close the mini timer" aria-label="Close the mini timer"></button>
+    <div class="txt">
+      <span class="name" id="name"></span>
+      <div class="time" id="time"></div>
     </div>
-    <div class="time" id="time"></div>
+    <div class="btns" id="btns">
+      <button class="sub" id="subBtn" hidden></button>
+      <div class="ringwrap">
+        <svg class="ring" viewBox="0 0 42 42" aria-hidden="true">
+          <rect class="track" x="1" y="1" width="40" height="40" rx="4" pathLength="100"/>
+          <rect class="prog" id="ring" x="1" y="1" width="40" height="40" rx="4" pathLength="100" stroke-dasharray="0 100"/>
+        </svg>
+        <button class="main" id="mainBtn" hidden></button>
+      </div>
+    </div>
+    <button class="close" id="closeBtn" title="Close the mini timer" aria-label="Close the mini timer"></button>
     <div class="bar"><i id="fill"></i></div>
     <div class="vbar"><i id="vfill"></i></div>
     <div class="pct" id="pct" aria-live="polite"></div>
