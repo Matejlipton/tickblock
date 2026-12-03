@@ -386,9 +386,9 @@ describe('focus time', () => {
         { time: '09:05', sec: 600, timeOnly: true },
       ],
       other: 1,
-      otherCents: 0,
+      otherPaid: [],
     });
-    assert.deepEqual(daySessions(t, '2026-01-01'), { sessions: [], other: 0, otherCents: 0 }, 'empty day');
+    assert.deepEqual(daySessions(t, '2026-01-01'), { sessions: [], other: 0, otherPaid: [] }, 'empty day');
     t.days[T].events.push({ v: 1, session: true }); // no timestamp: listed first
     assert.equal(daySessions(t, T).sessions[0].time, '');
     assert.equal(daySessions(t, T).sessions.length, 4);
@@ -405,7 +405,7 @@ describe('focus time', () => {
     assert.deepEqual(list.map((s) => [s.time, s.sec]), [['09:05', 1800], ['11:40', 0], ['14:00', 1500], ['14:00', 600]]);
   });
 
-  it('gives each session what it earned, and sums the other +1s on money trackers', () => {
+  it('gives each session what it earned, and sums the other +1s on money trackers, as typed', () => {
     const t = mkTracker();
     t.money.enabled = true;
     t.money.rateCents = 500;
@@ -413,11 +413,15 @@ describe('focus time', () => {
     addEntry(t, T, T, NOW, { sec: 900, session: true, cents: 1250 });  // asked: £12.50
     addEntry(t, T, T, NOW);                                            // manual +1: £5
     addEntry(t, T, T, NOW, { cents: 175 });                            // manual +1: £1.75
+    addEntry(t, T, T, NOW, { cents: 521, orig: { cents: 400, currency: 'GBP' } }); // manual +1: typed as £4
+    addEntry(t, T, T, NOW, { session: true, cents: 260, orig: { cents: 200, currency: 'GBP' } });
     addLegacyTimeOnly(t, T, 600);                                      // time only: no money
-    const { sessions, other, otherCents } = daySessions(t, T);
-    assert.deepEqual(sessions.map((s) => s.cents), [500, 1250, undefined]);
-    assert.equal(other, 2);
-    assert.equal(otherCents, 675);
+    const { sessions, other, otherPaid } = daySessions(t, T);
+    const usd = (cents) => ({ cents, currency: 'USD' });
+    const gbp = (cents) => ({ cents, currency: 'GBP' });
+    assert.deepEqual(sessions.map((s) => s.paid), [usd(500), usd(1250), gbp(200), undefined]);
+    assert.equal(other, 3);
+    assert.deepEqual(otherPaid, [usd(675), gbp(400)]);
   });
 
   it('earnings per focused hour come from focus sessions only', () => {

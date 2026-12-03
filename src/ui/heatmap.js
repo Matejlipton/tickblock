@@ -55,7 +55,7 @@ for (const f of [
  * Hover text for a day square. On focus trackers it lists the day's sessions one per
  * line (save time + length, + what it earned on money trackers), then any +1s made
  * without the timer. Money trackers also show the day's total earned in the first line,
- * and what part of it was in another currency.
+ * in the tracker's currency; every other amount is in the currency it was typed in.
  * @param {import('../model.js').Tracker} t @param {Date} d @param {string} k @param {number} n
  */
 function dayTitle(t, d, k, n) {
@@ -63,21 +63,22 @@ function dayTitle(t, d, k, n) {
   const cur = t.money.currency;
   const earned = money ? earnedOn(t, k) : 0;
   const change = goalChangeOn(t, k);
-  const foreign = (money ? foreignOn(t, k) : [])
-    .map((f) => `\nincl. ${formatMoney(f.cents, f.currency)} (≈ ${formatMoney(f.value, cur)})`).join('');
-  const head = `${dayLabel(d)} — ${n} ${t.unit}${earned ? ` · ${formatMoney(earned, cur)}` : ''}${foreign}`
+  /** @param {import('../model.js').Orig[]} paid */
+  const amounts = (paid) => paid.map((p) => formatMoney(p.cents, p.currency)).join(' + ');
+  const { sessions, other, otherPaid } = daySessions(t, k);
+  const listed = t.focus.enabled && sessions.length > 0;
+  const foreign = money && !listed ? amounts(foreignOn(t, k)) : ''; // the list below shows them too
+  const head = `${dayLabel(d)} — ${n} ${t.unit}${earned ? ` · ${formatMoney(earned, cur)}` : ''}${foreign && `\nincl. ${foreign}`}`
     + (change ? `
 GOAL ${goalText(change.from)} → ${goalText(change.to)}` : '');
-  if (!t.focus.enabled) return head;
-  const { sessions, other, otherCents } = daySessions(t, k);
-  if (!sessions.length) return head;
-  /** @param {number | undefined} cents */
-  const amount = (cents) => (money && cents ? `   ${formatMoney(cents, cur)}` : '');
+  if (!listed) return head;
+  /** @param {import('../model.js').Orig[]} paid */
+  const amount = (paid) => (money && paid.length ? `   ${amounts(paid)}` : '');
   const lines = sessions.map((s) => {
     const len = s.sec ? formatDuration(s.sec) : 'no time logged';
-    return `${s.time || '--:--'}   ${len}${s.timeOnly ? ' (time only)' : ''}${amount(s.cents)}`;
+    return `${s.time || '--:--'}   ${len}${s.timeOnly ? ' (time only)' : ''}${amount(s.paid ? [s.paid] : [])}`;
   });
-  if (other) lines.push(`+${other} without timer${amount(otherCents)}`);
+  if (other) lines.push(`+${other} without timer${amount(otherPaid)}`);
   return [head, ...lines].join('\n');
 }
 

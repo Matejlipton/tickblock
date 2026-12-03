@@ -274,22 +274,21 @@ export function earnedWeek(t, today) {
 export const earnedTotal = (t) => Object.values(t.days).reduce((sum, d) => sum + centsOfDay(d), 0);
 
 /**
- * What a day earned in other currencies, one total per currency: `cents` as typed,
- * `value` = what that came to in the tracker's currency.
- * @param {Tracker} t @param {string} key
+ * What entries earned as typed: one total per currency, the tracker's own first.
+ * @param {Tracker} t @param {Entry[]} events @returns {Orig[]}
  */
-export function foreignOn(t, key) {
-  /** @type {{ currency: string, cents: number, value: number }[]} */
-  const out = [];
-  for (const { orig, cents = 0 } of t.days[key]?.events || []) {
-    if (!orig) continue;
-    let sum = out.find((x) => x.currency === orig.currency);
-    if (!sum) out.push(sum = { currency: orig.currency, cents: 0, value: 0 });
-    sum.cents += orig.cents;
-    sum.value += cents;
+function typedTotals(t, events) {
+  const home = t.money.currency;
+  const sums = new Map([[home, 0]]);
+  for (const e of events) {
+    const { cents, currency } = e.orig ?? { cents: e.cents || 0, currency: home };
+    sums.set(currency, (sums.get(currency) || 0) + cents);
   }
-  return out;
+  return [...sums].filter(([, cents]) => cents > 0).map(([currency, cents]) => ({ cents, currency }));
 }
+
+/** What a day earned in other currencies, as typed. @param {Tracker} t @param {string} key */
+export const foreignOn = (t, key) => typedTotals(t, (t.days[key]?.events || []).filter((e) => e.orig));
 
 /** The most recent amount typed in the tracker's own currency (to prefill "ask each time"), else the rate. @param {Tracker} t */
 export function lastAmount(t) {
@@ -327,30 +326,30 @@ export const sessionsTotal = (t) =>
  * `time` = local `HH:MM` when it was saved ('' if unknown), `sec` = logged length
  * (0 = time not logged). Older time-only saves are listed too (`timeOnly`).
  * `other` = the day's other entries that counted (+1s without the timer).
- * `cents` = what a session earned (undefined if it recorded none); `otherCents` = the other +1s' total.
+ * `paid` = what a session earned, as typed (missing if nothing); `otherPaid` = the other +1s' totals per currency.
  * @param {Tracker} t @param {string} key
- * @returns {{ sessions: { time: string, sec: number, timeOnly: boolean, cents?: number }[], other: number, otherCents: number }}
+ * @returns {{ sessions: { time: string, sec: number, timeOnly: boolean, paid?: Orig }[], other: number, otherPaid: Orig[] }}
  */
 export function daySessions(t, key) {
-  /** @type {{ time: string, sec: number, timeOnly: boolean, cents?: number }[]} */
+  /** @type {{ time: string, sec: number, timeOnly: boolean, paid?: Orig }[]} */
   const sessions = [];
-  let other = 0;
-  let otherCents = 0;
+  /** @type {Entry[]} */
+  const others = [];
   for (const e of t.days[key]?.events || []) {
     if (e.session || e.sec) {
       const d = e.at ? new Date(e.at) : null;
       const time = d && !Number.isNaN(d.getTime()) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
-      /** @type {{ time: string, sec: number, timeOnly: boolean, cents?: number }} */
+      /** @type {{ time: string, sec: number, timeOnly: boolean, paid?: Orig }} */
       const s = { time, sec: e.sec || 0, timeOnly: e.v <= 0 };
-      if (e.cents !== undefined) s.cents = e.cents;
+      const [paid] = typedTotals(t, [e]);
+      if (paid) s.paid = paid;
       sessions.push(s);
     } else if (e.v > 0) {
-      other++;
-      otherCents += e.cents || 0;
+      others.push(e);
     }
   }
   sessions.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)); // stable: equal times keep their saved order
-  return { sessions, other, otherCents };
+  return { sessions, other: others.length, otherPaid: typedTotals(t, others) };
 }
 
 /**

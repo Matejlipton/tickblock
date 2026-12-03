@@ -55,7 +55,7 @@ describe('entries in another currency', () => {
   it('add up in the tracker currency, with the original amounts listed per currency', () => {
     const t = mixed();
     assert.equal(earnedOn(t, T), 2000 + 500 + 125 + 110);
-    assert.deepEqual(foreignOn(t, T), [{ currency: 'GBP', cents: 500, value: 625 }, { currency: 'EUR', cents: 100, value: 110 }]);
+    assert.deepEqual(foreignOn(t, T), [{ cents: 500, currency: 'GBP' }, { cents: 100, currency: 'EUR' }]);
     assert.deepEqual(foreignOn(t, '2026-11-21'), []);
   });
 
