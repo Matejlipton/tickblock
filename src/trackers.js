@@ -3,6 +3,7 @@
 // Pure (no DOM / I/O); tested in tests/trackers.test.js.
 import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, isDayKey, setGoal } from './model.js';
 import { MAX_CENTS, isCurrency } from './money.js';
+import { cleanRates } from './rates.js';
 import { cleanTimer } from './timer.js';
 
 /** @typedef {import('./model.js').State} State @typedef {import('./model.js').Tracker} Tracker */
@@ -49,7 +50,7 @@ export function newState(nowIso) {
   const t = createTracker({ name: 'Tasks', color: 'green', unit: 'tasks', goal: 10 }, nowIso);
   return {
     version: VERSION,
-    settings: { sound: true, pinned: false, activeTrackerId: t.id, currency: 'USD', closeAction: 'ask', statsFolded: false },
+    settings: { sound: true, pinned: false, activeTrackerId: t.id, currency: 'USD', closeAction: 'ask', statsFolded: false, rates: null },
     trackers: [t],
     timer: null,
   };
@@ -236,6 +237,7 @@ export function normalizeState(raw, nowIso) {
       currency: typeof rs.currency === 'string' ? rs.currency : 'USD',
       closeAction: CLOSE_ACTIONS.includes(rs.closeAction) ? rs.closeAction : 'ask',
       statsFolded: rs.statsFolded === true,
+      rates: cleanRates(rs.rates),
     },
     trackers,
     // a session only belongs to a tracker that still has its focus timer on
@@ -259,6 +261,9 @@ function cleanEntry(e) {
   const out = { v: num(e.v, 1) };
   if (typeof e.at === 'string') out.at = e.at;
   if (Number.isInteger(e.cents) && e.cents >= 0) out.cents = Math.min(e.cents, MAX_CENTS);
+  if (out.cents !== undefined && isObj(e.orig) && isCurrency(e.orig.currency) && Number.isInteger(e.orig.cents) && e.orig.cents >= 0) {
+    out.orig = { cents: Math.min(e.orig.cents, MAX_CENTS), currency: e.orig.currency };
+  }
   if (typeof e.sec === 'number' && e.sec > 0) out.sec = e.sec;
   if (e.session === true) out.session = true;
   if (e.manual === true) out.manual = true;

@@ -4,12 +4,13 @@ import { applyField } from './fields.js';
 import { fx, floater, reduceMotion, sfx, toast } from './fx/juice.js';
 import { mergeRows, mergeState, parseImport, toCsv, toJson } from './io.js';
 import {
-  activeTracker, addEntry, bestExcept, countOf, entriesOf, lastAmount, milestoneCrossed, progress,
+  activeTracker, addEntry, bestExcept, countOf, dayLabel, entriesOf, lastAmount, milestoneCrossed, parseDayKey, progress,
   removeLastEntry, setGoal, streakInfo, total,
 } from './model.js';
 import { clockText, minutesOfDay } from './manualentry.js';
 import { miniView } from './miniview.js';
 import { formatMoney } from './money.js';
+import { parseRates, plausibleRates } from './rates.js';
 import { backupNow, celebrateOnce, flushSaves, persist, store } from './store.js';
 import {
   ADJUST_SEC, adjustTimer, elapsedSec, finishTimer, formatDuration, isDone, isFinished, isPaused, nextRunMinutes, pauseTimer, resumeTimer, startTimer,
@@ -35,6 +36,37 @@ const nowIso = () => new Date().toISOString();
 /** Turn a failed backend call into a visible toast instead of a silent error. @param {string} what */
 const reportFailure = (what) => (/** @type {unknown} */ e) => toast(`${what} failed: ${e}`, 'amber');
 
+let fetchingRates = false;
+
+/**
+ * Get today's exchange rates, once a day, when a box that asks an amount opens. Being
+ * offline isn't reported here: most amounts need no rate. One that does says so (onNoRate,
+ * and the toast in commitAdd when the rate is from another day).
+ */
+async function refreshRates() {
+  const { today } = store;
+  if (fetchingRates || store.state.settings.rates?.checked === today) return;
+  fetchingRates = true;
+  try {
+    const rates = parseRates(await api.fetchRates(), today);
+    if (rates && plausibleRates(rates, store.state.settings.rates)) {
+      store.state.settings.rates = rates;
+      persist();
+    }
+  } catch { /* see above */ } finally {
+    fetchingRates = false;
+  }
+}
+
+/** For the boxes that ask an amount: the currency was switched, or there's no rate for it yet. */
+const moneyHandlers = {
+  onCurrency: () => sfx.tick(1),
+  onNoRate: () => {
+    toast('No exchange rate yet · go online and try again', 'amber');
+    refreshRates();
+  },
+};
+
 /**
  * +1 button / Space / Enter. On a money tracker that asks each time, this opens
  * the amount box (and, while it's open, accepts the amount typed there).
@@ -45,7 +77,8 @@ export function addOne() {
   if (isLogOpen()) { submitLog(); return; }
   if (t.money.enabled && t.money.askEachTime) {
     closeOverlays();
-    openAmount({ onSubmit: (cents) => commitAdd({ cents }) }, { cents: lastAmount(t), currency: t.money.currency });
+    refreshRates();
+    openAmount({ ...moneyHandlers, onSubmit: (paid) => commitAdd(paid) }, { cents: lastAmount(t), currency: t.money.currency });
     return;
   }
   commitAdd();
@@ -64,9 +97,11 @@ export function addOneManual() {
   closeOverlays();
   const session = t.focus.enabled;
   const ask = t.money.enabled && t.money.askEachTime;
+  if (ask) refreshRates();
   openLog({
-    onSubmit: ({ at, sec, cents }) => {
-      commitAdd({ at, sec, cents, session: session || undefined });
+    ...moneyHandlers,
+    onSubmit: ({ at, sec, paid }) => {
+      commitAdd({ ...paid, at, sec, session: session || undefined });
       const clock = clockText(minutesOfDay(new Date(at)));
       toast(sec ? `+1 · ${formatDuration(sec)} logged at ${clock}` : `+1 at ${clock}`, 'white');
     },
@@ -86,10 +121,11 @@ function closeOverlays() {
 }
 
 /**
- * Log one entry on today (with `cents` when an amount was typed; `session` and maybe
+ * Log one entry on today (with `cents` when an amount was typed, + `orig` if it was in
+ * another currency; `session` and maybe
  * `sec` for a focus session; `at` = an ISO time to stamp it with, for one logged by
  * hand), save, redraw, celebrate.
- * @param {{ cents?: number, sec?: number, session?: boolean, at?: string }} [opts]
+ * @param {{ cents?: number, orig?: import('./model.js').Orig, sec?: number, session?: boolean, at?: string }} [opts]
  */
 function commitAdd(opts = {}) {
   const { today } = store;
@@ -110,9 +146,12 @@ function commitAdd(opts = {}) {
   const cx = r.left + r.width * (0.3 + Math.random() * 0.4);
   fx.burst(cx, r.top + 6, 16);
   const paid = entry.cents !== undefined;
-  floater(paid ? `+${formatMoney(/** @type {number} */ (entry.cents), t.money.currency)}` : `+${t.step}`, cx, r.top - 4);
+  const shown = entry.orig ?? { cents: entry.cents ?? 0, currency: t.money.currency };
+  floater(paid ? `+${formatMoney(shown.cents, shown.currency)}` : `+${t.step}`, cx, r.top - 4);
   sfx.add(entriesOf(t, today));
   if (paid && entry.cents) sfx.coin();
+  const rateDay = store.state.settings.rates?.checked;
+  if (entry.orig && rateDay && rateDay !== today) toast(`Exchange rate from ${dayLabel(parseDayKey(rateDay))} used`, 'amber');
 
   // "Crossed" rather than "equal", so a step bigger than 1 can't jump past the moment.
   // Goal and personal best can land on the same click; celebrate both.
@@ -279,19 +318,20 @@ function saveFocus() {
   const done = isDone(tm);
   const sec = elapsedSec(tm, nowMs());
   const logged = t.focus.logTime && sec >= 1;
-  /** @param {number} [cents] */
-  const finish = (cents) => {
+  /** @param {import('./rates.js').Paid} [paid] */
+  const finish = (paid) => {
     if (store.state.timer !== tm) return; // already ended another way
     store.state.timer = null;
     endWaiting = null;
     if (activeTracker(store.state).id !== t.id) switchTracker(t.id);
-    commitAdd({ session: true, sec: logged ? sec : undefined, cents });
+    commitAdd({ ...paid, session: true, sec: logged ? sec : undefined });
     if (done) turnOver(true);
     toast(logged ? `+1 · ${focusedLabel(sec)} logged` : '+1 · time not logged', 'white');
   };
   if (t.money.enabled && t.money.askEachTime) {
     // Ask the amount like any +1, in the middle like SAVE / DISCARD; Esc leaves the session as it was.
-    openAmount({ onSubmit: (cents) => finish(cents), onCancel: () => { endWaiting = null; } },
+    refreshRates();
+    openAmount({ ...moneyHandlers, onSubmit: (paid) => finish(paid), onCancel: () => { endWaiting = null; } },
       { cents: lastAmount(t), currency: t.money.currency }, { modal: true });
     return;
   }

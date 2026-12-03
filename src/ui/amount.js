@@ -3,29 +3,37 @@
 // Enter / ADD (or the +1 button again) records it, Esc or a click elsewhere
 // cancels. After a focus session's SAVE +1 it opens `modal` instead: in the middle
 // of the window over the shade, like the END SESSION box, with a ×; Esc, the × or a
-// click on the shade cancels (the title bar and tabs don't). UI only: the result goes
-// out through handlers.
-import { centsToInput, currencySymbol, parseMoney } from '../money.js';
+// click on the shade cancels (the title bar and tabs don't). The amount can be in another
+// currency (currency.js). UI only: the result goes out through handlers.
+import { centsToInput, parseMoney } from '../money.js';
+import { toTracker } from '../rates.js';
+import { store } from '../store.js';
+import { currencyPicker } from './currency.js';
 import { $, el, retrigger } from './dom.js';
 
-/** @typedef {{ onSubmit: (cents: number) => void, onCancel?: () => void }} AmountHandlers */
+/**
+ * @typedef {{ onCurrency: () => void, onNoRate: () => void }} MoneyHandlers   the currency was switched / an amount can't be converted yet
+ * @typedef {MoneyHandlers & { onSubmit: (paid: import('../rates.js').Paid) => void, onCancel?: () => void }} AmountHandlers
+ */
 
 const box = $('amount');
 box.innerHTML =
   '<div class="amount-label">HOW MUCH FOR THIS ONE?</div>' +
-  '<div class="amount-row"><span class="amount-symbol"></span>' +
+  '<div class="amount-row"><button class="amount-symbol"></button>' +
   '<input class="amount-input" inputmode="decimal" spellcheck="false" aria-label="amount for this +1">' +
   '<button class="amount-add">ADD</button></div>' +
   '<button class="box-x" title="Close (Esc)" aria-label="Close">' +
   '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>';
-const symbol = /** @type {HTMLElement} */ (box.querySelector('.amount-symbol'));
 const input = /** @type {HTMLInputElement} */ (box.querySelector('.amount-input'));
+const currency = currencyPicker(/** @type {HTMLElement} */ (box.querySelector('.amount-symbol')), input, () => handlers?.onCurrency());
 const addBtn = /** @type {HTMLElement} */ (box.querySelector('.amount-add'));
 const closeX = /** @type {HTMLElement} */ (box.querySelector('.box-x'));
 
 let open = false;
 /** @type {AmountHandlers | null} */
 let handlers = null;
+/** The tracker's own currency: what the amount is recorded in. */
+let home = 'USD';
 
 export const isAmountOpen = () => open;
 
@@ -36,7 +44,8 @@ export const isAmountOpen = () => open;
 export function openAmount(hs, prefill, opts = {}) {
   handlers = hs;
   open = true;
-  symbol.textContent = currencySymbol(prefill.currency);
+  home = prefill.currency;
+  currency.set(home);
   input.value = centsToInput(prefill.cents);
   box.classList.toggle('modal', !!opts.modal);
   if (opts.modal) box.removeAttribute('style'); // style.css centres it
@@ -58,10 +67,12 @@ export function closeAmount() {
   if (box.contains(document.activeElement)) /** @type {HTMLElement} */ (document.activeElement).blur();
 }
 
-/** Record what's typed; a value that isn't an amount shakes the box and keeps it open. */
+/** Record what's typed; a value that isn't an amount (or has no exchange rate yet) shakes the box and keeps it open. */
 export function submitAmount() {
   const cents = parseMoney(input.value);
-  if (cents === undefined) {
+  const paid = cents === undefined ? undefined : toTracker(cents, currency.get(), home, store.state.settings.rates);
+  if (!paid) {
+    if (cents !== undefined) handlers?.onNoRate();
     retrigger(box, 'shake');
     input.focus();
     input.select();
@@ -69,7 +80,7 @@ export function submitAmount() {
   }
   const h = handlers;
   closeAmount();
-  h?.onSubmit(cents);
+  h?.onSubmit(paid);
 }
 
 function cancel() {

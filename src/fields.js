@@ -124,7 +124,7 @@ export const FIELDS = [
   },
   {
     id: 'askEachTime', section: 'money', kind: 'toggle', label: 'ASK EACH TIME', visible: moneyOn,
-    hint: '+1 asks for the amount, filled in with the last one.',
+    hint: '+1 asks for the amount, filled in with the last one. Gets exchange rates from the internet, at most once a day.',
     get: (t) => t.money.askEachTime,
     set: (t, v) => {
       if (t.money.askEachTime === v) return false;

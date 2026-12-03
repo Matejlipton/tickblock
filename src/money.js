@@ -18,6 +18,12 @@ export const isCurrency = (code) => CURRENCIES.some((c) => c.code === code);
 /** @param {string} code */
 export const currencySymbol = (code) => (CURRENCIES.find((c) => c.code === code) || CURRENCIES[0]).symbol;
 
+/** The currency whose symbol is in the text ("£4" → GBP), if any. @param {string} text */
+export const typedCurrency = (text) => CURRENCIES.find((c) => text.includes(c.symbol))?.code;
+
+/** The next currency in the list, back to the first after the last. @param {string} code */
+export const nextCurrency = (code) => CURRENCIES[(CURRENCIES.findIndex((c) => c.code === code) + 1) % CURRENCIES.length].code;
+
 /**
  * Display an amount, e.g. formatMoney(175, 'GBP') → "£1.75".
  * @param {number} cents @param {string} code

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { MAX_CENTS, centsToInput, currencySymbol, formatMoney, formatMoneyShort, formatRateShort, isCurrency, parseMoney } from '../src/money.js';
+import { MAX_CENTS, centsToInput, currencySymbol, formatMoney, formatMoneyShort, formatRateShort, isCurrency, nextCurrency, parseMoney, typedCurrency } from '../src/money.js';
 
 describe('money', () => {
   it('formats cents in the tracker currency', () => {
@@ -10,6 +10,11 @@ describe('money', () => {
     assert.equal(formatMoney(123456, 'USD'), '$1,234.56');
     assert.equal(formatMoney(5, 'XYZ'), '$0.05'); // unknown currency falls back to USD
     assert.equal(centsToInput(150), '1.50');
+  });
+
+  it('finds a typed currency symbol, and steps through the currencies', () => {
+    assert.deepEqual(['£4', '4 €', '$1', '4.00', ''].map(typedCurrency), ['GBP', 'EUR', 'USD', undefined, undefined]);
+    assert.deepEqual(['USD', 'GBP', 'EUR'].map(nextCurrency), ['GBP', 'EUR', 'USD']);
   });
 
   it('rounds a rate to whole money, keeping pence under 1', () => {
