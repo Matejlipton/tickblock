@@ -3,7 +3,7 @@
 // progress (model.js checkerOrder / dayFill); a day that hit its goal is solid,
 // 150%+ is solid in the "super" colour. A day the goal changed gets a ▲/▼ badge on
 // its top-right corner (a CSS ::after, so the mini-squares stay as they are).
-import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill, dayKey, dayLabel, daySessions, earnedOn, goalChangeOn, goalOf, goalText, heatmapStart } from '../model.js';
+import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill, dayKey, dayLabel, daySessions, earnedOn, foreignOn, goalChangeOn, goalOf, goalText, heatmapStart } from '../model.js';
 import { formatMoney } from '../money.js';
 import { formatDuration } from '../timer.js';
 import { store } from '../store.js';
@@ -54,7 +54,8 @@ for (const f of [
 /**
  * Hover text for a day square. On focus trackers it lists the day's sessions one per
  * line (save time + length, + what it earned on money trackers), then any +1s made
- * without the timer. Money trackers also show the day's total earned in the first line.
+ * without the timer. Money trackers also show the day's total earned in the first line,
+ * and what part of it was in another currency.
  * @param {import('../model.js').Tracker} t @param {Date} d @param {string} k @param {number} n
  */
 function dayTitle(t, d, k, n) {
@@ -62,7 +63,9 @@ function dayTitle(t, d, k, n) {
   const cur = t.money.currency;
   const earned = money ? earnedOn(t, k) : 0;
   const change = goalChangeOn(t, k);
-  const head = `${dayLabel(d)} — ${n} ${t.unit}${earned ? ` · ${formatMoney(earned, cur)}` : ''}`
+  const foreign = (money ? foreignOn(t, k) : [])
+    .map((f) => `\nincl. ${formatMoney(f.cents, f.currency)} (≈ ${formatMoney(f.value, cur)})`).join('');
+  const head = `${dayLabel(d)} — ${n} ${t.unit}${earned ? ` · ${formatMoney(earned, cur)}` : ''}${foreign}`
     + (change ? `
 GOAL ${goalText(change.from)} → ${goalText(change.to)}` : '');
   if (!t.focus.enabled) return head;

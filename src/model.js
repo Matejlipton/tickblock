@@ -7,8 +7,10 @@
 // (one per +1). Totals are always calculated from entries, never stored.
 
 /**
- * @typedef {{ at?: string, v: number, cents?: number, sec?: number, session?: boolean, manual?: boolean }} Entry
+ * @typedef {{ cents: number, currency: string }} Orig   an amount as typed, in another currency than the tracker's
+ * @typedef {{ at?: string, v: number, cents?: number, orig?: Orig, sec?: number, session?: boolean, manual?: boolean }} Entry
  *   v = amount added (the tracker's step, usually 1); cents / sec come with money / focus.
+ *   orig = what was typed, when it was in another currency (cents holds it converted: see rates.js).
  *   session = this +1 was a focus session (sec only when its time was logged).
  *   Older files may hold time-only entries (v: 0 with sec); they're read but no longer made.
  * @typedef {{ goal: number | null, events: Entry[] }} Day   goal = the goal that applied that day
@@ -24,7 +26,7 @@
  * }} Tracker
  *   goalChanges = days the goal was changed (net change that day; shown as ▲/▼ on the heatmap)
  * @typedef {'ask' | 'quit' | 'tray'} CloseAction what the title bar's X does ('ask' = not chosen yet)
- * @typedef {{ sound: boolean, pinned: boolean, activeTrackerId: string, currency: string, closeAction: CloseAction, statsFolded: boolean }} Settings
+ * @typedef {{ sound: boolean, pinned: boolean, activeTrackerId: string, currency: string, closeAction: CloseAction, statsFolded: boolean, rates: import('./rates.js').Rates | null }} Settings
  * @typedef {{ version: 2, settings: Settings, trackers: Tracker[], timer: null | import('./timer.js').Timer }} State
  */
 
@@ -229,12 +231,13 @@ function ensureDay(t, key) {
  * never rewrite history. `manual` marks entries added by editing a past day.
  * With money on, the entry also records what it earned: `opts.cents` (an amount
  * typed for this +1) or else the tracker's rate. Each entry keeps its own amount,
- * so changing the rate later never rewrites past earnings.
+ * so changing the rate later never rewrites past earnings. `opts.orig` goes with
+ * `opts.cents` when the amount was typed in another currency.
  * A focus session marks the entry `session` and, if its time is logged, adds `sec`.
  * `opts.at` (an ISO timestamp) stamps the entry with another time than `nowIso`: a +1
  * logged by hand for earlier today. It goes to the end of the day's entries all the same.
  * @param {Tracker} t @param {string} key @param {string} today @param {string} nowIso
- * @param {{ manual?: boolean, cents?: number, sec?: number, session?: boolean, at?: string }} [opts]
+ * @param {{ manual?: boolean, cents?: number, orig?: Orig, sec?: number, session?: boolean, at?: string }} [opts]
  * @returns {Entry}
  */
 export function addEntry(t, key, today, nowIso, opts = {}) {
@@ -243,6 +246,7 @@ export function addEntry(t, key, today, nowIso, opts = {}) {
   /** @type {Entry} */
   const entry = { at: opts.at ?? nowIso, v: t.step };
   if (t.money.enabled) entry.cents = Math.max(0, Math.round(opts.cents ?? t.money.rateCents));
+  if (t.money.enabled && opts.orig) entry.orig = opts.orig;
   if (opts.sec && opts.sec > 0) entry.sec = Math.round(opts.sec);
   if (opts.session) entry.session = true;
   if (opts.manual) entry.manual = true;
@@ -269,12 +273,30 @@ export function earnedWeek(t, today) {
 /** Earned all-time. @param {Tracker} t */
 export const earnedTotal = (t) => Object.values(t.days).reduce((sum, d) => sum + centsOfDay(d), 0);
 
-/** The most recent amount recorded (to prefill "ask each time"), else the rate. @param {Tracker} t */
+/**
+ * What a day earned in other currencies, one total per currency: `cents` as typed,
+ * `value` = what that came to in the tracker's currency.
+ * @param {Tracker} t @param {string} key
+ */
+export function foreignOn(t, key) {
+  /** @type {{ currency: string, cents: number, value: number }[]} */
+  const out = [];
+  for (const { orig, cents = 0 } of t.days[key]?.events || []) {
+    if (!orig) continue;
+    let sum = out.find((x) => x.currency === orig.currency);
+    if (!sum) out.push(sum = { currency: orig.currency, cents: 0, value: 0 });
+    sum.cents += orig.cents;
+    sum.value += cents;
+  }
+  return out;
+}
+
+/** The most recent amount typed in the tracker's own currency (to prefill "ask each time"), else the rate. @param {Tracker} t */
 export function lastAmount(t) {
   const keys = Object.keys(t.days).sort();
   for (let i = keys.length - 1; i >= 0; i--) {
     const events = t.days[keys[i]].events;
-    for (let j = events.length - 1; j >= 0; j--) if (events[j].cents !== undefined) return /** @type {number} */ (events[j].cents);
+    for (let j = events.length - 1; j >= 0; j--) if (events[j].cents !== undefined && !events[j].orig) return /** @type {number} */ (events[j].cents);
   }
   return t.money.rateCents;
 }

@@ -570,6 +570,11 @@ footer {
   min-width: 34px; display: grid; place-items: center; flex: none;
   border: 1px solid var(--line-2); border-right: 0; background: var(--panel); color: var(--accent); font-size: 15px;
 }
+/* The symbol is a button: a click switches the currency (ui/currency.js). */
+:is(.amount-symbol, .lg-symbol) { transition: background .12s; }
+:is(.amount-symbol, .lg-symbol):hover { background: var(--line); }
+:is(.amount-symbol, .lg-symbol).swap { animation: curSwap .2s var(--pop); }
+@keyframes curSwap { from { color: var(--text); transform: translateY(-4px); } }
 .amount-input {
   flex: 1; min-width: 0; padding: 0 10px; outline: none;
   background: var(--panel); border: 1px solid var(--line-2); color: var(--text);
@@ -598,7 +603,7 @@ footer {
 .lg-row:first-child { margin-top: 0; } /* the AT row: always shown, so hidden rows never leave a gap */
 .lg-at-field { display: contents; }
 .lg-name { flex: none; width: 34px; font-size: 10px; letter-spacing: .1em; color: var(--muted); }
-.lg-symbol { color: var(--accent); font-size: 15px; letter-spacing: 0; }
+.lg-symbol { height: 100%; color: var(--accent); font-size: 15px; letter-spacing: 0; }
 .lg-input {
   height: 100%; min-width: 0; padding: 0 10px; outline: none;
   background: var(--panel); border: 1px solid var(--line-2); color: var(--text);

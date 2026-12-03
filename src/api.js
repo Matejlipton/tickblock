@@ -2,10 +2,22 @@
 // src/ is opened in a normal browser (handy for design work).
 // The backend only moves text around; all data rules live in the JS modules.
 
+/**
+ * Today's public exchange rates (read by parseRates in rates.js). The app's only request
+ * to the internet; it sends nothing about the user. The address is also in the CSP in tauri.conf.json.
+ * @returns {Promise<unknown>}
+ */
+async function fetchRates() {
+  const res = await fetch('https://api.frankfurter.dev/v2/rates?base=EUR&quotes=USD,GBP', { signal: AbortSignal.timeout(5000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
 function tauriApi(core, events) {
   const call = (cmd, args) => core.invoke(cmd, args);
   return {
     isPreview: false,
+    fetchRates,
     /** @returns {Promise<{ text: string | null, dataDir: string, warning: string | null, readOnly: boolean }>} */
     load: (today) => call('load', { today }),
     /** @param {string} text full JSON of the state */
@@ -64,6 +76,7 @@ function previewApi() {
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
   return {
     isPreview: true,
+    fetchRates,
     load: async () => ({ text: get(KEY), dataDir: 'browser preview', warning: null, readOnly: false }),
     save: async (text) => set(KEY, text),
     backup: async (label) => { const t = get(KEY); if (t !== null) set(`${KEY}-backup-${label}`, t); return t === null ? null : label; },

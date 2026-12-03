@@ -6,14 +6,16 @@
 // UI only: it checks the fields with manualentry.js / money.js and hands the
 // result to the handlers from actions.js.
 import { MAX_MINUTES, MIN_MINUTES, checkManual } from '../manualentry.js';
-import { centsToInput, currencySymbol, parseMoney } from '../money.js';
+import { centsToInput, parseMoney } from '../money.js';
+import { toTracker } from '../rates.js';
 import { store } from '../store.js';
+import { currencyPicker } from './currency.js';
 import { $, el, retrigger } from './dom.js';
 import { ICONS, pixelIcon } from './pixels.js';
 
 /**
- * @typedef {{
- *   onSubmit: (entry: { at: string, sec?: number, cents?: number }) => void,
+ * @typedef {import('./amount.js').MoneyHandlers & {
+ *   onSubmit: (entry: { at: string, sec?: number, paid?: import('../rates.js').Paid }) => void,
  *   onLogTime: (on: boolean) => void,
  *   onCancel?: () => void,
  * }} LogHandlers
@@ -34,8 +36,8 @@ box.innerHTML =
   '<span class="lg-minutes"><button class="lg-step" data-dir="-1" aria-label="one minute less">‹</button>' +
   '<input class="lg-input lg-min" inputmode="numeric" maxlength="3" spellcheck="false" autocomplete="off" aria-label="focus minutes">' +
   '<button class="lg-step" data-dir="1" aria-label="one minute more">›</button><span class="lg-unit">MIN</span></span></div>' +
-  '<label class="lg-row lg-money"><span class="lg-name lg-symbol"></span>' +
-  '<input class="lg-input lg-amount" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="amount for this +1"></label>';
+  '<div class="lg-row lg-money"><button class="lg-name lg-symbol"></button>' +
+  '<input class="lg-input lg-amount" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="amount for this +1"></div>';
 box.setAttribute('aria-label', 'log a +1 by hand');
 
 /** @param {string} sel */
@@ -46,8 +48,8 @@ const switchBtn = q('.lg-switch');
 const minutesWrap = q('.lg-minutes');
 const minutesInput = /** @type {HTMLInputElement} */ (q('.lg-min'));
 const moneyRow = q('.lg-money');
-const symbol = q('.lg-symbol');
 const amountInput = /** @type {HTMLInputElement} */ (q('.lg-amount'));
+const currency = currencyPicker(q('.lg-symbol'), amountInput, () => handlers?.onCurrency());
 const addBtn = q('.lg-add');
 const stepBtns = /** @type {HTMLButtonElement[]} */ ([...box.querySelectorAll('.lg-step')]);
 q('.lg-box').append(pixelIcon(ICONS.check));
@@ -55,6 +57,8 @@ q('.lg-box').append(pixelIcon(ICONS.check));
 let open = false;
 /** @type {LogHandlers | null} */
 let handlers = null;
+/** The tracker's own currency: what the amount is recorded in. */
+let home = 'USD';
 
 export const isLogOpen = () => open;
 
@@ -79,7 +83,8 @@ export function openLog(hs, info) {
   }
   moneyRow.hidden = !info.money;
   if (info.money) {
-    symbol.textContent = currencySymbol(info.money.currency);
+    home = info.money.currency;
+    currency.set(home);
     amountInput.value = centsToInput(info.money.cents);
   }
   const r = el.add.getBoundingClientRect();
@@ -119,15 +124,17 @@ export function submitLog() {
     complain(checked.error === 'minutes' ? minutesInput : clockInput);
     return;
   }
-  /** @type {number | undefined} */
-  let cents;
+  /** @type {import('../rates.js').Paid | undefined} */
+  let paid;
   if (!moneyRow.hidden) {
-    cents = parseMoney(amountInput.value);
+    const cents = parseMoney(amountInput.value);
     if (cents === undefined) { complain(amountInput); return; }
+    paid = toTracker(cents, currency.get(), home, store.state.settings.rates);
+    if (!paid) { handlers?.onNoRate(); complain(amountInput); return; }
   }
   const h = handlers;
   closeLog();
-  h?.onSubmit({ at: checked.at, sec: checked.sec, cents });
+  h?.onSubmit({ at: checked.at, sec: checked.sec, paid });
 }
 
 function cancel() {

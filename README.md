@@ -4,7 +4,7 @@ A tiny Windows app that counts the tasks you finish each day (studies, tickets, 
 
 - **Several trackers** as tabs (e.g. Studies, Water, Reading); tabs are all the same width — hover one and it widens to show its full name and today's count; each tab shows today's progress as a line; when its goal is hit the tab flashes and pops, then rests striped and dimmed so unfinished trackers stand out. Switch with a click, `Ctrl+1…9` or `Ctrl+Tab`; **+** (`Ctrl+T`) adds one, double-click a tab to rename it. The whole app takes the active tracker's colour.
 - **Tracker editor** (gear on the card, right-click a tab, or `Ctrl+E`): name, colour, daily goal or no goal, unit and step (e.g. +250 ml), presets for new trackers, and delete (two clicks, backup first). Changes apply instantly.
-- **Earnings** per tracker ($ / £ / €): a fixed amount per +1, or **ask each time** (a small box pre-filled with the last amount). Money trackers show TODAY / WEEK / TOTAL earnings, a `+£1.75` pop and a coin sound; the **Paid work** preset sets it up.
+- **Earnings** per tracker ($ / £ / €): a fixed amount per +1, or **ask each time** (a small box pre-filled with the last amount; click its currency symbol to log an amount in another currency, converted to the tracker's own). Money trackers show TODAY / WEEK / TOTAL earnings, a `+£1.75` pop and a coin sound; the **Paid work** preset sets it up.
 - **+1 button** (or `Space` / `Enter`) for each finished task, **Undo** (or `Backspace`) for mistakes
 - **Daily goal** with a block progress bar; the card lights up green when you hit it
 - **Streak** of days you hit your goal, **best day**, **this week**, **all-time total**
@@ -45,6 +45,10 @@ Everything lives in **`Documents\Tickblock Data\`**:
 While the app is in development, a history file in an older format isn't converted: it's saved to `backups\` and a fresh history starts.
 
 If `history.json` ever gets damaged, the app keeps the damaged copy, restores the newest daily backup, and tells you.
+
+### Internet use
+
+Tickblock works offline. It goes online for one thing: on trackers with **ask each time** on, opening the amount box downloads public exchange rates, at most once a day. Nothing about you, your trackers or your amounts is sent; like any website, the rate service sees your IP address. If there's no connection, the last known rates are used.
 
 ### Format
 
