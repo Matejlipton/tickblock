@@ -2,7 +2,7 @@
 import { activeTracker } from '../model.js';
 import { store } from '../store.js';
 import { renderCard } from './card.js';
-import { el } from './dom.js';
+import { el, setAttr, setText } from './dom.js';
 import { syncFold } from './fold.js';
 import { renderHeatmap } from './heatmap.js';
 import { refreshPopover } from './popover.js';
@@ -21,13 +21,14 @@ export function render(opts = {}) {
   refreshPopover();
 
   const { settings } = store.state;
-  el.goalVal.textContent = t.goal === null ? '—' : String(t.goal);
+  setText(el.goalVal, t.goal === null ? '—' : String(t.goal));
   el.soundBtn.classList.toggle('off', !settings.sound);
-  el.soundLbl.textContent = settings.sound ? 'SOUND' : 'MUTED';
+  setText(el.soundLbl, settings.sound ? 'SOUND' : 'MUTED');
   el.pin.classList.toggle('on', settings.pinned);
-  el.closeActLbl.textContent = `X: ${settings.closeAction.toUpperCase()}`;
+  setText(el.closeActLbl, `X: ${settings.closeAction.toUpperCase()}`);
   syncFold(settings.statsFolded);
-  el.fold.setAttribute('aria-expanded', String(!settings.statsFolded));
-  el.fold.title = settings.statsFolded ? 'Show stats' : 'Fold stats';
-  el.fold.setAttribute('aria-label', el.fold.title);
+  const foldTitle = settings.statsFolded ? 'Show stats' : 'Fold stats';
+  setAttr(el.fold, 'aria-expanded', String(!settings.statsFolded));
+  setAttr(el.fold, 'title', foldTitle);
+  setAttr(el.fold, 'aria-label', foldTitle);
 }

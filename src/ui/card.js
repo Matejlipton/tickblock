@@ -2,7 +2,7 @@
 import { activeTracker, barLit, dayLabel, parseDayKey, progress } from '../model.js';
 import { store } from '../store.js';
 import { BIG, fitPixel, layout } from '../pixelfont.js';
-import { $, el, retrigger } from './dom.js';
+import { $, el, retrigger, setAttr, setText } from './dom.js';
 import { focusRoot, renderFocus } from './focus.js';
 import { drawPixels, pixelSvg } from './pixels.js';
 
@@ -43,20 +43,19 @@ export function renderCard(opts) {
   const t = activeTracker(store.state);
   const { count, goal, done } = progress(t, today);
 
-  el.date.textContent = `TODAY · ${dayLabel(parseDayKey(today))}`;
-  el.bandRight.textContent = done ? 'GOAL HIT' : '';
+  setText(el.date, `TODAY · ${dayLabel(parseDayKey(today))}`);
+  setText(el.bandRight, done ? 'GOAL HIT' : '');
   el.card.classList.toggle('done', done);
 
-  el.chip.textContent = goal === null ? 'NO GOAL' : `/ ${goal}`;
-  el.unitLabel.textContent = t.unit.toUpperCase();
+  setText(el.chip, goal === null ? 'NO GOAL' : `/ ${goal}`);
+  setText(el.unitLabel, t.unit.toUpperCase());
   renderFocus();
   renderCount(String(count));
-  const addText = `+${t.step} ${t.unit}`.toUpperCase();
-  if (el.addLabel.textContent !== addText) el.addLabel.textContent = addText;
+  setText(el.addLabel, `+${t.step} ${t.unit}`.toUpperCase());
   el.undo.disabled = count === 0;
-  el.hint.textContent = t.focus.enabled
+  setText(el.hint, t.focus.enabled
     ? 'SPACE = ADD · F = FOCUS · CTRL+E = EDIT'
-    : 'SPACE = ADD · BACKSPACE = UNDO · CTRL+E = EDIT';
+    : 'SPACE = ADD · BACKSPACE = UNDO · CTRL+E = EDIT');
 
   renderBar(count, goal, !!opts.bump);
   renderBonus(goal === null ? 0 : count - goal);
@@ -73,7 +72,7 @@ function renderCount(text) {
   const focusW = focusRoot.hidden ? 0 : focusRoot.offsetWidth + gap(row);
   const avail = row.clientWidth - focusW - gap(group) - metaW;
   drawPixels(countSvg, text, BIG, fitPixel(layout(text, BIG).cols, avail, COUNT_PX, 8 / 3, 2 / 3));
-  el.count.setAttribute('aria-label', text);
+  setAttr(el.count, 'aria-label', text);
 }
 
 /**
@@ -95,7 +94,7 @@ function renderBar(count, goal, bump) {
   const kids = /** @type {HTMLElement[]} */ ([...el.blocks.children]);
   kids.forEach((b, i) => {
     b.classList.toggle('on', i < on);
-    b.classList.remove('new');
+    b.classList.toggle('new', false); // unlike remove(), writes nothing when it isn't there
   });
   if (bump && on > lastOn && lastOn >= 0) {
     for (let i = lastOn; i < on; i++) {
@@ -116,7 +115,7 @@ function renderBonus(over) {
       bonus.className = 'bonus';
       el.blocks.after(bonus);
     }
-    bonus.textContent = `+${over} BONUS`;
+    setText(bonus, `+${over} BONUS`);
   } else if (bonus) {
     bonus.remove();
   }
