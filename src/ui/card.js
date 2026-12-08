@@ -2,7 +2,7 @@
 import { activeTracker, barLit, dayLabel, parseDayKey, progress } from '../model.js';
 import { store } from '../store.js';
 import { BIG, fitPixel, layout } from '../pixelfont.js';
-import { $, el, retrigger, setAttr, setText } from './dom.js';
+import { $, el, retrigger, setAttr, setDisabled, setText } from './dom.js';
 import { focusRoot, renderFocus } from './focus.js';
 import { drawPixels, pixelSvg } from './pixels.js';
 
@@ -52,7 +52,7 @@ export function renderCard(opts) {
   renderFocus();
   renderCount(String(count));
   setText(el.addLabel, `+${t.step} ${t.unit}`.toUpperCase());
-  el.undo.disabled = count === 0;
+  setDisabled(el.undo, count === 0);
   setText(el.hint, t.focus.enabled
     ? 'SPACE = ADD · F = FOCUS · CTRL+E = EDIT'
     : 'SPACE = ADD · BACKSPACE = UNDO · CTRL+E = EDIT');

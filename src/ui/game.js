@@ -269,7 +269,7 @@ export function renderGame() {
   else if (paused) setPrimary('play', 'Resume');
   else setPrimary('pause', 'Pause');
   setHidden(stopBtn, done);
-  setAttr(root, 'aria-label',done ? 'Focus session done, waiting to be saved' : paused ? `Focus paused, ${text} left` : `Focus, ${text} left`);
+  setAttr(root, 'aria-label', done ? 'Focus session done, waiting to be saved' : paused ? `Focus paused, ${text} left` : `Focus, ${text} left`);
   lastWellRect = ctrl.getBoundingClientRect();
 }
 

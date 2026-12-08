@@ -42,6 +42,11 @@ export function setHidden(node, hidden) {
   if (node.hidden !== hidden) node.hidden = hidden;
 }
 
+/** Enable / disable a button only if it changes. @param {HTMLButtonElement} node @param {boolean} disabled */
+export function setDisabled(node, disabled) {
+  if (node.disabled !== disabled) node.disabled = disabled;
+}
+
 /** Restart a CSS animation class on an element. @param {Element} node @param {string} cls */
 export function retrigger(node, cls) {
   node.classList.remove(cls);
