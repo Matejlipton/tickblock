@@ -4,13 +4,16 @@
 // middle of the window over the shade (style.css), which dims everything under the
 // tabs: only the title bar and the tabs stay usable. Esc, the × or a click on the
 // shade just closes it: the session stays paused (a finished one stays done) until
-// ■ / ✓ opens it again. A tab switch hides it (hideEnd) without that. UI only:
-// choices go out through handlers.
+// ■ / ✓ opens it again. A tab switch hides it (hideEnd) without that. Trackers with
+// NAME EACH +1 on get a NAME field above the buttons (focused first with ALWAYS; Enter
+// in it saves); what's typed stays through Esc / a tab switch until the session ends
+// (resetEndName). UI only: choices go out through handlers.
 import { $ } from './dom.js';
+import { nameField } from './namefield.js';
 
 /**
  * @typedef {{
- *   onSave: () => void, onDiscard: () => void, onCancel: () => void,
+ *   onSave: (name: string) => void, onDiscard: () => void, onCancel: () => void,
  *   onLogTime: (on: boolean) => void,
  * }} EndHandlers
  */
@@ -30,6 +33,10 @@ panel.innerHTML =
 const title = /** @type {HTMLElement} */ (panel.querySelector('.end-title'));
 const save = /** @type {HTMLButtonElement} */ (panel.querySelector('.end-save'));
 const log = /** @type {HTMLButtonElement} */ (panel.querySelector('.end-log'));
+const nameBox = nameField('end-name');
+panel.insertBefore(nameBox.row, panel.querySelector('.end-row'));
+/** The name typed for the waiting session, kept while the box is closed without an answer. */
+let draft = '';
 const tick = document.createElementNS(SVG, 'svg');
 tick.setAttribute('viewBox', '0 0 5 5');
 tick.setAttribute('shape-rendering', 'crispEdges');
@@ -59,16 +66,24 @@ function showLogTime(on) {
 /**
  * Open in the middle of the window (placed by style.css).
  * @param {EndHandlers} hs
- * @param {{ sec: number, done: boolean, logTime: boolean }} info
+ * @param {{ sec: number, done: boolean, logTime: boolean, names: import('../model.js').Tracker | null, askName: boolean }} info
+ *   names = show the NAME field (with this tracker's recent names); askName = focus it instead of SAVE +1
  */
 export function openEnd(hs, info) {
   handlers = hs;
   open = true;
   title.textContent = info.done ? `TIME'S UP · ${focusedLabel(info.sec)}` : `${focusedLabel(info.sec)} FOCUSED`;
   showLogTime(info.logTime);
+  nameBox.row.hidden = !info.names;
+  if (info.names) nameBox.fill(info.names, draft);
   panel.classList.toggle('done', info.done);
   panel.classList.add('open');
-  requestAnimationFrame(() => save.focus());
+  requestAnimationFrame(() => (info.names && info.askName ? nameBox.input : save).focus());
+}
+
+/** The session was saved or discarded (here or elsewhere): forget its typed name. */
+export function resetEndName() {
+  draft = '';
 }
 
 /** Hide without choosing and without onCancel (a tab switch: it opens again on return). */
@@ -85,6 +100,7 @@ export function cancelEnd() {
 }
 
 function close() {
+  if (!nameBox.row.hidden) draft = nameBox.get();
   open = false;
   handlers = null;
   panel.classList.remove('open');
@@ -94,8 +110,11 @@ function close() {
 /** @param {'onSave' | 'onDiscard'} which */
 const choose = (which) => () => {
   const h = handlers;
+  const name = nameBox.row.hidden ? '' : nameBox.get();
   close();
-  h?.[which]();
+  draft = '';
+  if (which === 'onSave') h?.onSave(name);
+  else h?.onDiscard();
 };
 save.addEventListener('click', choose('onSave'));
 /** @type {HTMLElement} */ (panel.querySelector('.end-discard')).addEventListener('click', choose('onDiscard'));
@@ -111,7 +130,21 @@ const shade = $('shade');
 shade.addEventListener('mousedown', (e) => e.preventDefault());
 shade.addEventListener('click', cancelEnd);
 
-const buttons = () => /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('button')]);
+/** What Tab / ← → move between: the NAME field (when shown) and the buttons. */
+const stops = () => /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('input, button')].filter((b) => !b.closest('[hidden]')));
+
+/** Move focus to the next / previous stop, staying inside the box. @param {number} dir */
+function cycle(dir) {
+  const list = stops();
+  const at = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+  list[at < 0 ? list.indexOf(save) : (at + dir + list.length) % list.length].focus();
+}
+
+// Typing in NAME: main.js leaves the keys to the field, so Enter (save) and Tab are handled here.
+nameBox.input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); save.click(); }
+  else if (e.key === 'Tab') { e.preventDefault(); cycle(e.shiftKey ? -1 : 1); }
+});
 /**
  * Keys while the box is open (main.js sends them all here; other shortcuts are off).
  * Enter presses the focused button, or SAVE +1 when none is focused; Space only a focused one. Tab / Shift+Tab
@@ -120,18 +153,17 @@ const buttons = () => /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('
  */
 export function endKey(e) {
   if (e.ctrlKey || e.altKey || e.metaKey) return false; // Ctrl+Tab etc. switch tabs (main.js)
-  const list = buttons();
-  const at = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+  const focused = panel.contains(document.activeElement) && document.activeElement instanceof HTMLButtonElement
+    ? /** @type {HTMLButtonElement} */ (document.activeElement) : null;
   if (e.key === 'Enter') {
     e.preventDefault();
-    if (!e.repeat) (at >= 0 ? list[at] : save).click();
+    if (!e.repeat) (focused || save).click();
     return true;
   }
-  if (e.key === ' ') return at >= 0 ? false : (e.preventDefault(), true); // Space presses a focused button only
+  if (e.key === ' ') return focused ? false : (e.preventDefault(), true); // Space presses a focused button only
   const dir = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
   if (!dir) return false;
   e.preventDefault();
-  const next = at < 0 ? (dir > 0 ? 0 : 1) : (at + dir + list.length) % list.length;
-  list[next].focus();
+  cycle(dir);
   return true;
 }

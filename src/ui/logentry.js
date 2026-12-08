@@ -1,7 +1,7 @@
 // "LOG +1" box: Shift+click on +1 opens it above the button to record a +1 by hand,
 // stamped with a time of day earlier today (AT). Focus trackers also get a FOCUS
 // TIME switch with a minutes field (‹ ›, ↑ ↓), and money trackers that ask each
-// time get the amount field. Enter / ADD (or a click on +1) records, Esc or a click
+// time get the amount field, and trackers with NAME EACH +1 on a NAME field. Enter / ADD (or a click on +1) records, Esc or a click
 // elsewhere cancels; a bad field shakes the box and keeps it open.
 // UI only: it checks the fields with manualentry.js / money.js and hands the
 // result to the handlers from actions.js.
@@ -11,11 +11,12 @@ import { toTracker } from '../rates.js';
 import { store } from '../store.js';
 import { currencyPicker } from './currency.js';
 import { $, el, retrigger } from './dom.js';
+import { nameField } from './namefield.js';
 import { ICONS, pixelIcon } from './pixels.js';
 
 /**
  * @typedef {import('./amount.js').MoneyHandlers & {
- *   onSubmit: (entry: { at: string, sec?: number, paid?: import('../rates.js').Paid }) => void,
+ *   onSubmit: (entry: { at: string, sec?: number, paid?: import('../rates.js').Paid, name: string }) => void,
  *   onLogTime: (on: boolean) => void,
  *   onCancel?: () => void,
  * }} LogHandlers
@@ -23,7 +24,8 @@ import { ICONS, pixelIcon } from './pixels.js';
  *   clock: string,
  *   focus: { minutes: number, logTime: boolean } | null,
  *   money: { cents: number, currency: string } | null,
- * }} LogInfo   clock = the AT box's start ("09:05"); focus / money = null when the tracker has none of it
+ *   names: import('../model.js').Tracker | null,
+ * }} LogInfo   clock = the AT box's start ("09:05"); focus / money / names = null when the tracker has none of it
  */
 
 const box = $('logEntry');
@@ -51,6 +53,8 @@ const moneyRow = q('.lg-money');
 const amountInput = /** @type {HTMLInputElement} */ (q('.lg-amount'));
 const currency = currencyPicker(q('.lg-symbol'), amountInput, () => handlers?.onCurrency());
 const addBtn = q('.lg-add');
+const nameBox = nameField('lg-row lg-entry-name');
+box.insertBefore(nameBox.row, focusRow);
 const stepBtns = /** @type {HTMLButtonElement[]} */ ([...box.querySelectorAll('.lg-step')]);
 q('.lg-box').append(pixelIcon(ICONS.check));
 
@@ -81,6 +85,8 @@ export function openLog(hs, info) {
     minutesInput.value = String(info.focus.minutes);
     showSwitch(info.focus.logTime);
   }
+  nameBox.row.hidden = !info.names;
+  if (info.names) nameBox.fill(info.names);
   moneyRow.hidden = !info.money;
   if (info.money) {
     home = info.money.currency;
@@ -132,9 +138,10 @@ export function submitLog() {
     paid = toTracker(cents, currency.get(), home, store.state.settings.rates);
     if (!paid) { handlers?.onNoRate(); complain(amountInput); return; }
   }
+  const name = nameBox.row.hidden ? '' : nameBox.get();
   const h = handlers;
   closeLog();
-  h?.onSubmit({ at: checked.at, sec: checked.sec, paid });
+  h?.onSubmit({ at: checked.at, sec: checked.sec, paid, name });
 }
 
 function cancel() {

@@ -662,6 +662,23 @@ footer {
 .amount-add:hover { filter: brightness(1.1); }
 .amount-add:active { transform: scale(.94); }
 
+/* ---------- NAME field for a +1 (ui/namefield.js): amount box, LOG +1, END SESSION ---------- */
+.nm-row { display: flex; align-items: center; gap: 8px; height: 34px; }
+.nm-label { flex: none; width: 34px; font-size: 10px; letter-spacing: .1em; color: var(--muted); }
+.nm-input {
+  flex: 1; height: 100%; min-width: 0; padding: 0 10px; outline: none;
+  background: var(--panel); border: 1px solid var(--line-2); color: var(--text);
+  font-family: var(--sans); font-size: 15px; font-weight: 600;
+  color-scheme: dark; /* the native suggestion list follows it */
+  transition: border-color .15s;
+}
+.nm-input:focus { border-color: var(--accent); }
+.nm-input::placeholder { color: var(--muted); font-weight: 400; opacity: .7; }
+.amount-name { height: 40px; margin-top: 8px; }
+.amount-row[hidden] + .amount-name { margin-top: 0; }
+.amount-name .amount-add { height: 100%; margin-left: 0; }
+.end-name { margin-bottom: 12px; }
+
 /* ---------- LOG +1 box: a +1 recorded by hand, Shift+click on +1 (ui/logentry.js) ---------- */
 /* Looks like the amount box; the FOCUS TIME switch is the LOG TIME box of END SESSION. */
 .logbox {

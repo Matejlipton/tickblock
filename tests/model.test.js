@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   activeTracker, addDays, addEntry, barLit, averageLastDays, bestExcept, centsPerHour, countOf, dayKey, dayLabel, earnedOn, earnedTotal, earnedWeek,
-  daySessions, entriesOf, focusSecOn, focusSecWeek, lastAmount, sessionsTotal,
+  cleanEntryName, daySessions, entriesOf, recentEntryNames, ENTRY_NAME_MAX, focusSecOn, focusSecWeek, lastAmount, sessionsTotal,
   checkerOrder, dayFill, goalChangeOn, goalMet, goalOf, goalText, heatmapStart, isDayKey, milestoneCrossed, mondayOf, parseDayKey,
   progress, removeLastEntry, setGoal, streakInfo, tabProgress, total, weekTotal,
 } from '../src/model.js';
@@ -385,10 +385,11 @@ describe('focus time', () => {
         { time: '09:05', sec: 0, timeOnly: false },
         { time: '09:05', sec: 600, timeOnly: true },
       ],
+      named: [],
       other: 1,
       otherPaid: [],
     });
-    assert.deepEqual(daySessions(t, '2026-01-01'), { sessions: [], other: 0, otherPaid: [] }, 'empty day');
+    assert.deepEqual(daySessions(t, '2026-01-01'), { sessions: [], named: [], other: 0, otherPaid: [] }, 'empty day');
     t.days[T].events.push({ v: 1, session: true }); // no timestamp: listed first
     assert.equal(daySessions(t, T).sessions[0].time, '');
     assert.equal(daySessions(t, T).sessions.length, 4);
@@ -461,5 +462,54 @@ describe('loading bar', () => {
     assert.equal(barLit(1, 1000, 58), 1);
     assert.equal(barLit(5, null, 58), 0);
     assert.equal(barLit(5, 10, 0), 0);
+  });
+});
+
+describe('names on entries', () => {
+  it('cleans a name to one trimmed line of at most ENTRY_NAME_MAX characters', () => {
+    assert.equal(cleanEntryName('  Chapter   3\n '), 'Chapter 3');
+    assert.equal(cleanEntryName('x'.repeat(ENTRY_NAME_MAX + 10)), 'x'.repeat(ENTRY_NAME_MAX));
+    assert.equal(cleanEntryName(`${'a'.repeat(ENTRY_NAME_MAX - 1)} b`), 'a'.repeat(ENTRY_NAME_MAX - 1), 'no trailing space after the cut');
+    assert.equal(cleanEntryName('😀'.repeat(ENTRY_NAME_MAX + 1)).length, ENTRY_NAME_MAX * 2, 'counts characters, not UTF-16 halves');
+    assert.equal(cleanEntryName('   '), undefined);
+    assert.equal(cleanEntryName(''), undefined);
+    assert.equal(cleanEntryName(42), undefined);
+    assert.equal(cleanEntryName(undefined), undefined);
+  });
+
+  it('stores a name on the entry only when one was given', () => {
+    const t = mkTracker();
+    assert.equal(addEntry(t, T, T, NOW, { name: '  Essay  intro ' }).name, 'Essay intro');
+    assert.equal('name' in addEntry(t, T, T, NOW, { name: '  ' }), false);
+    assert.equal('name' in addEntry(t, T, T, NOW), false);
+  });
+
+  it('suggests recent names, newest first, each once whatever its case', () => {
+    const t = mkTracker();
+    addEntry(t, '2026-11-20', T, NOW, { name: 'Old' });
+    addEntry(t, T, T, NOW, { name: 'Math' });
+    addEntry(t, T, T, NOW, { name: 'Physics' });
+    addEntry(t, T, T, NOW);
+    addEntry(t, T, T, NOW, { name: 'math' });
+    assert.deepEqual(recentEntryNames(t), ['math', 'Physics', 'Old']);
+    assert.deepEqual(recentEntryNames(t, 2), ['math', 'Physics']);
+    assert.deepEqual(recentEntryNames(mkTracker()), []);
+  });
+
+  it("lists a day's named +1s by time; sessions keep their name; the rest are counted", () => {
+    const at = (h, m) => new Date(2026, 10, 22, h, m).toISOString();
+    const t = mkTracker();
+    t.money.enabled = true;
+    t.money.rateCents = 500;
+    addEntry(t, T, T, at(14, 0), { name: 'Chapter 4' });
+    addEntry(t, T, T, at(9, 5), { name: 'Chapter 3', cents: 175 });
+    addEntry(t, T, T, at(10, 0), { session: true, sec: 1500, name: 'Essay' });
+    addEntry(t, T, T, at(11, 0));
+    const { sessions, named, other, otherPaid } = daySessions(t, T);
+    const usd = (cents) => ({ cents, currency: 'USD' });
+    assert.deepEqual(named, [{ time: '09:05', name: 'Chapter 3', paid: usd(175) }, { time: '14:00', name: 'Chapter 4', paid: usd(500) }]);
+    assert.equal(sessions[0].name, 'Essay');
+    assert.equal(other, 1);
+    assert.deepEqual(otherPaid, [usd(500)]);
   });
 });

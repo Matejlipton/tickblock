@@ -153,3 +153,18 @@ describe('LOG TIME', () => {
     assert.equal(applyField(a, 'focusLogTime', 'no', ctx), false, 'only true/false');
   });
 });
+
+describe('NAME EACH +1', () => {
+  it('is OFF for new trackers and takes only OFF / OPTIONAL / ALWAYS', () => {
+    const t = mkTracker();
+    const f = fieldById('entryNames');
+    assert.equal(f?.section, 'counting');
+    assert.deepEqual(f?.choices?.map((c) => c.label), ['OFF', 'OPTIONAL', 'ALWAYS']);
+    assert.equal(t.entryNames, 'off');
+    assert.equal(applyField(t, 'entryNames', 'always', ctx), true);
+    assert.equal(t.entryNames, 'always');
+    assert.equal(applyField(t, 'entryNames', 'always', ctx), false, 'no change');
+    assert.equal(applyField(t, 'entryNames', 'sometimes', ctx), false);
+    assert.equal(t.entryNames, 'always');
+  });
+});
