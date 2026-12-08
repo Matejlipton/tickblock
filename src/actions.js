@@ -584,6 +584,7 @@ function slideCard(fromRight) {
   const body = $('todayBody');
   body.classList.remove('swap-l', 'swap-r');
   retrigger(body, fromRight ? 'swap-r' : 'swap-l');
+  retrigger(/** @type {Element} */ (document.querySelector('main')), 'dip'); // the accent snaps; this softens it
 }
 
 /** Show another tracker; the card slides in from that tab's side. @param {string} id */

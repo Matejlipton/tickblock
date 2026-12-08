@@ -1,12 +1,11 @@
-/* --accent = the active tracker's colour (set from ui/theme.js). Registered so
-   switching trackers animates the whole UI from one colour to the next.
-   Accent things use var(--accent) / color-mix(), never a hard-coded green. */
+/* --accent = the active tracker's colour (set from ui/theme.js).
+   Accent things use var(--accent) / color-mix(), never a hard-coded green.
+   It snaps on a tab switch (main dips instead, see `main.dip`): animating an inherited colour on
+   <html> restyled + repainted the whole page every frame and WebView2 kept the memory (2026-12-08). */
 @property --accent { syntax: '<color>'; inherits: true; initial-value: #6bff1f; }
 @property --super { syntax: '<color>'; inherits: true; initial-value: #ffb800; }
-@property --dimv { syntax: '<number>'; inherits: true; initial-value: 1; } /* the session dim, see html.focusing */
 
 :root {
-  transition: --accent .35s ease, --super .35s ease, --dimv .2s ease;
   --bg: #000;
   --panel: #0b0b0b;
   --panel-2: #121212;
@@ -196,6 +195,9 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 /* main takes its natural height (no flex: 1), so the footer sits right under the content and the
    window is sized to end there (fitWindow in actions.js; the height is locked in main.rs). */
 main { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 6px 10px; min-height: 0; }
+/* Tab switch: the colour snaps while everything below the tabs dips and comes back (opacity only, run by the GPU). */
+main.dip { animation: mainDip .22s ease-out; }
+@keyframes mainDip { from { opacity: .55; } }
 
 /* ---------- cards ---------- */
 .card { background: var(--panel); border: 1px solid var(--line); }
@@ -222,7 +224,7 @@ main { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 
   box-shadow: 0 0 0 1px var(--accent), 0 0 40px -12px color-mix(in srgb, var(--accent) 55%, transparent);
   background: color-mix(in srgb, var(--accent) 4%, #000);
 }
-.today { transition: box-shadow .4s, border-color .4s, background .4s; }
+.today { --own-tr: box-shadow .4s, border-color .4s, background .4s; } /* its transition: joined to the session dim's */
 
 .today-body { padding: 14px 16px 14px; display: flex; flex-direction: column; gap: 12px; }
 /* slide in from the side of the tracker you switched to */
@@ -337,7 +339,7 @@ main { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 
 }
 .fold-line:hover::before, .fold-line:focus-visible::before { width: 32px; background: var(--accent); }
 .fold-line:focus-visible { outline: none; }
-.stats { height: var(--stats-h, auto); transition: height var(--fold-ms) var(--fold-ease), margin-top var(--fold-ms) var(--fold-ease); }
+.stats { height: var(--stats-h, auto); --own-tr: height var(--fold-ms) var(--fold-ease), margin-top var(--fold-ms) var(--fold-ease); } /* transition: joined to the session dim's */
 .stats .stat { transition: opacity var(--fold-ms) var(--fold-ease); }
 .stats.folding, html.stats-folded .stats { overflow: hidden; }
 html.stats-folded .stats { height: 0; margin-top: -10px; pointer-events: none; }
@@ -775,13 +777,17 @@ footer {
    so the change is felt immediately but lands softly (user's pick, 2026-11-28: the old 1.6 s /
    .15 s waits felt slow and clunky). Hovering or keyboard-focusing a dimmed part, or any open
    menu/box, brings it back. Paused / done = not focusing.
-   One registered number on <html> animates (like --accent), so the dimmed elements keep their
-   own transitions. !important beats the reduced-motion reset, which only swaps the timings. */
+   Plain `opacity` transitions on the few dimmed blocks, which the GPU runs on its own. (It used to
+   animate an inherited number on <html>: every frame restyled and repainted the whole page, and
+   WebView2 kept hundreds of MB from it while the pointer moved around during a run, 2026-12-08.)
+   A dimmed block's own transitions live in --own-tr and are joined on here. */
 :root { --dim-in: .45s cubic-bezier(.2, .7, .3, 1); --dim-out: .25s cubic-bezier(.2, .7, .3, 1); }
-html.focusing { --dimv: var(--fade); transition: --dimv var(--dim-in) !important; }
+:is(.tabs, main > :not(.history), footer) { transition: opacity var(--dim-out), var(--own-tr, opacity var(--dim-out)); }
+html.focusing :is(.tabs, main > :not(.history), footer) { opacity: var(--fade); transition: opacity var(--dim-in), var(--own-tr, opacity var(--dim-in)); }
 html.focusing:has(:is(.tabs, main > :not(.history), footer):is(:hover, :focus-within),
-  :is(.menu, .sheet, .amount, .logbox, .popover, .end-panel).open) { --dimv: 1; transition: --dimv var(--dim-out) !important; }
-:is(.tab, .tab-add, main > :not(.history), footer) { opacity: var(--dimv); }
+  :is(.menu, .sheet, .amount, .logbox, .popover, .end-panel).open) :is(.tabs, main > :not(.history), footer) {
+  opacity: 1; transition: opacity var(--dim-out), var(--own-tr, opacity var(--dim-out));
+}
 .gm-ctrl { position: absolute; display: flex; align-items: center; justify-content: center; gap: 6px; opacity: 0; transition: opacity .15s; }
 .game:hover .gm-ctrl, .game:has(:focus-visible) .gm-ctrl { opacity: 1; }
 .gm-btn {
