@@ -8,20 +8,23 @@
 
 /**
  * @typedef {{ cents: number, currency: string }} Orig   an amount as typed, in another currency than the tracker's
- * @typedef {{ at?: string, v: number, cents?: number, orig?: Orig, sec?: number, session?: boolean, manual?: boolean }} Entry
+ * @typedef {{ at?: string, v: number, cents?: number, orig?: Orig, sec?: number, session?: boolean, manual?: boolean, name?: string }} Entry
  *   v = amount added (the tracker's step, usually 1); cents / sec come with money / focus.
  *   orig = what was typed, when it was in another currency (cents holds it converted: see rates.js).
  *   session = this +1 was a focus session (sec only when its time was logged).
+ *   name = the name the user gave this +1 (one line, see cleanEntryName), when they gave one.
  *   Older files may hold time-only entries (v: 0 with sec); they're read but no longer made.
  * @typedef {{ goal: number | null, events: Entry[] }} Day   goal = the goal that applied that day
  * @typedef {{ from: number | null, to: number | null }} GoalChange   the goal at the start and end of the day it was changed
  * @typedef {{ enabled: boolean, rateCents: number, currency: string, askEachTime: boolean }} MoneySettings
  * @typedef {{ enabled: boolean, minutes: number, logTime: boolean }} FocusSettings
+ * @typedef {'off' | 'optional' | 'always'} EntryNames   whether a +1 can get a name: never / where there's
+ *   a box anyway (LOG +1, END SESSION, the amount box) / every +1 asks
  *   logTime = SAVE +1 also records the session's length (the box in the END SESSION popup; remembered per tracker)
  * @typedef {{
  *   id: string, name: string, color: string, archived: boolean, createdAt: string,
  *   unit: string, step: number, goal: number | null,
- *   money: MoneySettings, focus: FocusSettings, days: Record<string, Day>,
+ *   money: MoneySettings, focus: FocusSettings, entryNames: EntryNames, days: Record<string, Day>,
  *   goalChanges: Record<string, GoalChange>, group: string | null
  * }} Tracker
  *   goalChanges = days the goal was changed (net change that day; shown as ▲/▼ on the heatmap)
@@ -38,6 +41,10 @@ export const VERSION = 2;
 export const GOAL_MIN = 1;
 export const GOAL_MAX = 100000;
 export const COLORS = ['green', 'cyan', 'magenta', 'orange', 'amber', 'white'];
+/** @type {EntryNames[]} */
+export const NAME_MODES = ['off', 'optional', 'always'];
+/** Longest name a +1 can have. */
+export const ENTRY_NAME_MAX = 40;
 const MILESTONES = [10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 7500, 10000];
 
 /* ---------- dates (always local time = the Windows clock) ---------- */
@@ -240,8 +247,9 @@ function ensureDay(t, key) {
  * A focus session marks the entry `session` and, if its time is logged, adds `sec`.
  * `opts.at` (an ISO timestamp) stamps the entry with another time than `nowIso`: a +1
  * logged by hand for earlier today. It goes to the end of the day's entries all the same.
+ * `opts.name` names the entry (cleaned with cleanEntryName; a blank one is left out).
  * @param {Tracker} t @param {string} key @param {string} today @param {string} nowIso
- * @param {{ manual?: boolean, cents?: number, orig?: Orig, sec?: number, session?: boolean, at?: string }} [opts]
+ * @param {{ manual?: boolean, cents?: number, orig?: Orig, sec?: number, session?: boolean, at?: string, name?: string }} [opts]
  * @returns {Entry}
  */
 export function addEntry(t, key, today, nowIso, opts = {}) {
@@ -254,8 +262,45 @@ export function addEntry(t, key, today, nowIso, opts = {}) {
   if (opts.sec && opts.sec > 0) entry.sec = Math.round(opts.sec);
   if (opts.session) entry.session = true;
   if (opts.manual) entry.manual = true;
+  const name = cleanEntryName(opts.name);
+  if (name) entry.name = name;
   day.events.push(entry);
   return entry;
+}
+
+/* ---------- names on entries ---------- */
+
+/**
+ * A +1's name as it's kept: one line, spaces collapsed, trimmed, at most ENTRY_NAME_MAX
+ * characters. Undefined for anything blank or not a string.
+ * @param {unknown} s @returns {string | undefined}
+ */
+export function cleanEntryName(s) {
+  if (typeof s !== 'string') return undefined;
+  const clean = [...s.replace(/\s+/g, ' ').trim()].slice(0, ENTRY_NAME_MAX).join('').trim();
+  return clean || undefined;
+}
+
+/**
+ * The tracker's names used lately, newest first, each once (case-insensitive): the
+ * suggestions in a NAME field. @param {Tracker} t @param {number} [limit]
+ */
+export function recentEntryNames(t, limit = 8) {
+  /** @type {string[]} */
+  const out = [];
+  const seen = new Set();
+  const keys = Object.keys(t.days).sort().reverse();
+  for (const k of keys) {
+    const events = t.days[k].events;
+    for (let i = events.length - 1; i >= 0; i--) {
+      const name = events[i].name;
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      out.push(name);
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
 }
 
 /* ---------- money (amounts in integer cents) ---------- */
@@ -324,36 +369,54 @@ export function focusSecWeek(t, today) {
 export const sessionsTotal = (t) =>
   Object.values(t.days).reduce((n, d) => n + d.events.filter((e) => e.v > 0 && (e.session || e.sec)).length, 0);
 
+/** Local `HH:MM` of an entry's time, '' if it has none. @param {Entry} e */
+function clockOf(e) {
+  const d = e.at ? new Date(e.at) : null;
+  return d && !Number.isNaN(d.getTime()) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
+}
+
+/** @param {{ time: string }} a @param {{ time: string }} b */
+const byTime = (a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0); // stable: equal times keep their saved order
+
 /**
- * One day's focus sessions, for the heatmap tooltip, in the order of their time
+ * One day's focus sessions and named +1s, for the heatmap tooltip, in the order of their time
  * (entries logged by hand can be backdated; ones with no known time come first):
  * `time` = local `HH:MM` when it was saved ('' if unknown), `sec` = logged length
  * (0 = time not logged). Older time-only saves are listed too (`timeOnly`).
- * `other` = the day's other entries that counted (+1s without the timer).
- * `paid` = what a session earned, as typed (missing if nothing); `otherPaid` = the other +1s' totals per currency.
+ * `name` = the entry's name, if it has one. `named` = the other +1s that have a name.
+ * `other` = the day's remaining entries that counted (+1s without the timer and without a name).
+ * `paid` = what an entry earned, as typed (missing if nothing); `otherPaid` = the remaining +1s' totals per currency.
  * @param {Tracker} t @param {string} key
- * @returns {{ sessions: { time: string, sec: number, timeOnly: boolean, paid?: Orig }[], other: number, otherPaid: Orig[] }}
+ * @returns {{ sessions: { time: string, sec: number, timeOnly: boolean, paid?: Orig, name?: string }[],
+ *   named: { time: string, name: string, paid?: Orig }[], other: number, otherPaid: Orig[] }}
  */
 export function daySessions(t, key) {
-  /** @type {{ time: string, sec: number, timeOnly: boolean, paid?: Orig }[]} */
+  /** @type {{ time: string, sec: number, timeOnly: boolean, paid?: Orig, name?: string }[]} */
   const sessions = [];
+  /** @type {{ time: string, name: string, paid?: Orig }[]} */
+  const named = [];
   /** @type {Entry[]} */
   const others = [];
   for (const e of t.days[key]?.events || []) {
+    const [paid] = typedTotals(t, [e]);
     if (e.session || e.sec) {
-      const d = e.at ? new Date(e.at) : null;
-      const time = d && !Number.isNaN(d.getTime()) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
-      /** @type {{ time: string, sec: number, timeOnly: boolean, paid?: Orig }} */
-      const s = { time, sec: e.sec || 0, timeOnly: e.v <= 0 };
-      const [paid] = typedTotals(t, [e]);
+      /** @type {{ time: string, sec: number, timeOnly: boolean, paid?: Orig, name?: string }} */
+      const s = { time: clockOf(e), sec: e.sec || 0, timeOnly: e.v <= 0 };
       if (paid) s.paid = paid;
+      if (e.name) s.name = e.name;
       sessions.push(s);
+    } else if (e.v > 0 && e.name) {
+      /** @type {{ time: string, name: string, paid?: Orig }} */
+      const n = { time: clockOf(e), name: e.name };
+      if (paid) n.paid = paid;
+      named.push(n);
     } else if (e.v > 0) {
       others.push(e);
     }
   }
-  sessions.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)); // stable: equal times keep their saved order
-  return { sessions, other: others.length, otherPaid: typedTotals(t, others) };
+  sessions.sort(byTime);
+  named.sort(byTime);
+  return { sessions, named, other: others.length, otherPaid: typedTotals(t, others) };
 }
 
 /**

@@ -53,8 +53,9 @@ for (const f of [
 
 /**
  * Hover text for a day square. On focus trackers it lists the day's sessions one per
- * line (save time + length, + what it earned on money trackers), then any +1s made
- * without the timer. Money trackers also show the day's total earned in the first line,
+ * line (save time + length, + what it earned on money trackers, + its name), then any
+ * +1s made without the timer. Named +1s are listed one per line on every tracker (time +
+ * name + amount), even after the focus timer or NAME EACH +1 was turned off. Money trackers also show the day's total earned in the first line,
  * in the tracker's currency; every other amount is in the currency it was typed in.
  * @param {import('../model.js').Tracker} t @param {Date} d @param {string} k @param {number} n
  */
@@ -65,8 +66,9 @@ function dayTitle(t, d, k, n) {
   const change = goalChangeOn(t, k);
   /** @param {import('../model.js').Orig[]} paid */
   const amounts = (paid) => paid.map((p) => formatMoney(p.cents, p.currency)).join(' + ');
-  const { sessions, other, otherPaid } = daySessions(t, k);
-  const listed = t.focus.enabled && sessions.length > 0;
+  const { sessions, named, other, otherPaid } = daySessions(t, k);
+  const timed = t.focus.enabled && sessions.length > 0;
+  const listed = timed || named.length > 0 || sessions.some((s) => s.name);
   const foreign = money && !listed ? amounts(foreignOn(t, k)) : ''; // the list below shows them too
   const head = `${dayLabel(d)} — ${n} ${t.unit}${earned ? ` · ${formatMoney(earned, cur)}` : ''}${foreign && `\nincl. ${foreign}`}`
     + (change ? `
@@ -74,11 +76,19 @@ GOAL ${goalText(change.from)} → ${goalText(change.to)}` : '');
   if (!listed) return head;
   /** @param {import('../model.js').Orig[]} paid */
   const amount = (paid) => (money && paid.length ? `   ${amounts(paid)}` : '');
-  const lines = sessions.map((s) => {
+  /** @type {{ time: string, text: string }[]} */
+  const rows = [];
+  for (const s of sessions) {
+    if (!timed && !s.name) continue; // focus off now: a session reads like any +1, listed only with a name
     const len = s.sec ? formatDuration(s.sec) : 'no time logged';
-    return `${s.time || '--:--'}   ${len}${s.timeOnly ? ' (time only)' : ''}${amount(s.paid ? [s.paid] : [])}`;
-  });
-  if (other) lines.push(`+${other} without timer${amount(otherPaid)}`);
+    const text = timed ? `${len}${s.timeOnly ? ' (time only)' : ''}${s.name ? `   ${s.name}` : ''}` : `${s.name}`;
+    rows.push({ time: s.time, text: text + amount(s.paid ? [s.paid] : []) });
+  }
+  for (const nm of named) rows.push({ time: nm.time, text: nm.name + amount(nm.paid ? [nm.paid] : []) });
+  rows.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)); // stable: sessions first at equal times
+  const lines = rows.map((r) => `${r.time || '--:--'}   ${r.text}`);
+  const rest = other + (timed ? 0 : sessions.filter((s) => !s.name && !s.timeOnly).length);
+  if (rest) lines.push(`+${rest} ${timed ? 'without timer' : 'without name'}${amount(otherPaid)}`);
   return [head, ...lines].join('\n');
 }
 

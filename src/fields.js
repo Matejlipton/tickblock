@@ -4,7 +4,7 @@
 // in tests/fields.test.js — no new UI code. A new *kind* of control is added
 // once to the `controls` registry in ui/editor.js and to KINDS below.
 // Pure: no DOM, no I/O.
-import { COLORS, GOAL_MAX, setGoal } from './model.js';
+import { COLORS, GOAL_MAX, NAME_MODES, setGoal } from './model.js';
 import { CURRENCIES, MAX_CENTS, parseMoney } from './money.js';
 import { NAME_MAX, renameTracker } from './trackers.js';
 
@@ -89,6 +89,17 @@ export const FIELDS = [
     set: (t, v) => {
       if (t.step === v) return false;
       t.step = v;
+      return true;
+    },
+  },
+  {
+    id: 'entryNames', section: 'counting', kind: 'choice', label: 'NAME EACH +1',
+    hint: 'e.g. Chapter 3. OPTIONAL: a NAME box in LOG +1 (Shift+click) and END SESSION. ALWAYS: every +1 asks; Enter with no name still adds it.',
+    choices: NAME_MODES.map((m) => ({ value: m, label: m.toUpperCase() })),
+    get: (t) => t.entryNames,
+    set: (t, v) => {
+      if (t.entryNames === v) return false;
+      t.entryNames = v;
       return true;
     },
   },

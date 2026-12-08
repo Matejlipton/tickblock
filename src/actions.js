@@ -23,7 +23,7 @@ import { cancelCloseAsk, closeAskKey, isCloseAskOpen, openCloseAsk } from './ui/
 import { $, el, retrigger } from './ui/dom.js';
 import { FOLD_MS, foldDelta } from './ui/fold.js';
 import { closeEditor, isEditorOpen, openEditor, refreshEditor } from './ui/editor.js';
-import { cancelEnd, endKey, focusedLabel, hideEnd, isEndOpen, openEnd } from './ui/endsession.js';
+import { cancelEnd, endKey, focusedLabel, hideEnd, isEndOpen, openEnd, resetEndName } from './ui/endsession.js';
 import { renderFocus, shakeFocusTime } from './ui/focus.js';
 import { popMiniButtons } from './ui/minibtn.js';
 import { gameCenter, kickGame, shakeGameTime } from './ui/game.js';
@@ -69,18 +69,26 @@ const moneyHandlers = {
   },
 };
 
+/** Can this tracker's +1s get a name (NAME EACH +1 on)? @param {import('./model.js').Tracker} t */
+const namesOn = (t) => t.entryNames !== 'off';
+
 /**
- * +1 button / Space / Enter. On a money tracker that asks each time, this opens
- * the amount box (and, while it's open, accepts the amount typed there).
+ * +1 button / Space / Enter. On a money tracker that asks each time, or one with
+ * NAME EACH +1 set to ALWAYS, this opens the ask box (amount and / or NAME; while it's
+ * open, it accepts what's typed there).
  */
 export function addOne() {
   const t = activeTracker(store.state);
   if (isAmountOpen()) { submitAmount(); return; }
   if (isLogOpen()) { submitLog(); return; }
-  if (t.money.enabled && t.money.askEachTime) {
+  const askMoney = t.money.enabled && t.money.askEachTime;
+  if (askMoney || t.entryNames === 'always') {
     closeOverlays();
-    refreshRates();
-    openAmount({ ...moneyHandlers, onSubmit: (paid) => commitAdd(paid) }, { cents: lastAmount(t), currency: t.money.currency });
+    if (askMoney) refreshRates();
+    openAmount({ ...moneyHandlers, onSubmit: ({ paid, name }) => commitAdd({ ...paid, name }) }, {
+      money: askMoney ? { cents: lastAmount(t), currency: t.money.currency } : null,
+      names: namesOn(t) ? t : null,
+    });
     return;
   }
   commitAdd();
@@ -90,7 +98,7 @@ export function addOne() {
  * Shift+click on +1: the LOG +1 box, to record a +1 by hand at a time earlier today.
  * Every tracker gets the AT time; focus trackers also a FOCUS TIME switch + minutes
  * (an entry that counts as a session, with or without its time, like END SESSION's
- * SAVE +1); money trackers that ask each time also the amount. A running timer is left
+ * SAVE +1); money trackers that ask each time also the amount; NAME EACH +1 a NAME. A running timer is left
  * alone. Clicking +1 again while the box is open records it.
  */
 export function addOneManual() {
@@ -102,8 +110,8 @@ export function addOneManual() {
   if (ask) refreshRates();
   openLog({
     ...moneyHandlers,
-    onSubmit: ({ at, sec, paid }) => {
-      commitAdd({ ...paid, at, sec, session: session || undefined });
+    onSubmit: ({ at, sec, paid, name }) => {
+      commitAdd({ ...paid, at, sec, session: session || undefined, name });
       const clock = clockText(minutesOfDay(new Date(at)));
       toast(sec ? `+1 · ${formatDuration(sec)} logged at ${clock}` : `+1 at ${clock}`, 'white');
     },
@@ -112,6 +120,7 @@ export function addOneManual() {
     clock: clockText(minutesOfDay(new Date())),
     focus: session ? { minutes: t.focus.minutes, logTime: t.focus.logTime } : null,
     money: ask ? { cents: lastAmount(t), currency: t.money.currency } : null,
+    names: namesOn(t) ? t : null,
   });
 }
 
@@ -127,8 +136,8 @@ function closeOverlays() {
  * Log one entry on today (with `cents` when an amount was typed, + `orig` if it was in
  * another currency; `session` and maybe
  * `sec` for a focus session; `at` = an ISO time to stamp it with, for one logged by
- * hand), save, redraw, celebrate.
- * @param {{ cents?: number, orig?: import('./model.js').Orig, sec?: number, session?: boolean, at?: string }} [opts]
+ * hand; `name` = its name, if one was typed), save, redraw, celebrate.
+ * @param {{ cents?: number, orig?: import('./model.js').Orig, sec?: number, session?: boolean, at?: string, name?: string }} [opts]
  */
 function commitAdd(opts = {}) {
   const { today } = store;
@@ -307,14 +316,17 @@ export function askStopFocus(opts = {}) {
       onDiscard: discardFocus,
       onLogTime: (on) => { if (applyField(t, 'focusLogTime', on, { today: store.today })) persist(); }, // remembered per tracker
       onCancel: () => { endWaiting = null; }, // Esc leaves the session paused (see above)
-    }, { sec: elapsedSec(tm, nowMs()), done: isDone(tm), logTime: t.focus.logTime });
+    }, {
+      sec: elapsedSec(tm, nowMs()), done: isDone(tm), logTime: t.focus.logTime,
+      names: namesOn(t) ? t : null, askName: t.entryNames === 'always',
+    });
   };
   if (opts.afterSlide && !reduceMotion) setTimeout(show, 340);
   else show();
 }
 
-/** SAVE +1: a +1 marked as a focus session, with its time if LOG TIME is ticked. */
-function saveFocus() {
+/** SAVE +1: a +1 marked as a focus session, with its time if LOG TIME is ticked (and the NAME typed). @param {string} [name] */
+function saveFocus(name = '') {
   const tm = store.state.timer;
   const t = timerTracker();
   if (!tm || !t) return;
@@ -326,16 +338,17 @@ function saveFocus() {
     if (store.state.timer !== tm) return; // already ended another way
     store.state.timer = null;
     endWaiting = null;
+    resetEndName();
     if (activeTracker(store.state).id !== t.id) switchTracker(t.id);
-    commitAdd({ ...paid, session: true, sec: logged ? sec : undefined });
+    commitAdd({ ...paid, session: true, sec: logged ? sec : undefined, name });
     if (done) turnOver(true);
     toast(logged ? `+1 · ${focusedLabel(sec)} logged` : '+1 · time not logged', 'white');
   };
   if (t.money.enabled && t.money.askEachTime) {
     // Ask the amount like any +1, in the middle like SAVE / DISCARD; Esc leaves the session as it was.
     refreshRates();
-    openAmount({ ...moneyHandlers, onSubmit: (paid) => finish(paid), onCancel: () => { endWaiting = null; } },
-      { cents: lastAmount(t), currency: t.money.currency }, { modal: true });
+    openAmount({ ...moneyHandlers, onSubmit: ({ paid }) => finish(paid), onCancel: () => { endWaiting = null; } },
+      { money: { cents: lastAmount(t), currency: t.money.currency }, names: null }, { modal: true });
     return;
   }
   finish();
@@ -348,6 +361,7 @@ function discardFocus() {
   const done = isDone(tm);
   store.state.timer = null;
   endWaiting = null;
+  resetEndName();
   persist();
   render();
   if (done) turnOver(false);
@@ -440,7 +454,8 @@ export function listenForTimer() {
 /**
  * The "focus done" notification was clicked: SAVE +1 answers the waiting session without
  * opening the window (a money tracker that asks the amount brings it back for the amount
- * box). DISCARD… asks first: the Rust side already showed the window, and SAVE / DISCARD
+ * box, and a tracker with NAME EACH +1 on ALWAYS brings it back with SAVE / DISCARD and the
+ * NAME field). DISCARD… asks first: the Rust side already showed the window, and SAVE / DISCARD
  * opens on the session's tab. `open` = the toast itself; the window is back, where
  * SAVE / DISCARD is waiting. A click after the session was answered in the app does nothing.
  * @param {'save' | 'discard' | 'open'} action
@@ -463,7 +478,8 @@ function askDiscard() {
 
 /**
  * SAVE +1 / DISCARD for a finished session from outside the window (the notification, the
- * mini timer's +1 / ✕). Does nothing unless a finished session is waiting.
+ * mini timer's +1 / ✕). Does nothing unless a finished session is waiting. With NAME EACH +1
+ * on ALWAYS, save shows the window with SAVE / DISCARD instead, so the name can be typed.
  * @param {'save' | 'discard' | 'open'} action
  */
 function answerDone(action) {
@@ -472,7 +488,12 @@ function answerDone(action) {
   if (!tm || !t || !isDone(tm) || action === 'open' || isAmountOpen()) return; // amount box open = SAVE already chosen in the app
   hideEnd();
   if (action === 'discard') discardFocus();
-  else {
+  else if (t.entryNames === 'always') {
+    // No room to type a name out there: bring the window up with SAVE +1 / DISCARD and its NAME field.
+    api.showWindow().catch(reportFailure('Show window'));
+    if (activeTracker(store.state).id !== t.id) { switchTracker(t.id); askStopFocus({ afterSlide: true }); }
+    else askStopFocus();
+  } else {
     if (t.money.enabled && t.money.askEachTime) {
       api.showWindow().catch(reportFailure('Show window'));
       if (activeTracker(store.state).id !== t.id) switchTracker(t.id);

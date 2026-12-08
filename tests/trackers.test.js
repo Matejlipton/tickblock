@@ -361,3 +361,28 @@ describe('moveTracker', () => {
     assert.equal(s.settings.activeTrackerId, active);
   });
 });
+
+describe('names on load', () => {
+  it('keep a valid NAME EACH +1 mode (off for new trackers and older files)', () => {
+    const s = newState(NOW);
+    assert.equal(s.trackers[0].entryNames, 'off');
+    const raw = JSON.parse(JSON.stringify(s));
+    raw.trackers[0].entryNames = 'always';
+    assert.equal(normalizeState(raw, NOW)?.trackers[0].entryNames, 'always');
+    raw.trackers[0].entryNames = 'sometimes';
+    assert.equal(normalizeState(raw, NOW)?.trackers[0].entryNames, 'off');
+    delete raw.trackers[0].entryNames;
+    assert.equal(normalizeState(raw, NOW)?.trackers[0].entryNames, 'off');
+  });
+
+  it("clean entries' names and drop blank or bad ones", () => {
+    const s = newState(NOW);
+    const raw = JSON.parse(JSON.stringify(s));
+    raw.trackers[0].days['2026-11-22'] = { goal: 10, events: [
+      { at: NOW, v: 1, name: '  Chapter\t3 ' }, { at: NOW, v: 1, name: '   ' }, { at: NOW, v: 1, name: 7 }, { at: NOW, v: 1, name: 'y'.repeat(99) },
+    ] };
+    const events = normalizeState(raw, NOW)?.trackers[0].days['2026-11-22'].events || [];
+    assert.deepEqual(events.map((e) => e.name), ['Chapter 3', undefined, undefined, 'y'.repeat(40)]);
+    assert.equal('name' in events[1], false);
+  });
+});

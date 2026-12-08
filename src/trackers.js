@@ -1,7 +1,7 @@
 // @ts-check
 // Creating trackers and whole states, and cleaning up data loaded from disk.
 // Pure (no DOM / I/O); tested in tests/trackers.test.js.
-import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, isDayKey, setGoal } from './model.js';
+import { COLORS, GOAL_MAX, GOAL_MIN, NAME_MODES, VERSION, cleanEntryName, isDayKey, setGoal } from './model.js';
 import { MAX_CENTS, isCurrency } from './money.js';
 import { cleanRates } from './rates.js';
 import { placeBlock, runAt, tidyGroups } from './groups.js';
@@ -38,6 +38,7 @@ export function createTracker(opts, nowIso, takenIds = []) {
     goal: opts.goal === undefined ? 10 : opts.goal,
     money: { enabled: false, rateCents: 0, currency: 'USD', askEachTime: false },
     focus: { enabled: false, minutes: 25, logTime: true },
+    entryNames: 'off',
     days: {},
     goalChanges: {},
     group: null,
@@ -219,6 +220,7 @@ export function normalizeState(raw, nowIso) {
     base.money.rateCents = Math.min(MAX_CENTS, Math.max(0, Math.round(base.money.rateCents) || 0));
     if (isObj(rt.focus)) Object.assign(base.focus, pick(rt.focus, base.focus));
     base.focus.minutes = Math.max(1, Math.min(180, Math.round(base.focus.minutes) || 25));
+    if (NAME_MODES.includes(rt.entryNames)) base.entryNames = rt.entryNames;
     if (isObj(rt.days)) {
       for (const [key, rd] of Object.entries(rt.days)) {
         if (!isDayKey(key) || !isObj(rd) || !Array.isArray(rd.events)) continue;
@@ -285,5 +287,7 @@ function cleanEntry(e) {
   if (typeof e.sec === 'number' && e.sec > 0) out.sec = e.sec;
   if (e.session === true) out.session = true;
   if (e.manual === true) out.manual = true;
+  const name = cleanEntryName(e.name);
+  if (name) out.name = name;
   return out;
 }
