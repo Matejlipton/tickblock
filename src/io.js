@@ -3,6 +3,7 @@
 // The Rust side only shows the file dialogs and reads/writes the text.
 import { activeTracker, countOf, earnedOn, isDayKey } from './model.js';
 import { centsToInput, parseMoney } from './money.js';
+import { tidyGroups } from './groups.js';
 import { createTracker, normalizeState } from './trackers.js';
 
 /** @typedef {import('./model.js').State} State @typedef {import('./model.js').Tracker} Tracker */
@@ -109,9 +110,12 @@ const findByName = (s, name) => s.trackers.find((t) => t.name.toLowerCase() === 
 /**
  * Merge another state into `s`. Trackers match by id, then by name; unknown ones are added.
  * For a day in both, the side with the higher total wins, so importing never lowers a number.
+ * Incoming tab groups not already here (by id) are added; trackers already here keep their own groups.
  * @param {State} s @param {State} incoming
  */
 export function mergeState(s, incoming) {
+  if (!Array.isArray(s.groups)) s.groups = [];
+  for (const g of incoming.groups ?? []) if (!s.groups.some((x) => x.id === g.id)) s.groups.push({ ...g });
   let added = 0;
   let updated = 0;
   let newTrackers = 0;
@@ -130,6 +134,7 @@ export function mergeState(s, incoming) {
     }
     for (const [key, c] of Object.entries(inT.goalChanges ?? {})) if (!target.goalChanges[key]) target.goalChanges[key] = { ...c };
   }
+  tidyGroups(s); // new members joined at the end are pulled to their group; groups nobody joined are dropped
   return { added, updated, newTrackers };
 }
 

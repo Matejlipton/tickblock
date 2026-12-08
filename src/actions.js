@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { applyField } from './fields.js';
 import { fx, floater, reduceMotion, sfx, toast } from './fx/juice.js';
+import { dropTracker, findGroup, foldGroup, groupWith, moveGroup, noteActive, openGroup, renameGroup, ungroup } from './groups.js';
 import { mergeRows, mergeState, parseImport, toCsv, toJson } from './io.js';
 import {
   activeTracker, addEntry, bestExcept, countOf, dayLabel, entriesOf, lastAmount, milestoneCrossed, parseDayKey, progress,
@@ -16,7 +17,7 @@ import {
   ADJUST_SEC, adjustTimer, elapsedSec, finishTimer, formatDuration, isDone, isFinished, isPaused, nextRunMinutes, pauseTimer, resumeTimer, startTimer,
   stepMinutes, timerSnapshot,
 } from './timer.js';
-import { addTracker, applyPreset, blocksFocusOff, deleteTracker, moveTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
+import { addTracker, applyPreset, blocksFocusOff, deleteTracker, renameTracker as rename, visibleTrackers } from './trackers.js';
 import { closeAmount, isAmountOpen, openAmount, submitAmount } from './ui/amount.js';
 import { cancelCloseAsk, closeAskKey, isCloseAskOpen, openCloseAsk } from './ui/closeask.js';
 import { $, el, retrigger } from './ui/dom.js';
@@ -26,10 +27,11 @@ import { cancelEnd, endKey, focusedLabel, hideEnd, isEndOpen, openEnd } from './
 import { renderFocus, shakeFocusTime } from './ui/focus.js';
 import { popMiniButtons } from './ui/minibtn.js';
 import { gameCenter, kickGame, shakeGameTime } from './ui/game.js';
+import { closeGroupMenu, openGroupMenu } from './ui/groupmenu.js';
 import { closeLog, isLogOpen, openLog, submitLog } from './ui/logentry.js';
 import { closePopover, popoverKey } from './ui/popover.js';
 import { render } from './ui/render.js';
-import { beginRename, flashTab, renderTabTimer, tabIndex } from './ui/tabs.js';
+import { beginGroupRename, beginRename, flashTab, groupTab, renderTabTimer, tabIndex } from './ui/tabs.js';
 
 const nowIso = () => new Date().toISOString();
 
@@ -118,6 +120,7 @@ function closeOverlays() {
   closeAmount();
   closeLog();
   closePopover();
+  closeGroupMenu();
 }
 
 /**
@@ -587,11 +590,20 @@ function slideCard(fromRight) {
   retrigger(/** @type {Element} */ (document.querySelector('main')), 'dip'); // the accent snaps; this softens it
 }
 
-/** Show another tracker; the card slides in from that tab's side. @param {string} id */
-export function switchTracker(id) {
+/**
+ * Show another tracker; the card slides in from that tab's side. A tracker in a folded
+ * group opens that group (Ctrl+Tab, Ctrl+1..9, a session ending on it…).
+ * @param {string} id @param {{ quiet?: boolean }} [opts] quiet = no switch sound (the caller plays its own)
+ */
+export function switchTracker(id, opts = {}) {
   const from = tabIndex(activeTracker(store.state).id);
   const to = tabIndex(id);
-  if (to < 0 || to === from) return;
+  if (to < 0) return;
+  const opened = noteActive(store.state, id);
+  if (to === from) {
+    if (opened) { persist(); render(); }
+    return;
+  }
   store.state.settings.activeTrackerId = id;
   store.nextRun = null; // a picked length is forgotten on tab switch
   persist();
@@ -600,7 +612,7 @@ export function switchTracker(id) {
   render();
   refreshEditor(); // an open editor follows the active tracker
   slideCard(to > from);
-  sfx.switch(to);
+  if (!opts.quiet) sfx.switch(to);
   if (endWaiting === id && store.state.timer?.trackerId === id) askStopFocus({ afterSlide: true });
 }
 
@@ -617,20 +629,91 @@ export function switchToIndex(index) {
   if (t) switchTracker(t.id);
 }
 
-/** A tab dragged to another place (ui/tabdrag.js). The active tracker stays. @param {string} id @param {number} toIndex */
-export function moveTab(id, toIndex) {
-  if (!moveTracker(store.state, id, toIndex)) return;
+/** A tab dragged to a place in the strip: in group `gid` there, or outside any group (null). @param {string} id @param {number} toIndex @param {string | null} gid */
+export function dropTab(id, toIndex, gid) {
+  if (!dropTracker(store.state, id, toIndex, gid)) return;
   persist();
   render();
   sfx.drop();
 }
 
-/** Feedback while a tab is dragged; `drop` does the move. @type {import('./ui/tabdrag.js').DragHandlers} */
+/** Feedback while a tab is dragged; the drop handlers do the move. @type {import('./ui/tabdrag.js').DragHandlers} */
 export const tabDrag = {
   lift: () => sfx.lift(),
   slot: (dir) => sfx.tick(dir),
-  drop: moveTab,
+  ready: () => sfx.tick(1),
+  dropTab,
+  merge: groupTabs,
+  dropGroup: moveGroupTo,
 };
+
+/* ---------- tab groups (groups.js) ---------- */
+
+/** Click a group tab: fold it, or open it (folding any other) and go to the tracker last used in it. @param {string} gid */
+export function toggleGroup(gid) {
+  const s = store.state;
+  closeOverlays();
+  if (foldGroup(s, gid)) {
+    persist();
+    render();
+    sfx.fold(false);
+    return;
+  }
+  const id = openGroup(s, gid);
+  if (!id) return;
+  sfx.fold(true);
+  if (id !== activeTracker(s).id) switchTracker(id, { quiet: true });
+  else { persist(); render(); }
+}
+
+/** A tab dropped onto another tab or group tab: group them (a new group asks for its name). @param {string} dragId @param {string} targetId */
+export function groupTabs(dragId, targetId) {
+  const s = store.state;
+  const before = new Set(s.groups.map((g) => g.id));
+  const gid = groupWith(s, dragId, targetId);
+  if (!gid) return;
+  openGroup(s, gid); // the group opens so the dropped tab stays in sight; the active tracker stays
+  persist();
+  render();
+  sfx.drop();
+  flashTab(dragId);
+  if (!before.has(gid)) startGroupRename(gid);
+}
+
+/** Double-click a group tab, or RENAME in its menu. @param {string} gid */
+export function startGroupRename(gid) {
+  beginGroupRename(gid, (name) => {
+    if (!renameGroup(store.state, gid, name)) return;
+    persist();
+    render();
+  });
+}
+
+/** UNGROUP: the trackers stay where they are, as plain tabs. @param {string} gid */
+export function ungroupTabs(gid) {
+  const g = findGroup(store.state, gid);
+  if (!g || !ungroup(store.state, gid)) return;
+  persist();
+  render();
+  sfx.fold(false);
+  toast(`Ungrouped ${g.name}`, 'white');
+}
+
+/** Right-click a group tab. @param {string} gid */
+export function openGroupMenuFor(gid) {
+  const anchor = groupTab(gid);
+  if (!anchor) return;
+  closeOverlays();
+  openGroupMenu(anchor, { rename: () => startGroupRename(gid), ungroup: () => ungroupTabs(gid) });
+}
+
+/** A group tab dragged to another place: the whole group moves. @param {string} gid @param {number} toIndex first member's new index among visible trackers */
+export function moveGroupTo(gid, toIndex) {
+  if (!moveGroup(store.state, gid, toIndex)) return;
+  persist();
+  render();
+  sfx.drop();
+}
 
 /** "+" tab / Ctrl+T: add a tracker in the next free colour, select it, and open the editor on its name. */
 export function newTracker() {

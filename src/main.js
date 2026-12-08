@@ -88,17 +88,24 @@ tickWhileVisible();
 tabStrip.addEventListener('click', (e) => {
   if (!(e.target instanceof Element)) return;
   if (e.target.closest('.tab-add') === tabAddButton) { act.newTracker(); return; }
+  const gtab = e.target.closest('.gtab');
+  // the 2nd click of a double-click (rename) doesn't fold the group straight back
+  if (gtab instanceof HTMLElement) { if (e.detail < 2 && gtab.dataset.group) act.toggleGroup(gtab.dataset.group); return; }
   const tab = e.target.closest('.tab');
   if (tab instanceof HTMLElement && tab.dataset.id) act.switchTracker(tab.dataset.id);
 });
 tabStrip.addEventListener('dblclick', (e) => {
+  const gtab = e.target instanceof Element ? e.target.closest('.gtab') : null;
+  if (gtab instanceof HTMLElement && gtab.dataset.group) { act.startGroupRename(gtab.dataset.group); return; }
   const tab = e.target instanceof Element ? e.target.closest('.tab') : null;
   if (tab instanceof HTMLElement && tab.dataset.id) act.startRename(tab.dataset.id);
 });
 // Drag a tab sideways to move it (registered after the click handler, but it swallows the click that ends a drag in the capture phase).
 enableTabDrag(tabStrip, act.tabDrag);
-// Right-click a tab: open the editor for that tracker.
+// Right-click a tab: open the editor for that tracker. A group tab: its RENAME / UNGROUP menu.
 tabStrip.addEventListener('contextmenu', (e) => {
+  const gtab = e.target instanceof Element ? e.target.closest('.gtab') : null;
+  if (gtab instanceof HTMLElement && gtab.dataset.group) { e.preventDefault(); act.openGroupMenuFor(gtab.dataset.group); return; }
   const tab = e.target instanceof Element ? e.target.closest('.tab') : null;
   if (!(tab instanceof HTMLElement) || !tab.dataset.id) return;
   e.preventDefault();
@@ -210,7 +217,9 @@ addEventListener('focus', checkDay);
     act.fitWindow();
     // Keep the window's bottom edge on the footer when the content's height changes (fonts, a fold ending…).
     const main = document.querySelector('main');
-    new ResizeObserver(() => act.fitWindow()).observe(main);
+    const refit = new ResizeObserver(() => act.fitWindow());
+    refit.observe(main);
+    refit.observe(tabStrip, { box: 'border-box' }); // the strip gets a little taller once there's a group
     main.addEventListener('transitionend', (e) => { if (e.propertyName === 'height') act.fitWindow(); });
     for (const note of notes) toast(note, 'amber');
     act.finishFocusOnBoot();
