@@ -206,18 +206,11 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 .grp.open::before { opacity: 1; }
 .grp.has-active:not(.open)::after { border-color: var(--accent); }
 .gtab { background: var(--panel-2); padding-left: 6px; gap: 6px; } /* the 16 px ring needs the room a tab's 8 px square doesn't */
-/* The mosaic of member colours inside a square ring: grey track, white fill growing clockwise from
-   the top-left with the group's combined progress (look R1, picked from a mock 2026-12-08). Hidden
-   when no member has a goal. Every goal hit: the ring glows and the tab pops + flashes like a tab does. */
-.gring-box { position: relative; width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
-.gtab .mosaic { width: 10px; height: 10px; display: grid; }
-.gtab .mosaic i { display: block; }
-.gring { position: absolute; inset: 0; width: 16px; height: 16px; pointer-events: none; }
-.gring path { fill: none; stroke-width: 2; }
-.gring .track { stroke: var(--line-2); }
-.gring .prog { stroke: var(--text); transition: stroke-dasharray .45s var(--pop); } /* only changes on a +1 / undo */
-.grp.no-goal .gring { display: none; }
-.grp.done .gring .prog { filter: drop-shadow(0 0 3px var(--text)); }
+/* The mosaic of member colours inside a square ring (a canvas in whole screen pixels, ~16 px: ui/tabs.js
+   drawGroupIcon): grey track, white fill growing clockwise from the top-left with the group's combined
+   progress (look R1, picked from a mock 2026-12-08); no ring when no member has a goal. Every goal hit:
+   the mosaic turns into a green pixel ✓ and the tab pops + flashes (no glow: it blurred the icon). */
+.gicon { flex: none; display: block; width: 16px; height: 16px; pointer-events: none; }
 .gtab::after { content: ''; position: absolute; inset: -1px; background: #fff; opacity: 0; pointer-events: none; }
 .gtab.hit { animation: tabPop .5s var(--pop); }
 .gtab.hit::after { animation: tabFlash .6s ease-out; }
