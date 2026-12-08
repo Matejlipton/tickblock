@@ -4,6 +4,7 @@
 import { COLORS, GOAL_MAX, GOAL_MIN, VERSION, isDayKey, setGoal } from './model.js';
 import { MAX_CENTS, isCurrency } from './money.js';
 import { cleanRates } from './rates.js';
+import { placeBlock, runAt, tidyGroups } from './groups.js';
 import { cleanTimer } from './timer.js';
 
 /** @typedef {import('./model.js').State} State @typedef {import('./model.js').Tracker} Tracker */
@@ -39,6 +40,7 @@ export function createTracker(opts, nowIso, takenIds = []) {
     focus: { enabled: false, minutes: 25, logTime: true },
     days: {},
     goalChanges: {},
+    group: null,
   };
 }
 
@@ -50,8 +52,9 @@ export function newState(nowIso) {
   const t = createTracker({ name: 'Tasks', color: 'green', unit: 'tasks', goal: 10 }, nowIso);
   return {
     version: VERSION,
-    settings: { sound: true, pinned: false, activeTrackerId: t.id, currency: 'USD', closeAction: 'ask', statsFolded: false, rates: null },
+    settings: { sound: true, pinned: false, activeTrackerId: t.id, currency: 'USD', closeAction: 'ask', statsFolded: false, rates: null, openGroup: null },
     trackers: [t],
+    groups: [],
     timer: null,
   };
 }
@@ -151,6 +154,7 @@ export function deleteTracker(s, id) {
   if (s.settings.activeTrackerId === id) {
     s.settings.activeTrackerId = (visible[vi + 1] || visible[vi - 1]).id;
   }
+  tidyGroups(s); // a group left without members disappears
   return true;
 }
 
@@ -158,20 +162,28 @@ export function deleteTracker(s, id) {
  * Move a tracker to another tab position. `toIndex` counts visible tabs only; the
  * tracker goes just before the visible tracker now at that place (after the last
  * one if `toIndex` is past the end), so archived trackers keep their places.
- * Returns whether the order changed. @param {State} s @param {string} id @param {number} toIndex
+ * Groups: a slot between two members of the open group (or the tracker's own) joins
+ * it; inside a folded group's run it lands at the nearer edge instead. A member
+ * moved away from the rest of its group leaves it (staying at either edge keeps it in).
+ * Returns whether the order or its group changed. @param {State} s @param {string} id @param {number} toIndex
  */
 export function moveTracker(s, id, toIndex) {
   const visible = visibleTrackers(s);
   const from = visible.findIndex((t) => t.id === id);
   if (from < 0 || !Number.isInteger(toIndex)) return false;
-  const to = Math.max(0, Math.min(visible.length - 1, toIndex));
+  let to = Math.max(0, Math.min(visible.length - 1, toIndex));
   if (to === from) return false;
   const t = visible[from];
-  const rest = s.trackers.filter((x) => x !== t);
   const others = visible.filter((x) => x !== t);
-  const at = to < others.length ? rest.indexOf(others[to]) : rest.indexOf(others[others.length - 1]) + 1;
-  rest.splice(at, 0, t);
-  s.trackers = rest;
+  const run = runAt(others, to);
+  if (run && run.group !== t.group && run.group !== s.settings.openGroup) to = to - run.start <= run.end - to ? run.start : run.end;
+  const inside = runAt(others, to);
+  const nextToOwn = !!t.group && (others[to - 1]?.group === t.group || others[to]?.group === t.group);
+  const group = inside ? inside.group : nextToOwn ? t.group : null;
+  if (to === from && group === t.group) return false;
+  placeBlock(s, [t], to);
+  t.group = group;
+  tidyGroups(s); // a group left without members disappears
   return true;
 }
 
@@ -201,6 +213,7 @@ export function normalizeState(raw, nowIso) {
     if (typeof rt.id === 'string' && rt.id && !ids.has(rt.id)) base.id = rt.id;
     ids.add(base.id);
     base.archived = rt.archived === true;
+    if (typeof rt.group === 'string') base.group = rt.group; // checked by tidyGroups below
     if (isObj(rt.money)) Object.assign(base.money, pick(rt.money, base.money));
     if (!isCurrency(base.money.currency)) base.money.currency = 'USD';
     base.money.rateCents = Math.min(MAX_CENTS, Math.max(0, Math.round(base.money.rateCents) || 0));
@@ -238,14 +251,19 @@ export function normalizeState(raw, nowIso) {
       closeAction: CLOSE_ACTIONS.includes(rs.closeAction) ? rs.closeAction : 'ask',
       statsFolded: rs.statsFolded === true,
       rates: cleanRates(rs.rates),
+      openGroup: typeof rs.openGroup === 'string' ? rs.openGroup : null,
     },
     trackers,
+    groups: Array.isArray(raw.groups)
+      ? raw.groups.filter(isObj).map((g) => ({ id: g.id, name: typeof g.name === 'string' ? g.name : '', last: typeof g.last === 'string' ? g.last : null }))
+      : [],
     // a session only belongs to a tracker that still has its focus timer on
     timer: cleanTimer(raw.timer, trackers.filter((t) => t.focus.enabled && !t.archived).map((t) => t.id)),
   };
   if (!trackers.some((t) => t.id === state.settings.activeTrackerId && !t.archived)) {
     state.settings.activeTrackerId = (trackers.find((t) => !t.archived) || trackers[0]).id;
   }
+  tidyGroups(state); // drops bad groups, unknown ids, empty groups; pulls members together
   return state;
 }
 

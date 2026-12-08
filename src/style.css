@@ -85,7 +85,7 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
    tabs after it aside. It grows from its left edge, so the tab never slides out
    from under the pointer. `interpolate-size` lets `width` animate to max-content. */
 .tabs { interpolate-size: allow-keywords; }
-.tab {
+.tab, .gtab {
   --c: var(--accent);
   position: relative; flex: none; width: var(--tab-w); min-width: var(--tab-w); height: 32px; padding: 0 9px;
   display: flex; align-items: center; gap: 7px;
@@ -97,12 +97,12 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
      ways: an ease-out shrink jerked the left tab's right edge, and the whole row with it, in its first frames. */
   transition: width .34s cubic-bezier(.4, 0, .2, 1), background .2s, color .2s, border-color .2s, transform .12s var(--pop);
 }
-.tab:hover, .tab:focus-visible, .tab.renaming { width: max-content; }
-.tab:hover { border-color: var(--line-2); background: var(--panel-2); }
-.tab:active { transform: scale(.95); }
+.tab:hover, .tab:focus-visible, .tab.renaming, .gtab:hover, .gtab:focus-visible, .gtab.renaming { width: max-content; }
+.tab:hover, .gtab:hover { border-color: var(--line-2); background: var(--panel-2); }
+.tab:active, .gtab:active { transform: scale(.95); }
 .tab .sq { width: 8px; height: 8px; background: var(--c); flex: none; }
 .tab-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; transition: display .34s allow-discrete; } /* a timing tab hides it at rest: same reason as .tab-val below */
-.tab:hover .tab-name, .tab:focus-visible .tab-name { overflow: visible; }
+.tab:hover .tab-name, .tab:focus-visible .tab-name, .gtab:hover .tab-name, .gtab:focus-visible .tab-name { overflow: visible; }
 /* The count only shows while a tab is open, sliding in after the name. On the way out it stays
    in the layout until the tab has shrunk (display waits out the width transition): hiding it at
    once took its width out of max-content, and the tab snapped ~36 px narrower before animating. */
@@ -191,6 +191,76 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 }
 .tab-add:hover { color: var(--accent); border-color: var(--accent); }
 .tab-add:active { transform: scale(.9); }
+
+/* ---------- tab groups (groups.js, ui/tabs.js) ---------- */
+/* A group = its group tab + its members' tabs in a thin grey frame. Open, a lighter band sits
+   behind them so they read as one block (look B2, picked from a mock 2026-12-08); folded with the
+   active tracker inside, the frame takes the accent. The frame sticks out 3 px, so the strip gets
+   4 px of top padding once there's a group (the window grows by that). */
+.tabs.has-groups { padding-top: 4px; }
+.grp { position: relative; flex: none; display: flex; align-items: center; margin: 0 5px; isolation: isolate; }
+/* --fl / --fr: while a tab is dragged, the frame's left / right edge follows the tabs sliding inside it (ui/tabdrag.js) */
+.grp::after, .grp::before { content: ''; position: absolute; top: -3px; bottom: -3px; left: calc(var(--fl, 0px) - 3px); right: calc(var(--fr, 0px) - 3px); pointer-events: none; }
+.grp::after { border: 1px solid var(--line-2); transition: border-color .2s; }
+.grp::before { z-index: -1; background: #1c1c1c; opacity: 0; transition: opacity .2s; }
+.grp.open::before { opacity: 1; }
+.grp.has-active:not(.open)::after { border-color: var(--accent); }
+.gtab { background: var(--panel-2); padding-left: 6px; gap: 6px; } /* the 16 px ring needs the room a tab's 8 px square doesn't */
+/* The mosaic of member colours inside a square ring: grey track, white fill growing clockwise from
+   the top-left with the group's combined progress (look R1, picked from a mock 2026-12-08). Hidden
+   when no member has a goal. Every goal hit: the ring glows and the tab pops + flashes like a tab does. */
+.gring-box { position: relative; width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
+.gtab .mosaic { width: 10px; height: 10px; display: grid; }
+.gtab .mosaic i { display: block; }
+.gring { position: absolute; inset: 0; width: 16px; height: 16px; pointer-events: none; }
+.gring path { fill: none; stroke-width: 2; }
+.gring .track { stroke: var(--line-2); }
+.gring .prog { stroke: var(--text); transition: stroke-dasharray .45s var(--pop); } /* only changes on a +1 / undo */
+.grp.no-goal .gring { display: none; }
+.grp.done .gring .prog { filter: drop-shadow(0 0 3px var(--text)); }
+.gtab::after { content: ''; position: absolute; inset: -1px; background: #fff; opacity: 0; pointer-events: none; }
+.gtab.hit { animation: tabPop .5s var(--pop); }
+.gtab.hit::after { animation: tabFlash .6s ease-out; }
+.gtab .tab-time { display: none; font-variant-numeric: tabular-nums; }
+/* A focus session on a member of a folded group: the group tab shows its time, like a timing tab. */
+.grp:not(.open) .gtab.timing { width: calc(var(--tab-w) + 20px); min-width: calc(var(--tab-w) + 20px); }
+.grp:not(.open) .gtab.timing:is(:hover, :focus-visible, .renaming) { width: max-content; }
+.grp:not(.open) .gtab.timing .tab-time { display: inline; }
+.grp:not(.open) .gtab.timing:not(:hover):not(:focus-visible):not(.renaming) .tab-name { display: none; }
+.grp:not(.open) .gtab.timing:not(.paused) .tab-time { animation: tabPulse 2s ease-in-out infinite; }
+/* Members slide out from behind the group tab (width 0 ↔ max-content; .tabs has interpolate-size).
+   Clipped, with 4 px to spare so a tab's pop / outline isn't cut; the first member starts 4 px in,
+   so nothing of it shows while folded. */
+.mem { flex: none; width: 0; overflow: clip; overflow-clip-margin: 4px; transition: width .26s cubic-bezier(.4, 0, .2, 1); }
+.grp.open .mem { width: max-content; }
+.mem-in { display: flex; gap: 4px; padding-left: 4px; width: max-content; }
+/* Dragging with groups (ui/tabdrag.js): group tabs at rest width too, an open group's members may
+   leave its clip, frames slide with their tabs, a dragged group lifts as one block. */
+.tabs.reordering .gtab { width: var(--tab-w); transition: transform .18s var(--pop-soft), background .2s, color .2s, border-color .2s; }
+.tabs.reordering .grp:not(.open) .gtab.timing { width: calc(var(--tab-w) + 20px); }
+.tabs.reordering .gtab .tab-name { overflow: hidden; }
+.tabs.reordering .grp.open .mem { overflow: visible; }
+.tabs.reordering .grp { transition: transform .18s var(--pop-soft); }
+.tabs.reordering .grp:has(.dragging) { z-index: 3; } /* a member dragged out stays over the tabs after its group */
+.tabs.reordering .grp::before, .tabs.reordering .grp::after { transition: left .18s var(--pop-soft), right .18s var(--pop-soft), opacity .2s, border-color .2s; }
+.tabs.settling .grp, .tabs.settling .gtab, .tabs.settling .grp::before, .tabs.settling .grp::after { transition: none; }
+.tabs.reordering .grp.dragging { z-index: 3; transition: none; transform: translateX(var(--dx, 0px)) scale(1.03); }
+.tabs.reordering .grp.dragging .gtab { border-color: var(--text); }
+.grp.losing::after { border-style: dashed; } /* a member dragged out: let go and it leaves */
+/* Held over the middle of a tab / group tab long enough: letting go groups them (look M1). */
+/* Drawn inside the tab: an outline outside it was cut off at the top by the strip's edge. */
+.merge-target::before {
+  content: ''; position: absolute; inset: 2px; border: 2px dashed var(--text); pointer-events: none;
+  animation: mergeIn .2s var(--pop) backwards;
+}
+.tab.merge-target.active::before { border-color: #000; } /* on the accent fill */
+@keyframes mergeIn { from { opacity: 0; transform: scale(1.12); } }
+.tab.merge-target:not(.active), .gtab.merge-target { background: var(--panel-2); }
+@media (prefers-reduced-motion: reduce) { .merge-target::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .mem, .grp::before, .grp::after, .tabs.reordering .grp, .tabs.reordering .gtab { transition: none; }
+  .tabs.reordering .grp.dragging { transform: translateX(var(--dx, 0px)); }
+}
 
 /* main takes its natural height (no flex: 1), so the footer sits right under the content and the
    window is sized to end there (fitWindow in actions.js; the height is locked in main.rs). */

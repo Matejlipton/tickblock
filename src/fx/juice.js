@@ -148,6 +148,13 @@ export const sfx = (() => {
       tone(note(-12), 0, 0.1, 'square', 0.04, 1.2);
       tone(note(-5), 0.03, 0.08, 'triangle', 0.03, 1);
     },
+    /** A tab group opening (two soft notes up) or folding (down). @param {boolean} open */
+    fold(open) {
+      if (!soundOn()) return;
+      const [a, b] = open ? [0, 7] : [7, 0];
+      tone(note(a), 0, 0.07, 'triangle', 0.035, open ? 0.8 : 1.2);
+      tone(note(b), 0.06, 0.09, 'triangle', 0.035, open ? 0.8 : 1.2);
+    },
     /** Session finished: a soft bell chord that rings out. */
     chime() {
       if (!soundOn()) return;

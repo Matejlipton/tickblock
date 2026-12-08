@@ -22,12 +22,16 @@
  *   id: string, name: string, color: string, archived: boolean, createdAt: string,
  *   unit: string, step: number, goal: number | null,
  *   money: MoneySettings, focus: FocusSettings, days: Record<string, Day>,
- *   goalChanges: Record<string, GoalChange>
+ *   goalChanges: Record<string, GoalChange>, group: string | null
  * }} Tracker
  *   goalChanges = days the goal was changed (net change that day; shown as ▲/▼ on the heatmap)
+ *   group = the tab group it's in (an id from State.groups), or null
+ * @typedef {{ id: string, name: string, last: string | null }} Group   a tab group (groups.js); last = the member used last
  * @typedef {'ask' | 'quit' | 'tray'} CloseAction what the title bar's X does ('ask' = not chosen yet)
- * @typedef {{ sound: boolean, pinned: boolean, activeTrackerId: string, currency: string, closeAction: CloseAction, statsFolded: boolean, rates: import('./rates.js').Rates | null }} Settings
- * @typedef {{ version: 2, settings: Settings, trackers: Tracker[], timer: null | import('./timer.js').Timer }} State
+ * @typedef {{ sound: boolean, pinned: boolean, activeTrackerId: string, currency: string, closeAction: CloseAction, statsFolded: boolean, rates: import('./rates.js').Rates | null, openGroup: string | null }} Settings
+ *   openGroup = the one unfolded tab group, or null
+ * @typedef {{ version: 2, settings: Settings, trackers: Tracker[], groups: Group[], timer: null | import('./timer.js').Timer }} State
+ *   groups = tab groups; their members sit next to each other in `trackers` (see groups.js)
  */
 
 export const VERSION = 2;
