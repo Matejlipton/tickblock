@@ -18,12 +18,10 @@ export function renderStats(opts) {
   const { today } = store;
   const t = activeTracker(store.state);
   const { streak, todayMet } = streakInfo(t, today);
-  const atRisk = !todayMet && streak > 0;
 
   let changed = setStat(el.streak, `${streak}d`, opts.bump);
   el.streakStat.classList.toggle('alive', todayMet && streak > 0);
-  el.streakStat.classList.toggle('at-risk', atRisk);
-  setText(el.streakSub, atRisk ? 'AT RISK' : streak === 1 ? 'DAY' : 'DAYS');
+  setText(el.streakSub, streak === 1 ? 'DAY' : 'DAYS');
 
   if (t.money.enabled && t.focus.enabled) {
     const cur = t.money.currency;

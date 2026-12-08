@@ -416,7 +416,6 @@ html.stats-folded .stats { height: 0; margin-top: -10px; pointer-events: none; }
 html.stats-folded .stats .stat { opacity: 0; }
 html.fold-instant .stats, html.fold-instant .stats .stat { transition: none; }
 #streakStat.alive .v { color: var(--orange); }
-#streakStat.at-risk .sub { color: var(--orange); }
 
 /* Stat tiles, "value first" (feature/stats-in-band): 70px tall, the value then a grey label at the
    bottom-left, the coloured square alone in the top-right corner; no sub line. The markup keeps the
