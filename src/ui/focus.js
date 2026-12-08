@@ -12,7 +12,7 @@ import { activeTracker } from '../model.js';
 import { SMALL } from '../pixelfont.js';
 import { store } from '../store.js';
 import { formatClock, nextRunMinutes, remainingSec } from '../timer.js';
-import { $, retrigger } from './dom.js';
+import { $, retrigger, setAttr, setHidden } from './dom.js';
 import { renderGame } from './game.js';
 import { miniButton, syncMiniButton } from './minibtn.js';
 import { ICONS, drawPixels, drawWord, pixelIcon, pixelSvg } from './pixels.js';
@@ -50,8 +50,8 @@ export function renderFocus() {
   const t = activeTracker(state);
   const tm = state.timer;
   const mine = !!tm && tm.trackerId === t.id;
-  root.hidden = !t.focus.enabled || mine;
-  mini.hidden = !t.focus.enabled;
+  setHidden(root, !t.focus.enabled || mine);
+  setHidden(mini, !t.focus.enabled);
   if (!mini.hidden) syncMiniButton(mini);
   if (root.hidden) return;
   const busy = !!tm;
@@ -61,9 +61,9 @@ export function renderFocus() {
   root.classList.toggle('busy', busy);
   root.classList.toggle('picked', !busy && minutes !== t.focus.minutes); // not the usual length
   const label = busy ? 'Go to the running session' : `Start focus, ${text}`;
-  button.setAttribute('aria-label', label);
-  button.title = `${busy ? 'Go to the running session' : 'Start focus'} (F)`;
-  clock.setAttribute('aria-label', text);
+  setAttr(button, 'aria-label', label);
+  setAttr(button, 'title', `${busy ? 'Go to the running session' : 'Start focus'} (F)`);
+  setAttr(clock, 'aria-label', text);
 }
 
 /** At 1 or 180 minutes: the time under ▶ shakes. */

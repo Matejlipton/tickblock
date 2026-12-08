@@ -7,7 +7,7 @@ import { activeTracker, tabProgress } from '../model.js';
 import { store } from '../store.js';
 import { formatClock, isDone, isPaused, remainingSec } from '../timer.js';
 import { NAME_MAX, visibleTrackers } from '../trackers.js';
-import { $, retrigger } from './dom.js';
+import { $, retrigger, setAttr, setStyle, setText } from './dom.js';
 import { hexOf } from './theme.js';
 
 const strip = $('tabs');
@@ -48,17 +48,17 @@ export function renderTabs() {
     if (strip.children[i] !== b) strip.insertBefore(b, strip.children[i] || null);
 
     const { count, goal, done, pct } = tabProgress(t, today);
-    b.style.setProperty('--c', hexOf(t.color));
+    setStyle(b, '--c', hexOf(t.color));
     b.classList.toggle('active', t.id === active.id);
     b.classList.toggle('done', done);
-    b.setAttribute('aria-selected', String(t.id === active.id));
+    setAttr(b, 'aria-selected', String(t.id === active.id));
     // The lens shows name + count on hover; screen readers get them here.
-    b.setAttribute('aria-label', `${t.name}, ${goal === null ? count : `${count} of ${goal}`}${done ? ', goal hit' : ''}`);
-    b.title = i < 9 ? `Ctrl+${i + 1} · double-click to rename · drag to move` : 'Double-click to rename · drag to move';
+    setAttr(b, 'aria-label', `${t.name}, ${goal === null ? count : `${count} of ${goal}`}${done ? ', goal hit' : ''}`);
+    setAttr(b, 'title', i < 9 ? `Ctrl+${i + 1} · double-click to rename · drag to move` : 'Double-click to rename · drag to move');
     const name = /** @type {HTMLElement} */ (b.querySelector('.tab-name'));
-    if (!name.querySelector('input')) name.textContent = t.name;
-    /** @type {HTMLElement} */ (b.querySelector('.tab-val')).textContent = goal === null ? String(count) : `${count}/${goal}`;
-    /** @type {HTMLElement} */ (b.querySelector('.tab-line')).style.width = `${pct ?? 0}%`;
+    if (!name.querySelector('input')) setText(name, t.name);
+    setText(/** @type {HTMLElement} */ (b.querySelector('.tab-val')), goal === null ? String(count) : `${count}/${goal}`);
+    setStyle(/** @type {HTMLElement} */ (b.querySelector('.tab-line')), 'width', `${pct ?? 0}%`);
   });
   if (strip.lastElementChild !== addBtn) strip.appendChild(addBtn);
   renderTabTimer();
@@ -70,6 +70,8 @@ export function renderTabs() {
 }
 
 let timingId = '';
+/** @param {string} text */
+const setTitle = (text) => { if (document.title !== text) document.title = text; };
 
 /** "▶ 12:04" / "❚❚ 12:04" / "✓ DONE" on the session's tab, and in the window title. Cheap: called every tick. */
 export function renderTabTimer(nowMs = Date.now()) {
@@ -77,17 +79,16 @@ export function renderTabTimer(nowMs = Date.now()) {
   const id = timer ? timer.trackerId : '';
   if (timingId && timingId !== id) tabs.get(timingId)?.classList.remove('timing', 'paused');
   timingId = id;
-  if (!timer) { document.title = 'Tickblock'; return; }
+  if (!timer) { setTitle('Tickblock'); return; }
   const b = tabs.get(id);
   const done = isDone(timer);
   const paused = isPaused(timer) && !done; // done pulses, to ask for a decision
   const text = done ? '✓ DONE' : `${paused ? '❚❚' : '▶'} ${formatClock(remainingSec(timer, nowMs))}`;
-  document.title = `${text} · Tickblock`;
+  setTitle(`${text} · Tickblock`);
   if (!b) return;
-  b.classList.add('timing');
+  b.classList.toggle('timing', true); // unlike add(), writes nothing when it's already there (this runs every tick)
   b.classList.toggle('paused', paused);
-  const span = /** @type {HTMLElement} */ (b.querySelector('.tab-time'));
-  if (span.textContent !== text) span.textContent = text;
+  setText(/** @type {HTMLElement} */ (b.querySelector('.tab-time')), text);
 }
 
 /** Goal just hit: flash the tab white and pop it (CSS `.tab.hit`). @param {string} id */

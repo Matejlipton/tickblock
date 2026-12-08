@@ -11,7 +11,7 @@ import { formatMoneyShort, formatRateShort } from '../money.js';
 import { valueParts } from '../statvalue.js';
 import { store } from '../store.js';
 import { formatDuration } from '../timer.js';
-import { el, retrigger } from './dom.js';
+import { el, retrigger, setText } from './dom.js';
 
 /** @param {{ bump?: boolean }} opts */
 export function renderStats(opts) {
@@ -23,7 +23,7 @@ export function renderStats(opts) {
   let changed = setStat(el.streak, `${streak}d`, opts.bump);
   el.streakStat.classList.toggle('alive', todayMet && streak > 0);
   el.streakStat.classList.toggle('at-risk', atRisk);
-  el.streakSub.textContent = atRisk ? 'AT RISK' : streak === 1 ? 'DAY' : 'DAYS';
+  setText(el.streakSub, atRisk ? 'AT RISK' : streak === 1 ? 'DAY' : 'DAYS');
 
   if (t.money.enabled && t.focus.enabled) {
     const cur = t.money.currency;

@@ -10,7 +10,7 @@ import { activeTracker, daySessions, focusSecOn } from '../model.js';
 import { SMALL } from '../pixelfont.js';
 import { store } from '../store.js';
 import { elapsedSec, formatClock, formatDuration, fraction, isDone, isPaused, remainingSec } from '../timer.js';
-import { retrigger } from './dom.js';
+import { retrigger, setAttr, setHidden } from './dom.js';
 import { ICONS, drawPixels, pixelIcon, pixelSvg } from './pixels.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -217,7 +217,7 @@ function drawBlocks(f) {
   }
   // The cat watches the piece: eyes left while it's on the left two thirds, else ahead.
   const right = falling ? Math.min(...falling.cells.map((c) => c[1])) >= COLS * 0.6 : true;
-  eyes.setAttribute('transform', right ? `translate(${P} 0)` : '');
+  setAttr(eyes, 'transform', right ? `translate(${P} 0)` : '');
   return landed;
 }
 
@@ -227,8 +227,8 @@ function setPrimary(which, text) {
     lastIcon = which;
     primary.replaceChildren(icons[which]);
   }
-  primary.setAttribute('aria-label', text);
-  primary.title = `${text} (F)`;
+  setAttr(primary, 'aria-label', text);
+  setAttr(primary, 'title', `${text} (F)`);
 }
 
 /** Redraw the well for the active tracker's session (hidden without one). Cheap: called every tick. */
@@ -245,7 +245,7 @@ export function renderGame() {
     if (show) lastLanded = -1;
   }
   if (!show || !tm) {
-    document.documentElement.classList.remove('focusing');
+    document.documentElement.classList.toggle('focusing', false); // not remove(): that rewrites <html>'s class every render
     return;
   }
   const now = Date.now();
@@ -255,8 +255,8 @@ export function renderGame() {
   const landed = drawBlocks(f);
   const text = formatClock(done ? 0 : remainingSec(tm, now));
   drawPixels(clockSvg, text, SMALL, CLOCK_PX);
-  clock.setAttribute('aria-label', text);
-  clock.title = done ? 'DONE' : paused ? 'PAUSED' : 'FOCUS';
+  setAttr(clock, 'aria-label', text);
+  setAttr(clock, 'title', done ? 'DONE' : paused ? 'PAUSED' : 'FOCUS');
 
   const saved = daySessions(t, today).sessions.filter((s) => !s.timeOnly).length;
   drawPixels(nums.session, String(saved + 1), SMALL, SIDE_PX);
@@ -268,8 +268,8 @@ export function renderGame() {
   if (done) setPrimary('check', 'Save or discard the session');
   else if (paused) setPrimary('play', 'Resume');
   else setPrimary('pause', 'Pause');
-  stopBtn.hidden = done;
-  root.setAttribute('aria-label', done ? 'Focus session done, waiting to be saved' : paused ? `Focus paused, ${text} left` : `Focus, ${text} left`);
+  setHidden(stopBtn, done);
+  setAttr(root, 'aria-label',done ? 'Focus session done, waiting to be saved' : paused ? `Focus paused, ${text} left` : `Focus, ${text} left`);
   lastWellRect = ctrl.getBoundingClientRect();
 }
 

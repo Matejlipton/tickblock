@@ -7,7 +7,7 @@ import { activeTracker, addDays, averageLastDays, checkerOrder, countOf, dayFill
 import { formatMoney } from '../money.js';
 import { formatDuration } from '../timer.js';
 import { store } from '../store.js';
-import { $, el, retrigger } from './dom.js';
+import { $, el, retrigger, setAttr, setText } from './dom.js';
 
 const WEEKS = 16; // the "LAST 16 WEEKS" band in index.html says the same
 const N = 3;
@@ -90,8 +90,8 @@ export function renderHeatmap() {
   const t = activeTracker(store.state);
   const start = heatmapStart(today, WEEKS);
 
-  el.heat.style.gridTemplateColumns = `repeat(${WEEKS}, var(--cell))`;
   if (el.heat.children.length !== WEEKS * 7) {
+    el.heat.style.gridTemplateColumns = `repeat(${WEEKS}, var(--cell))`;
     el.heat.replaceChildren(...Array.from({ length: WEEKS * 7 }, () => makeCell()));
   }
   [...el.heat.children].forEach((child, i) => {
@@ -106,8 +106,8 @@ export function renderHeatmap() {
     const before = paint(c, fill, marks);
     // Juice: a badge that just appeared (a goal change, not a tab switch) pops in.
     if (change && !hadBadge && lastToday.id === t.id) retrigger(c, 'badge-in');
-    c.dataset.key = k;
-    c.title = dayTitle(t, d, k, n);
+    setAttr(c, 'data-key', k);
+    setAttr(c, 'title', dayTitle(t, d, k, n));
 
     if (k === today) {
       // Juice: a +1 pops today's newly lit mini-squares; reaching the goal flashes the square.
@@ -118,5 +118,5 @@ export function renderHeatmap() {
     }
   });
 
-  el.avg.textContent = `7-DAY AVG ${averageLastDays(t, today, 7).toFixed(1)}`;
+  setText(el.avg, `7-DAY AVG ${averageLastDays(t, today, 7).toFixed(1)}`);
 }
