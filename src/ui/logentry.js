@@ -170,7 +170,24 @@ box.addEventListener('keydown', (e) => {
 // and Space / Enter then press that button instead of recording the +1.
 box.addEventListener('click', (e) => e.stopPropagation());
 addBtn.addEventListener('click', submitLog);
-for (const b of stepBtns) b.addEventListener('click', () => stepMinutes(Number(b.dataset.dir)));
+// ‹ › step on press and repeat while held (like the focus timer's arrows); a keyboard
+// press (Enter / Space, detail 0) arrives as a click instead.
+let holdTimer = 0;
+const stopHold = () => { clearTimeout(holdTimer); holdTimer = 0; };
+for (const b of stepBtns) {
+  b.addEventListener('click', (e) => { if (e.detail === 0) stepMinutes(Number(b.dataset.dir)); });
+  b.addEventListener('pointerdown', (e) => {
+    if (b.disabled || e.button !== 0) return;
+    stopHold();
+    const dir = Number(b.dataset.dir);
+    stepMinutes(dir);
+    const repeat = (/** @type {number} */ delay) => { holdTimer = window.setTimeout(() => { stepMinutes(dir); repeat(90); }, delay); };
+    repeat(420);
+  });
+  b.addEventListener('pointerleave', stopHold);
+}
+addEventListener('pointerup', stopHold);
+addEventListener('pointercancel', stopHold);
 switchBtn.addEventListener('click', () => {
   const on = switchBtn.getAttribute('aria-checked') !== 'true';
   showSwitch(on);
