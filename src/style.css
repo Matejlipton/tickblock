@@ -214,6 +214,13 @@ svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width:
 .gtab::after { content: ''; position: absolute; inset: -1px; background: #fff; opacity: 0; pointer-events: none; }
 .gtab.hit { animation: tabPop .5s var(--pop); }
 .gtab.hit::after { animation: tabFlash .6s ease-out; }
+/* Every goal hit: striped and dimmed like a finished tab, in the ✓'s green (a group has no colour of its own). */
+.grp.done .gtab:not(.merge-target) {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--green) 26%, transparent) 0 6px, transparent 6px 12px), var(--panel);
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+}
+.grp.done .gtab .tab-name { opacity: .5; }
+.grp.done .gtab:hover .tab-name { opacity: .9; }
 .gtab .tab-time { display: none; font-variant-numeric: tabular-nums; }
 /* A focus session on a member of a folded group: the group tab shows its time, like a timing tab. */
 .grp:not(.open) .gtab.timing { width: calc(var(--tab-w) + 20px); min-width: calc(var(--tab-w) + 20px); }
