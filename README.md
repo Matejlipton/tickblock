@@ -101,7 +101,7 @@ If `history.json` ever gets damaged, the app keeps the damaged copy, restores th
 
 Tickblock works fully offline, with one exception: **exchange rates**.
 
-If a tracker earns money and you log an amount in a different currency (say $ on a tracker that counts in £), the app needs today's exchange rate to convert it. So on trackers set to **ask each time**, it downloads public exchange rates when you open the amount box, at most once a day.
+A tracker can count money, for example what each task paid you. You can set it to ask for the amount every time you press +1, and then you can type that amount in another currency: say $ on a tracker that counts in £. To convert it, the app downloads today's exchange rates when that amount box opens, at most once a day. Trackers without money, or with the same fixed amount for every task, never go online.
 
 Nothing about you, your trackers or your amounts is sent; the rate service only sees your IP address, like any website. Without a connection, the last downloaded rates are used.
 
