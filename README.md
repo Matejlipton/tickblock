@@ -45,6 +45,14 @@ A tiny Windows app that counts the tasks you finish each day (studies, tickets, 
       <p>Drop it at the top or side of the screen and it slides out of the way, leaving only a thin progress strip; hover it to bring it back. Scroll over it to make it see-through. When time's up, save the +1 right from the bar.</p>
     </td>
   </tr>
+  <tr>
+    <td>
+      <h3>Change your goal any time</h3>
+      <p>Raise or lower today's goal with − / + at the bottom. Past days keep the goal they had, so your streaks and history stay honest.</p>
+      <p>The heatmap marks the day of each change with a small <b>▲</b> or <b>▼</b>. Hover it to see what changed, like <code>GOAL 50 → 60</code>.</p>
+    </td>
+    <td width="270"><img src="assets/goalchange.gif" width="260" alt="Changing the daily goal: a ▲ appears on today's square in the heatmap"></td>
+  </tr>
 </table>
 
 ## Features

@@ -97,6 +97,11 @@ fill(reading, (i) => (i === 0 ? 0 : rand() < 0.3 ? 0 : between(2, 10)));
 const workout = make({ name: 'Workout', color: 'white', unit: 'min', step: 10, goal: 60 });
 const RHYTHM = [0.25, 1.1, 0.75, 1.05, 0.7, 1.15, 0.85]; // Sun … Sat
 let form = 0.55;
+// Goal changes for the heatmap's ▲ / ▼ badges: up, down, up again. None in the last
+// 3 weeks, so a goal changed today (for a GIF) shows its own badge with nothing near it.
+const WORKOUT_GOALS = [[81, 40, 60], [58, 60, 50], [21, 50, 60]]; // [days ago, from, to]
+workout.goalOn = (i) => { let g = WORKOUT_GOALS[0][1]; for (const [ago, , to] of WORKOUT_GOALS) if (i <= ago) g = to; return g; };
+for (const [ago, from, to] of WORKOUT_GOALS) workout.goalChanges[dayKey(addDays(now, -ago))] = { from, to };
 fill(workout, (i, d) => {
   const trend = 0.5 + 0.45 * (1 - i / DAYS_BACK);
   form = Math.min(1.4, Math.max(0.1, form * 0.8 + trend * 0.2 + (rand() - 0.5) * 0.3));
