@@ -2,6 +2,14 @@
 
 A tiny Windows app that counts the tasks you finish each day (studies, tickets, reps, pages, anything) — black, bold, neon, with confetti when you hit your goal.
 
+<p align="center">
+  <img src="assets/main.png" width="280" alt="Tickblock: a tracker with today's count, stats and a heatmap">
+  <img src="assets/focus.gif" width="280" alt="A focus session: blocks fall into the well as the timer runs">
+  <img src="assets/goal.gif" width="280" alt="Hitting the daily goal: +1, confetti and a striped tab">
+  <img src="assets/groups.gif" width="280" alt="Tab groups: opening and folding a group, dragging a tab into it">
+  <img src="assets/mini.gif" width="280" alt="The mini timer: a small always-on-top bar that docks under a screen edge">
+</p>
+
 - **Several trackers** as tabs (e.g. Studies, Water, Reading); tabs are all the same width — hover one and it widens to show its full name and today's count; each tab shows today's progress as a line; when its goal is hit the tab flashes and pops, then rests striped and dimmed so unfinished trackers stand out. Switch with a click, `Ctrl+1…9` or `Ctrl+Tab`; **+** (`Ctrl+T`) adds one, double-click a tab to rename it. The whole app takes the active tracker's colour.
 - **Tab groups:** drag a tab and hold it over another one to group them. Click the group tab to fold or open it (one group is open at a time). Drag a tab out of the group's frame to take it out; right-click the group tab to rename or ungroup it.
 - **Tracker editor** (gear on the card, right-click a tab, or `Ctrl+E`): name, colour, daily goal or no goal, unit and step (e.g. +250 ml), presets for new trackers, and delete (two clicks, backup first). Changes apply instantly.
@@ -87,5 +95,6 @@ npm run build      # -> src-tauri\target\release\tickblock.exe
 - `src/` — the UI as plain ES modules (no bundler): `model.js` holds the pure logic, `trackers.js` creating and cleaning up data, `io.js` export/import, `store.js` saving, `actions.js` what buttons do, `ui/` the drawing, `fx/` the effects. Opening `src/` in a normal browser works too (it falls back to `localStorage`), which is handy for design tweaks.
 - `tests/` — unit tests for the pure modules.
 - `scripts/preview.py` — serves `src/` without caching, for previewing the UI in a browser.
+- `scripts/demo-data.js` — made-up demo trackers for screenshots. With the preview running, open `/demo` (e.g. `http://127.0.0.1:5174/demo`) to load them into the browser preview; your real `history.json` isn't touched.
 - `src-tauri/src/main.rs` — a small storage layer: reads/writes the file as text, backups, damaged-file recovery, file dialogs, single-instance lock.
 - `scripts/make_icon.py` → `app-icon.png`, then `npm run icon` regenerates `src-tauri/icons/`.
