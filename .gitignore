@@ -1,14 +1,33 @@
+# Dependencies and build output
 node_modules/
 src-tauri/target/
 src-tauri/gen/
+dist/
 *.log
-.claude/settings.local.json
+
+# Local-only notes and plans
 feedback.md
-# Local-only reference images (watermarked, not ours to publish)
-docs/refs/
-# Local-only: notes, plans and editor/assistant settings
-.claude/
-.idea/
-CLAUDE.md
 ROADMAP.md
 docs/
+
+# IDEs and editors (Rider / JetBrains, VS Code, Visual Studio, Fleet, Zed, Vim)
+.idea/
+*.iml
+*.sln.iml
+.fleet/
+.vscode/
+.vs/
+*.suo
+*.user
+.zed/
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment / secrets
+.env
+.env.*
