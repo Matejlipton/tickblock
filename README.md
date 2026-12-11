@@ -2,13 +2,52 @@
 
 A tiny Windows app that counts the tasks you finish each day (studies, tickets, reps, pages, anything) — black, bold, neon, with confetti when you hit your goal.
 
-<p align="center">
-  <img src="assets/main.png" width="280" alt="Tickblock: a tracker with today's count, stats and a heatmap">
-  <img src="assets/focus.gif" width="280" alt="A focus session: blocks fall into the well as the timer runs">
-  <img src="assets/goal.gif" width="280" alt="Hitting the daily goal: +1, confetti and a striped tab">
-  <img src="assets/groups.gif" width="280" alt="Tab groups: opening and folding a group, dragging a tab into it">
-  <img src="assets/mini.gif" width="280" alt="The mini timer: a small always-on-top bar that docks under a screen edge">
-</p>
+## A quick tour
+
+<table>
+  <tr>
+    <td width="270"><img src="assets/main.png" width="260" alt="Tickblock: a tracker with today's count, stats and a heatmap"></td>
+    <td>
+      <h3>Count what you finish</h3>
+      <p>Press <b>+1</b> (or <code>Space</code>) for every task you finish. A block bar fills up towards today's goal, and the tiles below keep your streak, best day, this week and all-time total.</p>
+      <p>The heatmap shows every day at a glance: each square fills in as that day gets closer to its goal and turns solid once it's hit. Click a day to fix its count.</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <h3>Focus sessions</h3>
+      <p>Turn on the focus timer for a tracker and press <b>▶ START</b> for a timed session (25 minutes by default; hover the button and use ‹ › to change the next one).</p>
+      <p>While it runs, blocks fall into a well and stack up as the time passes. When time's up, save it as a +1 with the minutes logged. It keeps time while minimized, with progress on the taskbar and a notification at the end.</p>
+    </td>
+    <td width="270"><img src="assets/focus.gif" width="260" alt="A focus session: blocks fall into the well as the timer runs"></td>
+  </tr>
+  <tr>
+    <td width="270"><img src="assets/goal.gif" width="260" alt="Hitting the daily goal: +1, confetti and a striped tab"></td>
+    <td>
+      <h3>Hit your goal</h3>
+      <p>Every +1 pops with a little sound, and reaching the daily goal sets off confetti and lights the card up.</p>
+      <p>The tracker's tab then rests striped and dimmed, so the trackers you haven't finished yet stand out.</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <h3>Tab groups</h3>
+      <p>Keep related trackers together: drag a tab and hold it over another one to group them, or over a group to join it.</p>
+      <p>Click the group tab to open or fold it, and drag a tab out of the group's frame to take it out. The group tab shows its trackers' colours, and a check once every goal in it is hit.</p>
+    </td>
+    <td width="270"><img src="assets/groups.gif" width="260" alt="Tab groups: opening and folding a group, dragging a tab into it"></td>
+  </tr>
+  <tr>
+    <td width="270"><img src="assets/mini.gif" width="260" alt="The mini timer: a small always-on-top bar that docks under a screen edge"></td>
+    <td>
+      <h3>Mini timer</h3>
+      <p>Press <code>M</code> (or the window icon on the card) for a small bar that stays on top of everything while you work, with the time left and pause / stop buttons.</p>
+      <p>Drop it at the top or side of the screen and it slides out of the way, leaving only a thin progress strip; hover it to bring it back. Scroll over it to make it see-through. When time's up, save the +1 right from the bar.</p>
+    </td>
+  </tr>
+</table>
+
+## Features
 
 - **Several trackers** as tabs (e.g. Studies, Water, Reading); tabs are all the same width — hover one and it widens to show its full name and today's count; each tab shows today's progress as a line; when its goal is hit the tab flashes and pops, then rests striped and dimmed so unfinished trackers stand out. Switch with a click, `Ctrl+1…9` or `Ctrl+Tab`; **+** (`Ctrl+T`) adds one, double-click a tab to rename it. The whole app takes the active tracker's colour.
 - **Tab groups:** drag a tab and hold it over another one to group them. Click the group tab to fold or open it (one group is open at a time). Drag a tab out of the group's frame to take it out; right-click the group tab to rename or ungroup it.
@@ -17,7 +56,7 @@ A tiny Windows app that counts the tasks you finish each day (studies, tickets, 
 - **+1 button** (or `Space` / `Enter`) for each finished task, **Undo** (or `Backspace`) for mistakes
 - **Daily goal** with a block progress bar; the card lights up green when you hit it
 - **Streak** of days you hit your goal, **best day**, **this week**, **all-time total**
-- **18-week heatmap** of your history: each day is a 3×3 grid of mini-squares that fills in a checkerboard pattern as you get closer to that day's goal, turns solid when the goal is hit (amber at 150%+) — click any day to fix its count
+- **16-week heatmap** of your history: each day is a 3×3 grid of mini-squares that fills in a checkerboard pattern as you get closer to that day's goal, turns solid when the goal is hit (amber at 150%+) — click any day to fix its count
 - Celebrations: goal confetti, personal-best and all-time milestone toasts, rising chiptune pops (mute with **SOUND**)
 - **≡ menu** in the bottom-left corner holds **SOUND**, **EXPORT**, **IMPORT** and **DATA**; the daily goal −/+ stays in the footer
 - **Pin** (title bar) keeps the window on top while you work in the browser
