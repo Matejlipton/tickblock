@@ -49,17 +49,20 @@ A tiny Windows app that counts the tasks you finish each day (studies, tickets, 
 
 ## Features
 
-- **Several trackers** as tabs (e.g. Studies, Water, Reading); tabs are all the same width — hover one and it widens to show its full name and today's count; each tab shows today's progress as a line; when its goal is hit the tab flashes and pops, then rests striped and dimmed so unfinished trackers stand out. Switch with a click, `Ctrl+1…9` or `Ctrl+Tab`; **+** (`Ctrl+T`) adds one, double-click a tab to rename it. The whole app takes the active tracker's colour.
-- **Tab groups:** drag a tab and hold it over another one to group them. Click the group tab to fold or open it (one group is open at a time). Drag a tab out of the group's frame to take it out; right-click the group tab to rename or ungroup it.
-- **Tracker editor** (gear on the card, right-click a tab, or `Ctrl+E`): name, colour, daily goal or no goal, unit and step (e.g. +250 ml), presets for new trackers, and delete (two clicks, backup first). Changes apply instantly.
-- **Earnings** per tracker ($ / £ / €): a fixed amount per +1, or **ask each time** (a small box pre-filled with the last amount; click its currency symbol to log an amount in another currency, converted to the tracker's own). Money trackers show TODAY / WEEK / TOTAL earnings, a `+£1.75` pop and a coin sound; the **Paid work** preset sets it up.
-- **+1 button** (or `Space` / `Enter`) for each finished task, **Undo** (or `Backspace`) for mistakes
-- **Daily goal** with a block progress bar; the card lights up green when you hit it
-- **Streak** of days you hit your goal, **best day**, **this week**, **all-time total**
-- **16-week heatmap** of your history: each day is a 3×3 grid of mini-squares that fills in a checkerboard pattern as you get closer to that day's goal, turns solid when the goal is hit (amber at 150%+) — click any day to fix its count
-- Celebrations: goal confetti, personal-best and all-time milestone toasts, rising chiptune pops (mute with **SOUND**)
-- **≡ menu** in the bottom-left corner holds **SOUND**, **EXPORT**, **IMPORT** and **DATA**; the daily goal −/+ stays in the footer
-- **Pin** (title bar) keeps the window on top while you work in the browser
+- **Track anything:** tasks, pages, glasses of water. Each tracker is a tab with its own colour, unit and daily goal.
+- **+1 and undo** with a click or the keyboard (`Space` / `Backspace`).
+- **Daily goals** with a progress bar and confetti when you hit them.
+- **Stats:** streak, best day, this week and all-time total.
+- **16-week heatmap** of your history. Click any day to fix its count.
+- **Focus timer** with falling blocks, progress on the taskbar and a notification when time's up.
+- **Mini timer:** a small always-on-top bar that can hide at the edge of the screen.
+- **Tab groups** to keep related trackers together.
+- **Earnings:** count money per task in $, £ or €.
+- **Name each +1** if you want to remember what it was.
+- **Add a +1 later** for something you did earlier in the day (`Shift` + click on +1).
+- **Export and import** your history as JSON or CSV.
+- **Runs in the tray** and can stay on top of other windows.
+- **Sounds and animations** for every action. Sound can be muted, and reduced-motion settings are respected.
 
 Built with [Tauri 2](https://tauri.app): a ~3 MB `.exe` that uses the WebView2 runtime already on Windows 11 instead of bundling a browser.
 
@@ -96,7 +99,11 @@ If `history.json` ever gets damaged, the app keeps the damaged copy, restores th
 
 ### Internet use
 
-Tickblock works offline. It goes online for one thing: on trackers with **ask each time** on, opening the amount box downloads public exchange rates, at most once a day. Nothing about you, your trackers or your amounts is sent; like any website, the rate service sees your IP address. If there's no connection, the last known rates are used.
+Tickblock works fully offline, with one exception: **exchange rates**.
+
+If a tracker earns money and you log an amount in a different currency (say $ on a tracker that counts in £), the app needs today's exchange rate to convert it. So on trackers set to **ask each time**, it downloads public exchange rates when you open the amount box, at most once a day.
+
+Nothing about you, your trackers or your amounts is sent; the rate service only sees your IP address, like any website. Without a connection, the last downloaded rates are used.
 
 ### Format
 
