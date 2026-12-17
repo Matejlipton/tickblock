@@ -98,7 +98,7 @@ export function addOne() {
  * Shift+click on +1: the LOG +1 box, to record a +1 by hand at a time earlier today.
  * Every tracker gets the AT time; focus trackers also a FOCUS TIME switch + minutes
  * (an entry that counts as a session, with or without its time, like END SESSION's
- * SAVE +1); money trackers that ask each time also the amount; NAME EACH +1 a NAME. A running timer is left
+ * SAVE +1; the switch starts from LOG TIME and changes only this +1); money trackers that ask each time also the amount; NAME EACH +1 a NAME. A running timer is left
  * alone. Clicking +1 again while the box is open records it.
  */
 export function addOneManual() {
@@ -115,7 +115,6 @@ export function addOneManual() {
       const clock = clockText(minutesOfDay(new Date(at)));
       toast(sec ? `+1 · ${formatDuration(sec)} logged at ${clock}` : `+1 at ${clock}`, 'white');
     },
-    onLogTime: (on) => { if (applyField(t, 'focusLogTime', on, { today: store.today })) persist(); }, // remembered per tracker
   }, {
     clock: clockText(minutesOfDay(new Date())),
     focus: session ? { minutes: t.focus.minutes, logTime: t.focus.logTime } : null,
@@ -202,8 +201,10 @@ export function undoOne() {
 
 /* ---------- focus timer (state in timer.js, the well in ui/game.js, ▶ in ui/focus.js) ---------- */
 // A session ends only through the END SESSION popup: SAVE +1 (with its time when
-// the tracker's LOG TIME box is ticked) or DISCARD. When time runs out the
-// session holds at 0 ("done") and the popup opens by itself.
+// its LOG TIME box is ticked; the box starts from the tracker's LOG TIME setting and
+// changes only that save) or DISCARD. When time runs out the session holds at 0
+// ("done") and the popup opens by itself. The mini timer's +1 and the notification's
+// Save +1 follow the setting.
 
 const nowMs = () => Date.now();
 /** The tracker the session belongs to. */
@@ -314,7 +315,6 @@ export function askStopFocus(opts = {}) {
     openEnd({
       onSave: saveFocus,
       onDiscard: discardFocus,
-      onLogTime: (on) => { if (applyField(t, 'focusLogTime', on, { today: store.today })) persist(); }, // remembered per tracker
       onCancel: () => { endWaiting = null; }, // Esc leaves the session paused (see above)
     }, {
       sec: elapsedSec(tm, nowMs()), done: isDone(tm), logTime: t.focus.logTime,
@@ -325,14 +325,18 @@ export function askStopFocus(opts = {}) {
   else show();
 }
 
-/** SAVE +1: a +1 marked as a focus session, with its time if LOG TIME is ticked (and the NAME typed). @param {string} [name] */
-function saveFocus(name = '') {
+/**
+ * SAVE +1: a +1 marked as a focus session, with its time if LOG TIME is ticked (and the NAME typed).
+ * @param {string} [name]
+ * @param {boolean} [logTime] the END SESSION box; from the mini timer / notification, the tracker's setting
+ */
+function saveFocus(name = '', logTime) {
   const tm = store.state.timer;
   const t = timerTracker();
   if (!tm || !t) return;
   const done = isDone(tm);
   const sec = elapsedSec(tm, nowMs());
-  const logged = t.focus.logTime && sec >= 1;
+  const logged = (logTime ?? t.focus.logTime) && sec >= 1;
   /** @param {import('./rates.js').Paid} [paid] */
   const finish = (paid) => {
     if (store.state.timer !== tm) return; // already ended another way

@@ -20,7 +20,8 @@
  * @typedef {{ enabled: boolean, minutes: number, logTime: boolean }} FocusSettings
  * @typedef {'off' | 'optional' | 'always'} EntryNames   whether a +1 can get a name: never / where there's
  *   a box anyway (LOG +1, END SESSION, the amount box) / every +1 asks
- *   logTime = SAVE +1 also records the session's length (the box in the END SESSION popup; remembered per tracker)
+ *   logTime = SAVE +1 also records the session's length: the default that the END SESSION and LOG +1 boxes start
+ *   from (ticking them changes only that +1) and that the mini timer / notification follow; set only in the editor
  * @typedef {{
  *   id: string, name: string, color: string, archived: boolean, createdAt: string,
  *   unit: string, step: number, goal: number | null,

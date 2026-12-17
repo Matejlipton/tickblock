@@ -1,6 +1,9 @@
 // END SESSION box: opens when you press ■, or by itself when time is up.
 // SAVE +1 adds +1 (with the session's time when LOG TIME is ticked), DISCARD
-// drops the session. The LOG TIME box is remembered per tracker. It sits in the
+// drops the session. The LOG TIME box starts from the tracker's LOG TIME setting and
+// changes only this session's +1 (only the settings change the default: a remembered
+// box used to switch time logging off for later sessions, 2026-12-17); the choice
+// stays through Esc / a tab switch until the session ends (resetEndName). It sits in the
 // middle of the window over the shade (style.css), which dims everything under the
 // tabs: only the title bar and the tabs stay usable. Esc, the × or a click on the
 // shade just closes it: the session stays paused (a finished one stays done) until
@@ -13,8 +16,7 @@ import { nameField } from './namefield.js';
 
 /**
  * @typedef {{
- *   onSave: (name: string) => void, onDiscard: () => void, onCancel: () => void,
- *   onLogTime: (on: boolean) => void,
+ *   onSave: (name: string, logTime: boolean) => void, onDiscard: () => void, onCancel: () => void,
  * }} EndHandlers
  */
 
@@ -26,7 +28,7 @@ const panel = $('endPanel');
 panel.innerHTML =
   '<div class="end-label"><span class="sq"></span><span class="end-title"></span></div>' +
   '<div class="end-row"><button class="end-save">SAVE +1</button><button class="end-discard">DISCARD</button></div>' +
-  '<button class="end-log" role="checkbox" aria-checked="true" title="Remembered for this tracker">' +
+  '<button class="end-log" role="checkbox" aria-checked="true" title="This +1 only · default in settings">' +
   '<span class="end-box"></span>LOG TIME</button>' +
   '<button class="box-x" title="Close (Esc)" aria-label="Close">' +
   '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>';
@@ -37,6 +39,8 @@ const nameBox = nameField('end-name');
 panel.insertBefore(nameBox.row, panel.querySelector('.end-row'));
 /** The name typed for the waiting session, kept while the box is closed without an answer. */
 let draft = '';
+/** LOG TIME clicked for the waiting session (null = not touched: follow the setting), kept like the name. @type {boolean | null} */
+let logChoice = null;
 const tick = document.createElementNS(SVG, 'svg');
 tick.setAttribute('viewBox', '0 0 5 5');
 tick.setAttribute('shape-rendering', 'crispEdges');
@@ -67,13 +71,14 @@ function showLogTime(on) {
  * Open in the middle of the window (placed by style.css).
  * @param {EndHandlers} hs
  * @param {{ sec: number, done: boolean, logTime: boolean, names: import('../model.js').Tracker | null, askName: boolean }} info
+ *   logTime = the tracker's LOG TIME setting (the box starts from it unless clicked for this session);
  *   names = show the NAME field (with this tracker's recent names); askName = focus it instead of SAVE +1
  */
 export function openEnd(hs, info) {
   handlers = hs;
   open = true;
   title.textContent = info.done ? `TIME'S UP · ${focusedLabel(info.sec)}` : `${focusedLabel(info.sec)} FOCUSED`;
-  showLogTime(info.logTime);
+  showLogTime(logChoice ?? info.logTime);
   nameBox.row.hidden = !info.names;
   if (info.names) nameBox.fill(info.names, draft);
   panel.classList.toggle('done', info.done);
@@ -81,9 +86,10 @@ export function openEnd(hs, info) {
   requestAnimationFrame(() => (info.names && info.askName ? nameBox.input : save).focus());
 }
 
-/** The session was saved or discarded (here or elsewhere): forget its typed name. */
+/** The session was saved or discarded (here or elsewhere): forget its typed name and LOG TIME click. */
 export function resetEndName() {
   draft = '';
+  logChoice = null;
 }
 
 /** Hide without choosing and without onCancel (a tab switch: it opens again on return). */
@@ -111,17 +117,17 @@ function close() {
 const choose = (which) => () => {
   const h = handlers;
   const name = nameBox.row.hidden ? '' : nameBox.get();
+  const logTime = log.getAttribute('aria-checked') === 'true';
   close();
   draft = '';
-  if (which === 'onSave') h?.onSave(name);
+  if (which === 'onSave') h?.onSave(name, logTime);
   else h?.onDiscard();
 };
 save.addEventListener('click', choose('onSave'));
 /** @type {HTMLElement} */ (panel.querySelector('.end-discard')).addEventListener('click', choose('onDiscard'));
 log.addEventListener('click', () => {
-  const on = log.getAttribute('aria-checked') !== 'true';
-  showLogTime(on);
-  handlers?.onLogTime(on);
+  logChoice = log.getAttribute('aria-checked') !== 'true';
+  showLogTime(logChoice);
 });
 /** @type {HTMLElement} */ (panel.querySelector('.box-x')).addEventListener('click', cancelEnd);
 // A click on the shade closes it (the title bar and tabs are above the shade, so

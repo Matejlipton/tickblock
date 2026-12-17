@@ -1,6 +1,8 @@
 // "LOG +1" box: Shift+click on +1 opens it above the button to record a +1 by hand,
 // stamped with a time of day earlier today (AT). Focus trackers also get a FOCUS
-// TIME switch with a minutes field (‹ ›, ↑ ↓), and money trackers that ask each
+// TIME switch with a minutes field (‹ ›, ↑ ↓); the switch starts from the tracker's
+// LOG TIME setting and changes only this +1 (it used to change the setting too, which
+// switched time logging off for later sessions, 2026-12-17), and money trackers that ask each
 // time get the amount field, and trackers with NAME EACH +1 on a NAME field. Enter / ADD (or a click on +1) records, Esc or a click
 // elsewhere cancels; a bad field shakes the box and keeps it open.
 // UI only: it checks the fields with manualentry.js / money.js and hands the
@@ -17,7 +19,6 @@ import { ICONS, pixelIcon } from './pixels.js';
 /**
  * @typedef {import('./amount.js').MoneyHandlers & {
  *   onSubmit: (entry: { at: string, sec?: number, paid?: import('../rates.js').Paid, name: string }) => void,
- *   onLogTime: (on: boolean) => void,
  *   onCancel?: () => void,
  * }} LogHandlers
  * @typedef {{
@@ -25,7 +26,8 @@ import { ICONS, pixelIcon } from './pixels.js';
  *   focus: { minutes: number, logTime: boolean } | null,
  *   money: { cents: number, currency: string } | null,
  *   names: import('../model.js').Tracker | null,
- * }} LogInfo   clock = the AT box's start ("09:05"); focus / money / names = null when the tracker has none of it
+ * }} LogInfo   clock = the AT box's start ("09:05"); focus / money / names = null when the tracker has none of it;
+ *   focus.logTime = the tracker's LOG TIME setting, where FOCUS TIME starts
  */
 
 const box = $('logEntry');
@@ -34,7 +36,7 @@ box.innerHTML =
   '<input class="lg-input lg-clock" inputmode="numeric" maxlength="5" spellcheck="false" autocomplete="off" placeholder="HH:MM" aria-label="time of day, today"></label>' +
   '<button class="lg-add">ADD</button></div>' +
   '<div class="lg-row lg-focus">' +
-  '<button class="lg-switch" role="checkbox" aria-checked="true" title="Remembered for this tracker"><span class="lg-box"></span>FOCUS TIME</button>' +
+  '<button class="lg-switch" role="checkbox" aria-checked="true" title="This +1 only · default in settings"><span class="lg-box"></span>FOCUS TIME</button>' +
   '<span class="lg-minutes"><button class="lg-step" data-dir="-1" aria-label="one minute less">‹</button>' +
   '<input class="lg-input lg-min" inputmode="numeric" maxlength="3" spellcheck="false" autocomplete="off" aria-label="focus minutes">' +
   '<button class="lg-step" data-dir="1" aria-label="one minute more">›</button><span class="lg-unit">MIN</span></span></div>' +
@@ -188,11 +190,7 @@ for (const b of stepBtns) {
 }
 addEventListener('pointerup', stopHold);
 addEventListener('pointercancel', stopHold);
-switchBtn.addEventListener('click', () => {
-  const on = switchBtn.getAttribute('aria-checked') !== 'true';
-  showSwitch(on);
-  handlers?.onLogTime(on);
-});
+switchBtn.addEventListener('click', () => showSwitch(switchBtn.getAttribute('aria-checked') !== 'true'));
 // A click anywhere else cancels — except the +1 button, which records instead.
 document.addEventListener('pointerdown', (e) => {
   if (!open || !(e.target instanceof Node)) return;

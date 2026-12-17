@@ -166,7 +166,7 @@ export const FIELDS = [
   },
   {
     id: 'focusLogTime', section: 'focus', kind: 'toggle', label: 'LOG TIME', visible: focusOn,
-    hint: 'SAVE +1 also records how long the session took. Same as the box in the stop popup.',
+    hint: 'Saved sessions record how long they took (mini timer and notification too). The popup boxes start from this and change only that +1.',
     get: (t) => t.focus.logTime,
     set: (t, v) => {
       if (t.focus.logTime === v) return false;
